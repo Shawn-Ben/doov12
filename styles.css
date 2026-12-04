@@ -888,7 +888,7 @@ button.ctr-card:hover{filter:brightness(1.04)}button.ctr-card:active{transform:s
 
 /* Opening splash (index.html) */
 #splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#1F2C5B;transition:opacity .35s ease;cursor:pointer}
-#splash video{grid-area:1/1;width:min(92vw,92vh,560px);aspect-ratio:1;height:auto;display:block;transition:opacity .3s ease}
-#splash .loop{width:min(60vw,60vh,340px);opacity:0}
-#splash.looping .intro{opacity:0}#splash.looping .loop{opacity:1}
+#splash video{grid-area:1/1;width:min(92vw,92vh,560px);aspect-ratio:1;height:auto;display:block}
+#splash .loop{opacity:0}
+#splash.looping .intro{opacity:0}#splash.looping .loop{opacity:1} /* same framing: swap instantly */
 #splash.out{opacity:0;pointer-events:none}
