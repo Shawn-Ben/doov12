@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en" data-theme="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Doo</title>
+<meta name="description" content="Doo — a simple to-do list and calendar for students and workers.">
+<meta name="theme-color" content="#1F2C5B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('doo.theme')||'default'}catch(e){}</script>
+<script type="module" src="app.js"></script>
+</head>
+<body data-auth="wait">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></symbol>
+  <!-- Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2026 Fonticons, Inc. -->
+  <symbol id="i-cal" viewBox="0 0 640 640"><path d="M224 64C206.3 64 192 78.3 192 96L192 128L160 128C124.7 128 96 156.7 96 192L96 240L544 240L544 192C544 156.7 515.3 128 480 128L448 128L448 96C448 78.3 433.7 64 416 64C398.3 64 384 78.3 384 96L384 128L256 128L256 96C256 78.3 241.7 64 224 64zM96 288L96 480C96 515.3 124.7 544 160 544L480 544C515.3 544 544 515.3 544 480L544 288L96 288z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 640 640"><path d="M439.4 96L448 96C483.3 96 512 124.7 512 160L512 512C512 547.3 483.3 576 448 576L192 576C156.7 576 128 547.3 128 512L128 160C128 124.7 156.7 96 192 96L200.6 96C211.6 76.9 232.3 64 256 64L384 64C407.7 64 428.4 76.9 439.4 96zM376 176C389.3 176 400 165.3 400 152C400 138.7 389.3 128 376 128L264 128C250.7 128 240 138.7 240 152C240 165.3 250.7 176 264 176L376 176zM256 320C256 302.3 241.7 288 224 288C206.3 288 192 302.3 192 320C192 337.7 206.3 352 224 352C241.7 352 256 337.7 256 320zM288 320C288 333.3 298.7 344 312 344L424 344C437.3 344 448 333.3 448 320C448 306.7 437.3 296 424 296L312 296C298.7 296 288 306.7 288 320zM288 448C288 461.3 298.7 472 312 472L424 472C437.3 472 448 461.3 448 448C448 434.7 437.3 424 424 424L312 424C298.7 424 288 434.7 288 448zM224 480C241.7 480 256 465.7 256 448C256 430.3 241.7 416 224 416C206.3 416 192 430.3 192 448C192 465.7 206.3 480 224 480z"/></symbol>
+  <!-- profile-2user icon from SVG Repo (www.svgrepo.com) -->
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M9 2C6.38 2 4.25 4.13 4.25 6.75C4.25 9.32 6.26 11.4 8.88 11.49C8.96 11.48 9.04 11.48 9.1 11.49C9.12 11.49 9.13 11.49 9.15 11.49C9.16 11.49 9.16 11.49 9.17 11.49C11.73 11.4 13.74 9.32 13.75 6.75C13.75 4.13 11.62 2 9 2Z"/><path d="M14.0809 14.1489C11.2909 12.2889 6.74094 12.2889 3.93094 14.1489C2.66094 14.9989 1.96094 16.1489 1.96094 17.3789C1.96094 18.6089 2.66094 19.7489 3.92094 20.5889C5.32094 21.5289 7.16094 21.9989 9.00094 21.9989C10.8409 21.9989 12.6809 21.5289 14.0809 20.5889C15.3409 19.7389 16.0409 18.5989 16.0409 17.3589C16.0309 16.1289 15.3409 14.9889 14.0809 14.1489Z"/><path d="M19.9894 7.33815C20.1494 9.27815 18.7694 10.9781 16.8594 11.2081C16.8494 11.2081 16.8494 11.2081 16.8394 11.2081H16.8094C16.7494 11.2081 16.6894 11.2081 16.6394 11.2281C15.6694 11.2781 14.7794 10.9681 14.1094 10.3981C15.1394 9.47815 15.7294 8.09815 15.6094 6.59815C15.5394 5.78815 15.2594 5.04815 14.8394 4.41815C15.2194 4.22815 15.6594 4.10815 16.1094 4.06815C18.0694 3.89815 19.8194 5.35815 19.9894 7.33815Z"/><path d="M21.9883 16.5904C21.9083 17.5604 21.2883 18.4004 20.2483 18.9704C19.2483 19.5204 17.9883 19.7804 16.7383 19.7504C17.4583 19.1004 17.8783 18.2904 17.9583 17.4304C18.0583 16.1904 17.4683 15.0004 16.2883 14.0504C15.6183 13.5204 14.8383 13.1004 13.9883 12.7904C16.1983 12.1504 18.9783 12.5804 20.6883 13.9604C21.6083 14.7004 22.0783 15.6304 21.9883 16.5904Z"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M10.09 15.59 11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5a2 2 0 0 0-2 2v4h2V5h14v14H5v-4H3v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path d="M12.65 10A6 6 0 1 0 12.65 14H17v4h4v-4h2v-4H12.65zM7 14a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 11h8V3H3v8zm2-6h4v4H5V5zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm8-12v8h8V3h-8zm6 6h-4V5h4v4zm0 10h2v2h-2zm-6-6h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2zm0-4h2v2h-2zm2 2h2v2h-2z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></symbol>
+  <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></symbol>
+  <symbol id="i-cake" viewBox="0 0 24 24"><path d="M12 6a2 2 0 0 0 2-2c0-.38-.1-.73-.29-1.03L12 0l-1.71 2.97A2 2 0 0 0 12 6zm6 3h-5V7h-2v2H6a3 3 0 0 0-3 3v1.54A1.96 1.96 0 0 0 6.34 14.9l2.14-2.13 2.14 2.13c.74.74 2.02.74 2.76 0l2.14-2.13 2.14 2.13A1.96 1.96 0 0 0 21 13.54V12a3 3 0 0 0-3-3zm-1 7.1-1.14-1.14L12 18.83l-3.86-3.87L7 16.1V21h10v-4.9z"/></symbol>
+</svg>
+
+<section class="login" id="login" aria-label="Sign in">
+  <form class="auth" id="authForm" autocomplete="on" novalidate>
+    <h1 class="logo">Doo</h1>
+    <div class="seg" role="tablist" aria-label="Account">
+      <button type="button" role="tab" data-mode="login">Log in</button><button type="button" role="tab" data-mode="signup">Sign up</button>
+    </div>
+    <input class="f" name="user" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
+    <input class="f" name="pass" type="password" placeholder="Password" maxlength="128" autocomplete="current-password">
+    <input class="f" name="pass2" type="password" placeholder="Confirm password" maxlength="128" autocomplete="new-password" hidden>
+    <p class="hint" id="authHint" hidden>Username: 3–20 letters, numbers, _ . or - &middot; Password: 6+ characters</p>
+    <p class="err" id="authErr" role="alert"></p>
+    <button type="submit" class="btn" id="authBtn">Log in</button>
+    <button type="button" class="plain link" id="forgotBtn">Forgot password?</button>
+  </form>
+</section>
+
+<header class="hdr">
+  <div class="brand">
+    <button class="plain logo-btn" id="logoBtn" aria-label="Open sidebar" aria-controls="sp" aria-expanded="false"><span class="logo">Doo</span><i class="fdot" id="fDot" hidden></i></button>
+    <button class="plain tchip" id="tChip" hidden></button>
+    <p class="hi" id="hi"></p>
+  </div>
+  <button class="av-btn" id="meBtn" aria-label="Profile and settings" aria-haspopup="menu" aria-expanded="false"><span id="meAv"></span></button>
+</header>
+
+<div class="menu" id="menu" role="menu" aria-label="Profile" hidden>
+  <div class="menu-me"><span id="menuAv"></span><div><b id="menuName"></b><small id="syncMode"></small></div></div>
+  <p class="lbl">Status</p>
+  <div class="stbox" id="stBox"></div>
+  <p class="lbl">Theme</p>
+  <div class="seg" id="themeSeg"><button data-t="default">Default</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+  <button class="mi" data-act="full" role="menuitem" id="miFull"><svg><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
+  <button class="mi" data-act="photo" role="menuitem"><svg><use href="#i-photo"/></svg>Change photo</button>
+  <button class="mi" data-act="bday" role="menuitem"><svg><use href="#i-cake"/></svg>My birthday</button>
+  <button class="mi" data-act="push" role="menuitem"><svg><use href="#i-bell"/></svg><span id="pushLbl">Notifications</span></button>
+  <button class="mi" data-act="invite" role="menuitem" id="miInvite"><svg><use href="#i-qr"/></svg>Invite friends</button>
+  <button class="mi" data-act="export" role="menuitem"><svg><use href="#i-down"/></svg>Export &amp; backup</button>
+  <button class="mi" data-act="rec" role="menuitem"><svg><use href="#i-key"/></svg>Recovery code</button>
+  <button class="mi" data-act="pass" role="menuitem"><svg><use href="#i-lock"/></svg>Change password</button>
+  <button class="mi" data-act="name" role="menuitem"><svg><use href="#i-user"/></svg>Change username</button>
+  <button class="mi danger" data-act="out" role="menuitem"><svg><use href="#i-out"/></svg>Sign out</button>
+</div>
+
+<div class="sp-scrim" id="spScrim" hidden></div>
+<aside class="sp" id="sp" aria-label="Sidebar" hidden>
+  <div class="sp-head"><span class="logo">Doo</span><button class="ic x" id="spClose" aria-label="Close sidebar">&times;</button></div>
+  <div class="sp-body">
+    <section class="sps" data-s="search">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><div class="sbox"><svg><use href="#i-search"/></svg><input class="f" id="spQ" placeholder="Search tasks" maxlength="40" aria-label="Search tasks" autocomplete="off"></div></div>
+      <div class="sp-list" id="spRes"></div>
+    </section>
+    <section class="sps" data-s="today">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Today's progress<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b"><p class="prog-t" id="progT"></p><div class="bar"><i id="progBar"></i></div></div>
+    </section>
+    <section class="sps" data-s="stats">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">This week<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b"><div class="stats" id="stats"></div><div class="wbars" id="wbars"></div></div>
+    </section>
+    <section class="sps" data-s="cal">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Calendar<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b">
+        <div class="mc-top"><b id="mcLabel"></b><button class="ic pa2" data-mc="-1" aria-label="Previous month">&lsaquo;</button><button class="ic pa2" data-mc="1" aria-label="Next month">&rsaquo;</button></div>
+        <div class="mc" id="mc"></div>
+      </div>
+    </section>
+    <section class="sps" data-s="filter">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Filter tasks<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b">
+        <p class="lbl">Type of task</p><div class="chips sm" id="ftType"></div>
+        <p class="lbl">Priority</p><div class="chips sm" id="ftPri"></div>
+        <p class="lbl">Days</p>
+        <div class="chips sm" id="ftSpanQ"><button type="button" class="chip" data-q="0">Today</button><button type="button" class="chip" data-q="7">Next 7 days</button><button type="button" class="chip" data-q="30">Next 30 days</button></div>
+        <div class="row2"><input class="f" id="ftFrom" type="date" aria-label="From"><span>to</span><input class="f" id="ftTo" type="date" aria-label="To"></div>
+        <p class="lbl">Show</p><div class="chips sm" id="ftState"></div>
+        <p class="lbl" id="ftSrcL">From</p><div class="chips sm" id="ftSrc"></div>
+        <button class="btn sm wide" id="ftClear" type="button">Clear filters</button>
+      </div>
+    </section>
+    <section class="sps" data-s="up">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Upcoming deadlines<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b"><div class="sp-list" id="spUp"></div></div>
+    </section>
+    <section class="sps" data-s="late" id="spsLate">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Overdue <b class="num red" id="lateN"></b><svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b"><div class="sp-list" id="spLate"></div></div>
+    </section>
+    <section class="sps" data-s="timer">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Focus timer<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b">
+        <div class="seg" id="tmMode"><button data-m="focus">Focus</button><button data-m="short">Break</button><button data-m="long">Long</button></div>
+        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle id="tmArc" cx="60" cy="60" r="52"/></svg><b id="tmTime">25:00</b><small id="tmLbl">Focus</small></div>
+        <div class="tm-who" id="tmWho" hidden></div>
+        <select class="f tmtask" id="tmTask" aria-label="What are you focusing on?"></select>
+        <div class="dlg-actions c"><button class="btn sm" id="tmReset" type="button">Reset</button><button class="btn sm" id="tmGo" type="button">Start</button></div>
+        <button class="btn sm wide" id="tmFriends" type="button" hidden>📚 Focus with friends</button>
+        <p class="hint left" id="tmToday"></p>
+      </div>
+    </section>
+    <section class="sps" data-s="arch">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="false">Archive <b class="num" id="archN">0</b><svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b"><p class="hint left">Done tasks move here 7 days after you finish them.</p><div class="sp-list" id="spArch"></div></div>
+    </section>
+    <section class="sps" data-s="friends" id="spsFr">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Friends<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b"><p class="hint left">Tap a friend to show or hide their tasks.</p><div class="qf" id="spFr"></div></div>
+    </section>
+  </div>
+  <div class="sp-foot"><button class="btn danger wide" id="spOut"><svg><use href="#i-out"/></svg>Sign out</button></div>
+</aside>
+
+<main>
+  <section id="tasks" class="view" hidden>
+    <div class="side" role="tablist" aria-label="Time frame">
+      <button class="range" role="tab" data-range="day">Day</button>
+      <button class="range" role="tab" data-range="week">Week</button>
+      <button class="range" role="tab" data-range="month">Month</button>
+      <button class="range" role="tab" data-range="year">Year</button>
+    </div>
+    <div class="panel" id="panel">
+      <div class="panel-top">
+        <h2 id="count">To do this week: 0 items</h2>
+        <div class="nav" id="rNav" hidden><span id="rLabel"></span><button class="ic" id="rPrev" aria-label="Previous">&lsaquo;</button><button class="ic" id="rNext" aria-label="Next">&rsaquo;</button></div>
+      </div>
+      <form class="qa" id="qaForm" autocomplete="off" novalidate>
+        <input class="f" name="q" placeholder="Quick add: math quiz fri 3pm" maxlength="120" aria-label="Quick add a task" enterkeyhint="done">
+        <button class="btn sm" type="submit">Add</button>
+      </form>
+      <p class="qa-prev" id="qaPrev" hidden></p>
+      <div class="lg-row"><button class="btn sm sortb" id="sortBtn" type="button"><svg><use href="#i-sort"/></svg><span></span></button><button class="btn sm sortb" id="tgBtn" type="button" hidden>🕒 <span>Time grid</span></button><div class="legend" aria-hidden="true"><span><i class="p1"></i>1 day left</span><span><i class="p2"></i>3 days left</span><span><i class="p3"></i>Later / no due date</span><span><i class="t-exam"></i>Exam</span><span><i class="t-ev-birthday"></i>Birthday</span><span><i class="t-ev-holiday"></i>Holiday</span><span><i class="lg-fr"></i>From a friend</span></div></div>
+      <p class="fbar" id="fBar" hidden>Filters are on <button class="btn sm" id="fBarClear" type="button">Clear</button></p>
+      <div class="grid" id="grid"></div>
+      <div class="tg-wrap" id="tgWrap" hidden><div class="tg" id="tg"></div></div>
+      <p class="empty" id="empty" hidden>Nothing to do here. Tap + to add an item.</p>
+      <div class="panel-foot">
+        <button class="add" id="addBtn" aria-label="Add an item">+</button>
+        <div class="pager" id="pager" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="calendar" class="view" hidden>
+    <div class="cal-bar">
+      <div class="picks" id="picks">
+        <div class="pill mp"><select id="cMonth" aria-label="Month"></select><b class="cwk" id="cWk" hidden></b><button class="pa" data-m="-1" aria-label="Previous month">&lsaquo;</button><button class="pa" data-m="1" aria-label="Next month">&rsaquo;</button></div>
+        <div class="pill yp"><select id="cYear" aria-label="Year"></select><button class="pa" data-y="-1" aria-label="Previous year">&lsaquo;</button><button class="pa" data-y="1" aria-label="Next year">&rsaquo;</button></div>
+      </div>
+      <div class="seg cvseg" id="cvSeg" role="group" aria-label="Calendar view"><button type="button" data-cv="week">Week</button><button type="button" data-cv="month">Month</button><button type="button" data-cv="year">Year</button></div>
+    </div>
+    <p class="fbar" id="fBarC" hidden>Filters are on <button class="btn sm" id="fBarCClear" type="button">Clear</button></p>
+    <div class="cmpbar" id="cmpBar" hidden><span id="cmpTxt"></span><span class="cmp-lg"><i class="cl-free"></i>Both free<i class="cl-me"></i>You<i class="cl-them"></i><b id="cmpWho"></b></span><button class="btn sm" id="cmpStop" type="button">Stop</button></div>
+    <div class="cal-head" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+    <div class="cal-grid" id="calGrid"></div>
+    <p class="hint cal-tip">Tip: press and hold a day, then drag it to another day to move its tasks.</p>
+  </section>
+
+  <section id="friends" class="view" hidden>
+    <div class="panel fpanel">
+      <div class="panel-top"><h2>Friends</h2></div>
+      <div class="frow you" id="fYou"><span id="youAv"></span><div class="fi"><b id="youName"></b><small id="youSub"></small><div class="stbox" id="youSt"></div></div></div>
+      <div class="fr-local" id="frLocal" hidden>
+        <p><b>Friends need sync.</b></p>
+        <p>Friends are other accounts, so Doo needs Firebase to connect you. Follow the Firebase steps in the README, then sign up again.</p>
+      </div>
+      <div id="frBody">
+        <form class="fsearch" id="fSearch" autocomplete="off" novalidate>
+          <input class="f" name="q" placeholder="Search a username" maxlength="20" autocapitalize="none" spellcheck="false" aria-label="Search friends">
+          <button class="btn" type="submit">Search</button>
+        </form>
+        <div class="frow-list" id="fRes" aria-live="polite"></div>
+        <button class="btn sm inv-b" id="fInvite" type="button"><svg><use href="#i-qr"/></svg>Invite with a link or QR code</button>
+        <div id="fReqWrap" hidden><h3 class="sh">Requests</h3><div class="frow-list" id="fReq"></div></div>
+        <div id="fActWrap" hidden><h3 class="sh">Activity</h3><div class="acts" id="fAct"></div></div>
+        <div id="fBdWrap" hidden><h3 class="sh"><svg><use href="#i-cake"/></svg>Upcoming birthdays</h3><div class="bds" id="fBd"></div></div>
+        <div id="fCtrWrap" hidden><h3 class="sh">💞 Day counters <small class="sh-s">tap one to customize</small></h3><div class="ctrs" id="fCtr"></div></div>
+        <h3 class="sh">Friends list <b class="num" id="fCount">0</b></h3>
+        <div class="frow-list" id="fList"></div>
+        <p class="empty" id="fEmpty" hidden>No friends yet. Search a username above to add one.</p>
+        <div class="pager" id="fPager" hidden></div>
+        <h3 class="sh">Circles <small class="sh-s">groups you can share with in one tap</small></h3>
+        <div class="chips" id="fCir"></div>
+        <div id="fBlkWrap" hidden><h3 class="sh">Blocked</h3><div class="frow-list" id="fBlk"></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bnav" role="tablist" aria-label="Sections">
+  <button class="sec" role="tab" data-sec="calendar" aria-label="Calendar" title="Calendar"><svg><use href="#i-cal"/></svg></button>
+  <button class="sec" role="tab" data-sec="tasks" aria-label="Tasks" title="Tasks"><svg><use href="#i-list"/></svg></button>
+  <button class="sec" role="tab" data-sec="friends" aria-label="Friends" title="Friends"><svg><use href="#i-users"/></svg><b class="dotn" id="reqN" hidden></b></button>
+  <div class="npins" id="nPins" hidden></div>
+</nav>
+
+<dialog class="dlg" id="itemDlg">
+  <form class="dlg-body" id="itemForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="itemTitle">Add an item:</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <input class="f" name="name" placeholder="Name of item" maxlength="80" required>
+    <select class="f" name="type" required aria-label="Type of task"></select>
+    <div class="cbox" id="custBox" hidden>
+      <input class="f" name="typeC" placeholder="Custom type name" maxlength="24">
+      <div class="pal" id="tyPal" role="radiogroup" aria-label="Color"></div>
+      <button type="button" class="btn sm danger" id="tyForget" hidden>Remove from my types</button>
+    </div>
+    <input class="f" name="location" placeholder="Location" maxlength="80">
+    <div class="row">
+      <input class="f" name="due" type="text" placeholder="Due Date (Optional, if no input then will have no due date as priority)">
+      <input class="f tm" name="time" type="text" placeholder="Time (optional)">
+      <select class="f tm" name="dur" aria-label="How long"><option value="">Duration: none</option></select>
+    </div>
+    <select class="f" name="priority">
+      <option value="">Priority: Auto (by due date)</option><option value="high">Priority: High</option>
+      <option value="incoming">Priority: Incoming</option><option value="none">Priority: None</option>
+    </select>
+    <label class="chk" id="escRow" hidden><input type="checkbox" name="escalate"><span>Turn into High priority when 1 day is left before the due date</span></label>
+    <label class="chk" id="mkRow"><input type="checkbox" name="markable" checked><span>Can be marked as done <small>(turn off for birthdays, holidays and other events)</small></span></label>
+    <div class="row">
+      <select class="f" name="repeat">
+        <option value="never">Repeat: Never</option><option value="daily">Repeat: Daily</option><option value="weekly">Repeat: Weekly</option>
+        <option value="monthly">Repeat: Monthly</option><option value="yearly">Repeat: Yearly</option><option value="days">Repeat: Custom days</option><option value="custom">Repeat: Every N days</option>
+      </select>
+      <input class="f every" name="every" type="number" min="1" max="365" inputmode="numeric" placeholder="Every N days" hidden>
+    </div>
+    <div class="chips days" id="dayPick" role="group" aria-label="Repeat on" hidden></div>
+    <input class="f" name="until" type="text" placeholder="Stop task repeat at (optional date)" hidden>
+    <p class="hint" id="repHint" hidden>Repeats need a due date.</p>
+    <div class="share" id="shareBox" hidden>
+      <p class="lbl">Share with friends <small>(everyone picked can see, edit and check it off for themselves; only you can delete it for everyone)</small></p>
+      <div class="chips" id="cirPick" hidden></div>
+      <div class="chips" id="sharePick"></div>
+    </div>
+    <div class="subs" id="subEd">
+      <p class="lbl">Subtasks</p>
+      <div class="sub-list" id="subList"></div>
+      <button type="button" class="btn sm" id="subAdd">+ Add subtask</button>
+    </div>
+    <textarea class="f notes" name="notes" placeholder="Notes" maxlength="2000"></textarea>
+    <textarea class="f links" name="links" placeholder="Links, one per line (assignment page, Google Doc…)" maxlength="2000"></textarea>
+    <div class="files" id="fileBox">
+      <div class="file-list" id="fileList"></div>
+      <input type="file" id="fileIn" multiple hidden accept="image/*,application/pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv">
+      <button type="button" class="btn sm" id="fileAdd"><svg><use href="#i-clip"/></svg>Attach files</button>
+      <p class="hint" id="fileHint"></p>
+    </div>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="delBtn" hidden>Delete</button><button type="submit" class="btn">Save</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="detDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><div><h2>Details</h2><p class="sub" id="detSub"></p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="det-list" id="detList"></div>
+    <div class="pager" id="detPager" hidden></div>
+    <div class="det-act"><button class="btn" id="detAdd">+ Add task</button><button class="btn go" id="goTasks">Go to tasks</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="doneDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><div><h2>Mark as done</h2><p class="sub" id="doneSub"></p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p>This task repeats. What should be marked as done?</p>
+    <div class="stack"><button class="btn wide" data-done="one">Just this day</button><button class="btn wide" data-done="future">This and future days</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg mid" id="frDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><div class="who"><span id="frAv"></span><div><h2 id="frName"></h2><p class="sub" id="frSince"></p></div></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="lbl">Relationship</p>
+    <div class="row"><select class="f" id="frRel" aria-label="Relationship"></select><input class="f" id="frRelC" placeholder="Custom relationship" maxlength="24" hidden></div>
+    <p class="lbl">Day counters</p>
+    <div class="chips" id="frCtrs"></div>
+    <p class="lbl">Your tasks → <span class="fn"></span></p>
+    <div class="seg" id="frShare"><button data-v="1">Share tasks</button><button data-v="0">Don't share</button></div>
+    <p class="lbl"><span class="fn"></span>'s tasks → you</p>
+    <div class="seg" id="frShow"><button data-v="1">Show tasks</button><button data-v="0">Hide tasks</button></div>
+    <p class="lbl">Bottom navigation bar <small>(up to 3 friends)</small></p>
+    <div class="seg" id="frPin"><button data-v="1">Show in bar</button><button data-v="0">Don't show</button></div>
+    <p class="lbl">Nudges from <span class="fn"></span></p>
+    <div class="seg" id="frMute"><button data-v="0">Allow</button><button data-v="1">Mute</button></div>
+    <p class="note" id="frNote"></p>
+    <div class="dlg-actions wrap"><button class="btn" id="frNudge">Nudge 👋</button><button class="btn" id="frFilter">Filter tasks</button><button class="btn" id="frSet">Set task</button><button class="btn" id="frCmp">Compare calendars</button></div>
+    <div class="dlg-actions wrap"><button class="btn sm danger" id="frBlock">Block</button><button class="btn sm danger" id="frReport">Report</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="pinDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><div><h2>Bottom bar is full</h2><p class="sub">Replace a friend with <b id="pinNew"></b>, or cancel.</p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="frow-list" id="pinList"></div>
+    <div class="dlg-actions c"><button class="btn" type="button" data-close>Cancel</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg mid" id="fltDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><div><h2>Filter tasks</h2><p class="sub" id="fltSub"></p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="lbl">What you share with <span class="fn"></span></p>
+    <div class="chips" id="fltShare"></div>
+    <p class="lbl">What you see from <span class="fn"></span></p>
+    <div class="chips" id="fltShow"></div>
+    <div class="dlg-actions"><button class="btn" id="fltSave">Save</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="nudgeDlg">
+  <form class="dlg-body" id="nudgeForm" novalidate>
+    <div class="dlg-top"><div><h2>Nudge 👋</h2><p class="sub" id="nudgeSub"></p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="chips" id="nudgePre"></div>
+    <input class="f" name="text" placeholder="Or write your own (optional)" maxlength="80">
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions"><button class="btn" type="submit">Send</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="inDlg">
+  <div class="dlg-body center">
+    <span id="inAv"></span>
+    <h2 class="nh" id="inTitle"></h2>
+    <p class="bubble" id="inText"></p>
+    <div class="dlg-actions c"><button class="btn" id="inReply">Nudge back</button><button class="btn" id="inOk">Got it!</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="bdDlg">
+  <form class="dlg-body" id="bdForm" novalidate>
+    <div class="dlg-top"><h2>My birthday</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="hint left">Friends see a countdown to your birthday. The year is never shown.</p>
+    <div class="row2"><select class="f" name="m" aria-label="Month"></select><select class="f" name="d" aria-label="Day"></select></div>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="bdClear">Remove</button><button class="btn" type="submit">Save</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="picDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2>Profile photo</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="seg" id="picTab"><button data-tab="photo">Photo</button><button data-tab="color">Color</button></div>
+    <div id="picPhoto">
+      <div class="crop" id="crop"><img id="cropImg" alt="" draggable="false"><p id="cropHint">Choose a photo, then drag to fit the circle</p></div>
+      <input class="zoom" id="cropZoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom" disabled>
+      <input type="file" id="picFile" accept="image/*" hidden>
+      <button class="btn wide" id="picPick" type="button">Choose photo</button>
+    </div>
+    <div id="picColor" hidden>
+      <div class="pv"><span id="picPrev"></span></div>
+      <div class="pal" id="picPal" role="radiogroup" aria-label="Color"></div>
+    </div>
+    <p class="err" id="picErr" role="alert"></p>
+    <div class="dlg-actions"><button class="btn danger" id="picRemove" type="button">Remove photo</button><button class="btn" id="picSave" type="button">Save</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="pwDlg">
+  <form class="dlg-body" id="pwForm" novalidate>
+    <div class="dlg-top"><h2>Change password</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <input class="f" name="cur" type="password" placeholder="Current password" autocomplete="current-password">
+    <input class="f" name="next" type="password" placeholder="New password (6+ characters)" autocomplete="new-password">
+    <input class="f" name="next2" type="password" placeholder="Confirm new password" autocomplete="new-password">
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions"><button class="btn" type="submit">Save</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="unDlg">
+  <form class="dlg-body" id="unForm" novalidate>
+    <div class="dlg-top"><h2>Change username</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <input class="f" name="user" placeholder="New username" maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="username">
+    <p class="hint">3–20 letters, numbers, _ . or - &middot; Usernames are unique (capital letters don't count)</p>
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions"><button class="btn" type="submit">Save</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="msDlg">
+  <div class="dlg-body center">
+    <span id="msAv"></span>
+    <p class="ms-emo" id="msEmo"></p>
+    <h2 class="nh" id="msTitle"></h2>
+    <p class="bubble" id="msText"></p>
+    <div class="dlg-actions c"><button class="btn" id="msNudge" type="button">Send a nudge 💌</button><button class="btn" id="msOk" type="button">Yay!</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg mid" id="ctrDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="cdTitle">Customize counter</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="cd-prev" id="cdPrev"></div>
+    <div class="seg cd-tabs" id="cdTabs"><button type="button" data-tab="count">Counting</button><button type="button" data-tab="look">Look</button><button type="button" data-tab="fx">Effect</button><button type="button" data-tab="share">Sharing</button></div>
+    <section class="cd-pane" data-pane="count">
+      <div class="row" id="cdWithRow"><select class="f" id="cdWith" aria-label="Counter with"></select></div>
+      <select class="f" id="cdKind" aria-label="What you are counting"><option value="friends">🤝 Days as friends</option><option value="lovers">💞 Days as lovers</option><option value="custom">⭐ Custom…</option></select>
+      <div class="row" id="cdCustom" hidden><input class="f ctr-emo" id="cdEmo" maxlength="8" placeholder="⭐" aria-label="Emoji"><input class="f" id="cdLbl" maxlength="30" placeholder="What are you counting? e.g. since we met"></div>
+      <p class="lbl">Counting from</p>
+      <input class="f" id="cdSince" type="date" aria-label="Counting from">
+      <p class="lbl">Count style</p>
+      <div class="chips" id="cdStyle"></div>
+      <label class="chk left"><input type="checkbox" id="cdMonth"><span>Celebrate monthsaries <small>(a pop-up every month on your day)</small></span></label>
+      <p class="lbl">Memories <small>(celebrated every year on their date)</small></p>
+      <div class="cd-mems" id="cdMems"></div>
+      <div class="row cd-memadd"><input class="f" id="cdMemDate" type="date" aria-label="Memory date"><input class="f" id="cdMemText" maxlength="40" placeholder="First date, first trip…" aria-label="What happened"><button type="button" class="btn sm" id="cdMemAdd">Add</button></div>
+    </section>
+    <section class="cd-pane" data-pane="look" hidden>
+      <p class="lbl">Theme</p>
+      <div class="cd-themes" id="cdTheme"></div>
+      <p class="lbl">Background photo</p>
+      <div class="dlg-actions wrap"><button type="button" class="btn sm" id="cdPhoto">Choose photo</button><button type="button" class="btn sm danger" id="cdPhotoX">Remove photo</button></div>
+      <input type="file" id="cdPhotoIn" accept="image/*" hidden>
+      <p class="lbl">Photos on the card</p>
+      <div class="seg" id="cdAvs"><button type="button" data-v="one">Their photo</button><button type="button" data-v="both">Both of us</button></div>
+    </section>
+    <section class="cd-pane" data-pane="fx" hidden>
+      <p class="hint left">Effects pause if your phone has Reduce Motion on.</p>
+      <div id="cdFx"></div>
+      <div class="row" id="cdFxEmoRow" hidden><input class="f" id="cdFxEmo" maxlength="8" placeholder="Type the emoji to rain, e.g. 🍕" aria-label="Emoji to rain"></div>
+    </section>
+    <section class="cd-pane" data-pane="share" hidden>
+      <div class="seg" id="cdShare"><button type="button" data-v="0">Only me</button><button type="button" data-v="1">Share with <span class="fn2"></span></button></div>
+      <p class="note" id="cdShareNote"></p>
+    </section>
+    <p class="err" id="cdErr" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="cdDel">Delete</button><button type="button" class="btn" id="cdSave">Save</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="moveDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><div><h2>Move tasks</h2><p class="sub" id="moveSub"></p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="stack" id="moveList"></div>
+    <p class="hint left" id="moveNote"></p>
+    <div class="dlg-actions"><button class="btn" id="moveGo" type="button">Move</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg mid" id="comDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><div><h2>Comments</h2><p class="sub" id="comSub"></p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="coms" id="comList"></div>
+    <form class="fsearch" id="comForm" autocomplete="off" novalidate><input class="f" name="text" placeholder="Write a comment" maxlength="500" aria-label="Comment"><button class="btn" type="submit">Send</button></form>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="expDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2>Export &amp; backup</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="lbl">Calendar</p>
+    <button class="btn wide" id="expIcs" type="button">Download calendar file (.ics)</button>
+    <div id="feedBox" hidden>
+      <p class="hint left">Or subscribe so new tasks show up in Google or Apple Calendar on their own (updates every few hours):</p>
+      <input class="f feed" id="feedUrl" readonly aria-label="Calendar subscription link">
+      <div class="dlg-actions wrap"><button class="btn sm" id="feedMake" type="button">Make link</button><button class="btn sm" id="feedCopy" type="button">Copy</button><a class="btn sm" id="feedOpen" href="#">Open in Calendar</a><button class="btn sm danger" id="feedReset" type="button">Reset link</button></div>
+    </div>
+    <p class="lbl">Backup</p>
+    <button class="btn wide" id="expJson" type="button">Download backup (.json)</button>
+    <button class="btn wide" id="impJson" type="button">Restore from backup…</button>
+    <input type="file" id="impFile" accept="application/json,.json" hidden>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="invDlg">
+  <div class="dlg-body center">
+    <div class="dlg-top"><h2>Invite friends</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="hint">Friends can scan this or open the link to add you.</p>
+    <div class="qr" id="invQr"></div>
+    <input class="f feed" id="invUrl" readonly aria-label="Invite link">
+    <div class="dlg-actions c"><button class="btn" id="invCopy" type="button">Copy link</button><button class="btn" id="invShare" type="button">Share…</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="recDlg">
+  <div class="dlg-body center">
+    <div class="dlg-top"><h2>Your recovery code</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p>If you forget your password, this code lets you set a new one. Save it somewhere safe (a screenshot or your notes app). It works once and is only shown now.</p>
+    <p class="code" id="recCode"></p>
+    <div class="dlg-actions c"><button class="btn" id="recCopy" type="button">Copy</button><button class="btn" data-close type="button">I saved it</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="fgDlg">
+  <form class="dlg-body" id="fgForm" novalidate>
+    <div class="dlg-top"><h2>Forgot password</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="hint left">Use the recovery code you saved when you signed up (or made in your profile menu).</p>
+    <input class="f" name="user" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
+    <input class="f" name="code" placeholder="Recovery code (XXXX-XXXX-XXXX-XXXX)" maxlength="24" autocapitalize="characters" spellcheck="false" autocomplete="one-time-code">
+    <input class="f" name="next" type="password" placeholder="New password (6+ characters)" autocomplete="new-password">
+    <input class="f" name="next2" type="password" placeholder="Confirm new password" autocomplete="new-password">
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions"><button class="btn" type="submit">Set new password</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="sesDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><div><h2>Focus with friends</h2><p class="sub">Everyone gets the same countdown, and your status shows 📚 Studying.</p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="lbl">How long</p>
+    <div class="seg" id="sesLen"><button data-m="25">25 min</button><button data-m="50">50 min</button><button data-m="90">90 min</button></div>
+    <input class="f" id="sesName" placeholder="What are you working on? (optional)" maxlength="40">
+    <p class="lbl">Invite</p>
+    <div class="chips" id="sesCir"></div>
+    <div class="chips" id="sesPick"></div>
+    <p class="err" role="alert" id="sesErr"></p>
+    <div class="dlg-actions"><button class="btn" id="sesGo" type="button">Start</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="sesInDlg">
+  <div class="dlg-body center">
+    <span id="sesInAv"></span>
+    <h2 class="nh" id="sesInTitle"></h2>
+    <p class="bubble" id="sesInText"></p>
+    <div class="dlg-actions c"><button class="btn" id="sesInNo" type="button">Not now</button><button class="btn" id="sesInJoin" type="button">Join</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="cirDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="cirTitle">New circle</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <input class="f" id="cirName" placeholder="Circle name (e.g. BSIT 2-A, Thesis group)" maxlength="30">
+    <p class="lbl">Friends in it <small>(up to 7, the most a Set task can have)</small></p>
+    <div class="chips" id="cirPick2"></div>
+    <div class="dlg-actions"><button class="btn danger" id="cirDel" type="button">Delete</button><button class="btn" id="cirSave" type="button">Save</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="repDlg">
+  <form class="dlg-body" id="repForm" novalidate>
+    <div class="dlg-top"><div><h2>Report</h2><p class="sub" id="repSub"></p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <select class="f" name="reason" aria-label="Reason"><option>Spam</option><option>Harassment or bullying</option><option>Inappropriate photo or name</option><option>Pretending to be someone else</option><option>Something else</option></select>
+    <textarea class="f notes" name="text" placeholder="What happened? (optional)" maxlength="500"></textarea>
+    <label class="chk"><input type="checkbox" name="block" checked><span>Also block them</span></label>
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions"><button class="btn" type="submit">Send report</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg mid" id="imgDlg">
+  <div class="dlg-body center">
+    <div class="dlg-top"><h2 id="imgName"></h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <img class="viewer" id="imgView" alt="">
+    <a class="btn" id="imgSave" download>Save</a>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

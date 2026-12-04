@@ -1,0 +1,204 @@
+// Shared helpers
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+// Constants
+export const TYPES = ['Activity', 'Homework', 'Quiz', 'Project', 'Exam', 'Study', 'Presentation', 'Defence'];
+export const EVENTS = { birthday: 'Birthday', holiday: 'Holiday' };
+export const EVC = ['#8E6CEF', '#2BB3B1', '#E0A43B', '#E06A5A', '#4C78D8', '#7A8699', '#E2719F', '#3EA866'];
+export const STATUS = {
+  free: 'Free', busy: 'Busy', away: 'Away', vacation: 'Vacation', studying: 'Studying', lockedin: 'Locked in', workout: 'Working out',
+  inclass: 'In class', gaming: 'Gaming', music: 'Listening to music', commute: 'Commuting', sick: 'Sick', dnd: 'Do not disturb', sleeping: 'Sleeping', custom: 'Custom',
+};
+export const STEMO = {
+  free: '🟢', busy: '😵', away: '💤', vacation: '🌊', studying: '📚', lockedin: '🎯', workout: '🏋️', inclass: '✏️',
+  gaming: '🎮', music: '🎧', commute: '🚌', sick: '🤒', dnd: '🔕', sleeping: '🌙', custom: '✨',
+};
+export const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleString('en-US', { month: 'long' }));
+export const DOW = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+export const PRI = { high: 1, incoming: 2, none: 3 }, PNAME = ['', 'High', 'Incoming', 'None'];
+export const HEX = /^#[0-9a-f]{6}$/i, IMG = /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i;
+export const LONG = { month: 'long', day: 'numeric', year: 'numeric' };
+export const LONGW = { weekday: 'long', ...LONG };
+export const SHORT = { month: 'short', day: 'numeric' };
+const DAY = 864e5;
+
+// Text & dates
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const low = s => String(s || '').trim().toLowerCase();
+export const mid = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+export const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+export const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+export const diff = (a, b) => Math.round((a - b) / DAY);
+export const fmt = (d, o) => d.toLocaleDateString('en-US', o);
+export const fmtTime = s => { const [h, m] = String(s).split(':').map(Number); return isNaN(h) ? '' : new Date(2000, 0, 1, h, m || 0).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
+export const newId = () => crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+export const addM = (d, n) => {
+  const t = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  t.setDate(Math.min(d.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate()));
+  return t;
+};
+export const weekOf = d => { const a = addD(d, -d.getDay()); return [a, addD(a, 6)]; };
+export const T = { today: mid(new Date()) };
+
+// Repeats
+export const repeats = t => !!t.due && (t.repeat || 'never') !== 'never';
+export function occs(t, a, b, max = 400) {
+  if (!t.due) return [];
+  const s = parse(t.due), r = t.repeat || 'never', out = [];
+  if (t.until && r !== 'never') { const u = parse(t.until); if (u < b) b = u; }
+  if (b < a) return out;
+  if (r === 'never') return s >= a && s <= b ? [s] : [];
+  if (r === 'days') {
+    const set = new Set(Array.isArray(t.days) && t.days.length ? t.days : [s.getDay()]);
+    for (let d = a > s ? a : s; d <= b && out.length < max; d = addD(d, 1)) if (set.has(d.getDay())) out.push(d);
+    return out;
+  }
+  if (r === 'monthly' || r === 'yearly') {
+    const step = r === 'monthly' ? 1 : 12;
+    let k = Math.max(0, Math.floor(((a.getFullYear() - s.getFullYear()) * 12 + a.getMonth() - s.getMonth()) / step));
+    for (let d; (d = addM(s, k * step)) <= b && out.length < max; k++) if (d >= a) out.push(d);
+    return out;
+  }
+  const step = r === 'daily' ? 1 : r === 'weekly' ? 7 : Math.max(1, +t.every || 1);
+  for (let k = Math.max(0, Math.ceil(diff(a, s) / step)), d; (d = addD(s, k * step)) <= b && out.length < max; k++) out.push(d);
+  return out;
+}
+
+// Done state
+export const doneAt = (t, d) => !!t.done || (!!d && repeats(t) && ((t.doneOn || []).includes(ymd(d)) || (!!t.doneFrom && ymd(d) >= t.doneFrom)));
+// The occurrence a card stands for inside [a, b]: first undone one from today, else the last one
+export function pick(t, a, b) {
+  if (!t.due) return { d: null, done: !!t.done };
+  if (!repeats(t)) return { d: parse(t.due), done: !!t.done };
+  const os = occs(t, a, b), pend = os.filter(d => !doneAt(t, d));
+  if (!pend.length) return { d: os[os.length - 1] || parse(t.due), done: true };
+  return { d: pend.find(d => d >= T.today) || pend[pend.length - 1], done: false };
+}
+
+// Priority: 1 High, 2 Incoming, 3 None
+export function prio(t, d) {
+  const n = d ? diff(d, T.today) : null, m = PRI[t.priority];
+  if (m) return t.escalate && m > 1 && n !== null && n <= 1 ? 1 : m;
+  return n === null ? 3 : n <= 1 ? 1 : n <= 3 ? 2 : 3;
+}
+
+// Types & colors
+export const tone = t => (t.event && (EVENTS[t.event] || t.event === 'custom') ? 'ev-' + t.event : t.type === 'Exam' ? 'exam' : '');
+export const evColor = t => (HEX.test(t.eventColor) ? t.eventColor : EVC[0]);
+export const label = t => (t.event === 'custom' ? t.eventName || t.type || 'Custom' : EVENTS[t.event] || t.type);
+export const catOf = t => (t.event ? 'ev:' + (t.event === 'custom' ? 'c:' + low(t.eventName) : t.event) : 'ty:' + low(t.type));
+export const BASE_CATS = [...TYPES.map(x => ['ty:' + low(x), x]), ['ev:birthday', 'Birthday'], ['ev:holiday', 'Holiday']];
+export const catsFrom = list => { const m = new Map(BASE_CATS); list.forEach(t => m.has(catOf(t)) || m.set(catOf(t), label(t))); return [...m]; };
+export const dueText = (d, n) => (!d ? 'No due date' : n < 0 ? 'Overdue' : n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : 'Due ' + fmt(d, SHORT));
+
+// Avatars
+const initials = n => (String(n || '?').trim()[0] || '?').toUpperCase();
+export const av = (p, cls = '') => `<span class="av ${cls}" style="--avc:${HEX.test(p?.color) ? p.color : '#7886AE'}">${IMG.test(p?.photo || '') ? `<img src="${p.photo}" alt="">` : esc(initials(p?.name))}</span>`;
+const DECO = {
+  away: '<i class="fly zz"><b>z</b><b>z</b><b>z</b></i>',
+  busy: '<i class="eyes"><b></b><b></b></i>',
+  vacation: '<i class="wave"><svg viewBox="0 0 120 24" preserveAspectRatio="none"><path d="M0 12Q7.5 4 15 12T30 12T45 12T60 12T75 12T90 12T105 12T120 12V24H0Z"/></svg></i>',
+  studying: '<i class="book"><b></b><b></b><b></b></i>',
+  lockedin: '<i class="fire"><b></b><b></b></i>',
+  workout: '<i class="lift"><b></b></i>',
+  inclass: '<i class="pencil"><b></b></i>',
+  gaming: '<i class="emo wig">🎮</i>',
+  music: '<i class="fly notes"><b>♪</b><b>♫</b><b>♪</b></i>',
+  commute: '<i class="road"><b>🚌</b></i>',
+  sick: '<i class="emo bob">🤒</i>',
+  dnd: '<i class="dnd"></i>',
+  sleeping: '<i class="moon"><b></b><em>✦</em><em>✦</em></i>',
+};
+const custom = p => p?.status === 'custom' && (p.statusEmoji || p.statusText);
+export const stText = p => (custom(p) ? `${p.statusEmoji || ''} ${p.statusText || ''}`.trim() : STATUS[p?.status] && p.status !== 'custom' ? `${STEMO[p.status]} ${STATUS[p.status]}` : '');
+export const avS = (p, cls = '') => {
+  const s = STATUS[p?.status] && (p.status !== 'custom' || custom(p)) ? p.status : '';
+  const deco = s === 'custom' ? (p.statusEmoji ? `<i class="emo bnc">${esc(p.statusEmoji)}</i>` : '') : DECO[s] || '';
+  return `<span class="avw ${cls}${s ? ' st-' + s : ''}"${s ? ` title="${esc(stText(p))}"` : ''}>${av(p, cls)}${deco}</span>`;
+};
+
+// Birthdays
+export function bdayIn(md) { // 'MM-DD' → days until next birthday
+  if (!/^\d{2}-\d{2}$/.test(md || '')) return null;
+  const [m, d] = md.split('-').map(Number), y = T.today.getFullYear();
+  let n = new Date(y, m - 1, d); if (n < T.today) n = new Date(y + 1, m - 1, d);
+  return diff(n, T.today);
+}
+
+// Set tasks: each member has their own done state in mdone[uid]
+export const MD = ['done', 'doneOn', 'doneFrom', 'doneTs', 'archived'];
+export function asMine(t, uid) {
+  if (!t.mdone) return t; // older Set tasks: one shared done state
+  const m = t.mdone[uid] || {};
+  return { ...t, done: !!m.done, doneOn: m.doneOn || [], doneFrom: m.doneFrom || '', doneTs: m.doneTs || 0, archived: !!m.archived };
+}
+export const doneState = t => ({ done: !!t.done, doneOn: t.doneOn || [], doneFrom: t.doneFrom || '', doneTs: t.doneTs || 0, archived: !!t.archived });
+
+// Links: keep http(s) only
+export const safeUrl = u => { try { const x = new URL(String(u).trim()); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+export const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+
+// Durations (minutes)
+export const DURS = [15, 30, 45, 60, 90, 120, 180, 240];
+export const durText = m => (!m ? '' : m < 60 ? m + ' min' : (m % 60 ? (m / 60).toFixed(1).replace('.0', '') : m / 60) + ' h');
+
+// Ids that sort newest-first (Firestore orders by id)
+export const descId = () => String(1e13 - Date.now()).padStart(13, '0') + Math.random().toString(36).slice(2, 6);
+export const ago = ts => {
+  const s = Math.max(0, (Date.now() - ts) / 1000);
+  return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : Math.floor(s / 86400) + 'd ago';
+};
+
+// Tasks that can be checked off. Birthdays and holidays can't, unless the user turns it on.
+export const markable = t => (typeof t?.markable === 'boolean' ? t.markable : !(t?.event === 'birthday' || t?.event === 'holiday'));
+
+// Private day counters for friends: { kind: 'friends' | 'lovers' | 'custom', since: 'YYYY-MM-DD', label, emoji }
+export const CTR = { friends: ['🤝', 'as friends'], lovers: ['💞', 'as lovers'] };
+export function ctrInfo(c, today = T.today) {
+  if (!c?.kind || !/^\d{4}-\d{2}-\d{2}$/.test(c.since || '')) return null;
+  const a = parse(c.since), n = diff(today, a);
+  const [emo, lbl] = c.kind === 'custom' ? [c.emoji || '⭐', c.label || 'together'] : CTR[c.kind] || ['⭐', ''];
+  let y = today.getFullYear() - a.getFullYear(), ann = new Date(a.getFullYear() + y, a.getMonth(), a.getDate());
+  if (ann > today) { y--; ann = new Date(a.getFullYear() + y, a.getMonth(), a.getDate()); }
+  const rem = diff(today, ann), d = k => `${k} day${k === 1 ? '' : 's'}`;
+  const count = n < 0 ? `starts in ${d(-n)}` : y >= 1 ? `${y} year${y > 1 ? 's' : ''}${rem ? ', ' + d(rem) : ''}` : d(n);
+  const anniv = n > 0 && y >= 1 && rem === 0;
+  const milestone = n > 0 && ([100, 200, 500].includes(n) || n % 1000 === 0 || anniv);
+  // Next milestone: 100 / 200 / 500 / every 1000 days, or the next yearly anniversary
+  let next = '';
+  if (n >= 0) {
+    const fixed = [100, 200, 500].find(m => m > n) || (Math.floor(n / 1000) + 1) * 1000;
+    const nextAnn = diff(new Date(a.getFullYear() + y + 1, a.getMonth(), a.getDate()), today);
+    next = fixed - n <= nextAnn ? `${fixed} days in ${d(fixed - n)}` : `${y + 1}-year anniversary in ${d(nextAnn)}`;
+  }
+  return { n, y, rem, emo, lbl, anniv, milestone, count, next, text: n < 0 ? `${emo} ${count}` : `${emo} ${count} ${lbl}` };
+}
+
+// Counter display styles and monthsaries
+export const monthsBetween = (a, b) => { let m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); if (m > 0 && addM(a, m) > b) m--; return Math.max(0, m); };
+export const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const pl = (k, w) => `${k.toLocaleString('en-US')} ${w}${k === 1 ? '' : 's'}`;
+const p2 = n => String(n).padStart(2, '0');
+// style: 'auto' (years + days), 'days', 'ymd', 'weeks', 'live' (ticks every second)
+export function ctrCount(c, style = 'auto', now = new Date()) {
+  const today = mid(now), i = ctrInfo(c, today); if (!i) return '';
+  if (i.n < 0 || style === 'auto' || !style) return i.count;
+  const a = parse(c.since), n = i.n;
+  if (style === 'days') return pl(n, 'day');
+  if (style === 'weeks') { const w = Math.floor(n / 7), r = n % 7; return w ? pl(w, 'week') + (r ? ', ' + pl(r, 'day') : '') : pl(r, 'day'); }
+  if (style === 'ymd') {
+    const m = monthsBetween(a, today), y = Math.floor(m / 12), mo = m % 12, r = diff(today, addM(a, m));
+    return [y && pl(y, 'year'), mo && pl(mo, 'month'), (r || (!y && !mo)) && pl(r, 'day')].filter(Boolean).join(', ');
+  }
+  if (style === 'live') { const s = Math.max(0, Math.floor((now - a) / 1000)); return `${n.toLocaleString('en-US')}d ${p2(Math.floor(s / 3600) % 24)}h ${p2(Math.floor(s / 60) % 60)}m ${p2(s % 60)}s`; }
+  return i.count;
+}
+// Monthly anniversaries: { m: months so far, today: is it one today?, nth, next, inDays }
+export function monthsary(c, today = T.today) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(c?.since || '')) return null;
+  const a = parse(c.since); if (today < a) return null;
+  const m = monthsBetween(a, today), next = addM(a, m + 1);
+  return { m, today: m > 0 && +addM(a, m) === +today, nth: m, next, inDays: diff(next, today) };
+}

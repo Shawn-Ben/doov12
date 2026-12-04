@@ -1,0 +1,11 @@
+{
+  "name": "doo",
+  "private": true,
+  "type": "module",
+  "description": "Doo to-do + calendar PWA. The site is static; only /api needs these packages.",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "web-push": "^3.6.7"
+  }
+}

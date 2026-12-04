@@ -1,0 +1,1417 @@
+import { store } from './store.js';
+import { auth, USER_RE, COLORS } from './auth.js';
+import { social } from './social.js';
+import { initSidebar } from './sidebar.js';
+import { initPlan } from './plan.js';
+import { initPeople } from './people.js';
+import { initCounters } from './counters.js';
+import { pushState, enablePush, disablePush, refreshPush, notify, localNote } from './push.js';
+import {
+  $, $$, TYPES, EVENTS, EVC, STATUS, STEMO, stText, MONTHS, DOW, PRI, PNAME, HEX, IMG, LONG, LONGW, SHORT,
+  esc, low, mid, parse, ymd, addD, diff, fmt, fmtTime, newId, weekOf, T, repeats, occs, doneAt, pick, prio,
+  tone, evColor, label, catOf, catsFrom, dueText, av, avS, bdayIn, asMine, doneState, safeUrl, hostOf, DURS, durText, markable,
+} from './util.js';
+
+// Constants
+const PLURAL = { Activity: 'activities', Homework: 'homework', Quiz: 'quizzes', Study: 'study sessions', Defence: 'defences' };
+const one = t => (t === 'Study' ? 'study session' : String(t).toLowerCase());
+const many = t => PLURAL[t] || String(t).toLowerCase() + (/s$/i.test(t) ? '' : 's');
+const RLBL = { never: 'Never', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
+const RELS = ['Friend', 'Sibling', 'Parent', 'Boyfriend', 'Girlfriend', 'Relative', 'Cousin', 'Grandparent', 'Boss', 'Coworker', 'Classmate', 'Project manager'];
+const NUDGES = ['Did you finish it? 👀', 'You got this! 💪', "Let's study together 📚", "Don't forget the deadline ⏰", 'Good luck! 🍀'];
+const QUIET = ['dnd', 'sleeping']; // statuses that hold nudges and pop-ups
+const PAGE = 12, DPAGE = 6, FPAGE = 8, MAXF = 7, ARCH_DAYS = 7;
+const F0 = { types: [], pri: [], from: '', to: '', state: 'all', src: [] };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// State
+const ui = load('doo.ui', {});
+const S = {
+  sec: ['calendar', 'friends'].includes(ui.sec) ? ui.sec : 'tasks', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
+  sort: ui.sort === 'asc' ? 'asc' : 'desc', tview: !!ui.tview, wk: 0, dd: T.today,
+  cview: ['week', 'year'].includes(ui.cview) ? ui.cview : 'month', cw: weekOf(T.today)[0],
+  y: T.today.getFullYear(), m: T.today.getMonth(), yy: T.today.getFullYear(), cy: T.today.getFullYear(), cm: T.today.getMonth(),
+  page: 1, fpage: 1, tasks: [], soc: null, edit: null, det: null, user: null, fr: null, flt: { ...F0, ...load('doo.flt', {}) },
+};
+const saveUI = () => keep('doo.ui', { sec: S.sec, range: S.range, sort: S.sort, tview: S.tview, cview: S.cview });
+
+const grid = $('#grid'), cal = $('#calGrid'), form = $('#itemForm'), F = form.elements;
+const itemDlg = $('#itemDlg'), detDlg = $('#detDlg'), frDlg = $('#frDlg'), fltDlg = $('#fltDlg'), picDlg = $('#picDlg'), pwDlg = $('#pwDlg'), unDlg = $('#unDlg');
+const doneDlg = $('#doneDlg'), nudgeDlg = $('#nudgeDlg'), inDlg = $('#inDlg'), bdDlg = $('#bdDlg');
+
+// Task pool: mine, Set tasks (with my own done state), friends' shared tasks. Archived items are left out.
+const fname = uid => S.soc?.profiles.get(uid)?.name || 'Friend';
+const others = t => (t.members || []).filter(m => m !== S.user?.uid);
+const withNames = t => others(t).map(fname).join(', ') || 'nobody else';
+const isFriend = fid => S.soc?.friends.get(fid)?.status === 'friends';
+function pool(withArch = false) {
+  const out = S.tasks.filter(t => withArch || !t.archived).map(t => ({ t, src: 'own' }));
+  const s = S.soc; if (!s) return out;
+  s.shared.forEach(r => { const t = asMine(r, S.user?.uid); if (withArch || !t.archived) out.push({ t, raw: r, src: 'sh', fid: others(r)[0] }); });
+  for (const [fid, list] of s.ftasks) {
+    const n = s.notes.get(fid) || {}, c = Array.isArray(n.showCats) ? n.showCats : ['*'];
+    if (n.show && isFriend(fid)) list.forEach(t => !t.archived && (c.includes('*') || c.includes(t.cat || catOf(t))) && out.push({ t, src: 'fr', fid }));
+  }
+  return out;
+}
+const archived = () => pool(true).filter(o => o.src !== 'fr' && o.t.archived);
+const keyOf = o => `${o.src}:${o.fid || ''}:${o.t.id}`;
+const byKey = k => pool(true).find(o => keyOf(o) === k);
+const byId = id => pool(true).find(o => o.t.id === id);
+const owner = o => (o.src === 'sh' ? { sh: o.t.id } : { uid: o.src === 'fr' ? o.fid : S.user.uid });
+
+// Filters
+const fOn = () => !!(S.flt.types.length || S.flt.pri.length || S.flt.from || S.flt.to || S.flt.state !== 'all' || S.flt.src.length);
+const fPass = o => (!S.flt.types.length || S.flt.types.includes(catOf(o.t))) && (!S.flt.src.length || S.flt.src.includes(o.src));
+const fSpan = (a, b) => {
+  if (S.flt.from) { const f = parse(S.flt.from); if (f > a) a = f; }
+  if (S.flt.to) { const x = parse(S.flt.to); if (x < b) b = x; }
+  return [a, b];
+};
+function setFilters(f) { S.flt = { ...F0, ...f }; keep('doo.flt', S.flt); S.page = 1; render(); }
+function items(a, b) {
+  const [a2, b2] = fSpan(a, b), span = !!(S.flt.from || S.flt.to);
+  return pool().filter(fPass).filter(o => (o.t.due ? occs(o.t, a2, b2, 1).length : !span))
+    .map(o => { const k = pick(o.t, a2, b2); return { ...o, d: k.d, done: markable(o.t) && k.done, n: k.d ? diff(k.d, T.today) : null, p: prio(o.t, k.d) }; })
+    .filter(x => (!S.flt.pri.length || S.flt.pri.includes(x.p)) && (S.flt.state === 'all' || (S.flt.state === 'done') === x.done));
+}
+
+// Generic UI
+function pager(el, page, pages, go) {
+  el.hidden = pages <= 1;
+  el.innerHTML = pages <= 1 ? '' :
+    `<button data-p="${page - 1}" ${page <= 1 ? 'disabled' : ''} aria-label="Previous page">‹</button><span>${page} / ${pages}</span><button data-p="${page + 1}" ${page >= pages ? 'disabled' : ''} aria-label="Next page">›</button>`;
+  el.onclick = e => { const b = e.target.closest('[data-p]'); if (b && !b.disabled) go(+b.dataset.p); };
+}
+function slide(el, dir) { el.classList.remove('slide-l', 'slide-r'); void el.offsetWidth; el.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); }
+function swipe(el, fn) {
+  let x0 = null, y0 = 0;
+  let el0 = null;
+  el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; el0 = e.target; }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) fn(dx < 0 ? 1 : -1, el0);
+  }, { passive: true });
+}
+let toastT;
+// toast(msg) or toast(msg, { label: 'Undo', fn })
+function toast(msg, act) {
+  const t = $('#toast');
+  t.innerHTML = esc(msg) + (act ? ` <button class="plain tact" type="button">${esc(act.label)}</button>` : '');
+  if (act) t.querySelector('.tact').onclick = () => { t.classList.remove('on'); clearTimeout(toastT); act.fn(); };
+  t.classList.toggle('has-act', !!act); t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), act ? 6000 : 1800);
+}
+const busy = async (btn, fn) => { btn.disabled = true; try { return await fn(); } finally { btn.disabled = false; } };
+const oops = () => toast("Couldn't save. Check your connection.");
+
+function show(d) { if (!d.open) d.showModal(); }
+function close(d) {
+  if (!d.open || d.classList.contains('closing')) return;
+  d.classList.add('closing');
+  setTimeout(() => { d.classList.remove('closing'); d.close(); if (d === detDlg) S.det = null; if (d === frDlg) S.fr = null; popups(); }, 160);
+}
+for (const d of $$('dialog')) {
+  let down = false;
+  d.addEventListener('pointerdown', e => { down = e.target === d; });
+  d.addEventListener('click', e => { if (e.target === d && down) close(d); if (e.target.closest('[data-close]')) close(d); });
+  d.addEventListener('cancel', e => { e.preventDefault(); close(d); });
+}
+function picker(el, type) {
+  el.addEventListener('focus', () => { if (el.type !== type) { el.type = type; try { el.showPicker(); } catch {} } });
+  el.addEventListener('blur', () => { if (!el.value) el.type = 'text'; });
+  return v => { el.type = v ? type : 'text'; el.value = v || ''; };
+}
+const waitFor = (fn, ms = 4000) => new Promise(res => { const t0 = Date.now(); (function go() { const v = fn(); if (v || Date.now() - t0 > ms) return res(v); setTimeout(go, 250); })(); });
+
+// Sections & ranges
+function setSec(sec) {
+  S.sec = sec; saveUI();
+  $$('.sec').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === sec));
+  for (const s of ['tasks', 'calendar', 'friends']) $('#' + s).hidden = sec !== s;
+  scrollTo(0, 0);
+  render();
+}
+function setRange(r, keepPos) {
+  S.range = r; S.page = 1; saveUI();
+  if (!keepPos) { S.y = S.yy = T.today.getFullYear(); S.m = T.today.getMonth(); S.dd = T.today; S.wk = 0; }
+  $$('.range').forEach(b => b.setAttribute('aria-selected', b.dataset.range === r));
+  if (S.sec === 'tasks') renderTasks();
+}
+const timeGrid = () => (S.range === 'week' || S.range === 'day') && S.tview;
+function range() {
+  if (S.range === 'day') return [S.dd, S.dd];
+  if (S.range === 'week') return weekOf(addD(T.today, timeGrid() ? S.wk * 7 : 0));
+  if (S.range === 'month') return [new Date(S.y, S.m, 1), new Date(S.y, S.m + 1, 0)];
+  return [new Date(S.yy, 0, 1), new Date(S.yy, 11, 31)];
+}
+function shift(dir) {
+  if (S.range === 'day') S.dd = addD(S.dd, dir);
+  else if (S.range === 'month') { const d = new Date(S.y, S.m + dir, 1); S.y = d.getFullYear(); S.m = d.getMonth(); }
+  else if (S.range === 'year') S.yy += dir;
+  else if (timeGrid()) S.wk += dir;
+  else { const p = S.page + dir; if (p < 1 || p > Math.ceil(S.list / PAGE)) return; S.page = p; renderTasks(dir); return; }
+  S.page = 1; renderTasks(dir);
+}
+function goDay(d) { S.dd = mid(d); setRange('day', true); setSec('tasks'); }
+function calGo(y, m) {
+  const d = new Date(y, m, 1), dir = Math.sign((d.getFullYear() - S.cy) * 12 + d.getMonth() - S.cm);
+  if (!dir) return;
+  S.cy = d.getFullYear(); S.cm = d.getMonth(); renderCal(dir);
+}
+// Week view: keep the month/year pickers on the month most of the week is in
+function calWeek(d, dir) { S.cw = weekOf(d)[0]; const m = addD(S.cw, 3); S.cy = m.getFullYear(); S.cm = m.getMonth(); renderCal(dir); }
+function calShift(dir) {
+  if (S.cview === 'week') return calWeek(addD(S.cw, 7 * dir), dir);
+  if (S.cview === 'year') { S.cy += dir; return renderCal(dir); }
+  calGo(S.cy, S.cm + dir);
+}
+function setCview(v) {
+  if (v === S.cview) return;
+  if (v === 'week') { const here = T.today.getFullYear() === S.cy && T.today.getMonth() === S.cm; calWeek(here ? T.today : new Date(S.cy, S.cm, 1)); }
+  S.cview = v; saveUI(); renderCal();
+}
+const cM = $('#cMonth'), cY = $('#cYear');
+cM.innerHTML = MONTHS.map((m, i) => `<option value="${i}">${m}</option>`).join('');
+let yLo = 0, yHi = -1;
+function syncPicks() {
+  if (S.cy < yLo || S.cy > yHi) {
+    const Y = T.today.getFullYear(); yLo = Math.min(Y, S.cy) - 10; yHi = Math.max(Y, S.cy) + 10;
+    cY.innerHTML = Array.from({ length: yHi - yLo + 1 }, (_, i) => `<option>${yLo + i}</option>`).join('');
+  }
+  cM.value = S.cm; cY.value = S.cy;
+  const wk = S.cview === 'week', b = addD(S.cw, 6);
+  cM.hidden = wk; $('#cWk').hidden = !wk; $('#picks .mp').hidden = S.cview === 'year';
+  if (wk) $('#cWk').textContent = `${fmt(S.cw, SHORT)} – ${fmt(b, b.getMonth() === S.cw.getMonth() ? { day: 'numeric' } : SHORT)}`;
+  $$('#cvSeg [data-cv]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.cv === S.cview)));
+}
+function render() {
+  const on = fOn();
+  $('#fDot').hidden = !on; $('#fBar').hidden = !on; $('#fBarC').hidden = !on;
+  S.sec === 'tasks' ? renderTasks() : S.sec === 'calendar' ? renderCal() : renderFriends();
+  sb.render();
+}
+
+// Tasks view
+function card(x, i, prev) {
+  const t = x.t, k = tone(t), who = x.src !== 'own' ? S.soc?.profiles.get(x.fid) : null, g = x.done ? 0 : x.p;
+  const extra = x.src === 'fr' ? ' · ' + esc(fname(x.fid)) : x.src === 'sh' ? ' · with ' + esc(withNames(t)) + progText(x) : '';
+  const due = dueText(x.d, x.n) + (t.time ? ', ' + fmtTime(t.time) : '');
+  const subs = t.subs?.length ? ` · ☑ ${t.subs.filter(s => s.done).length}/${t.subs.length}` : '';
+  return `<button class="card p${x.p}${k ? ' t-' + k : ''} src-${x.src}${x.done ? ' done' : ''}${prev && g !== (prev.done ? 0 : prev.p) ? ' brk' : ''}" data-k="${esc(keyOf(x))}" data-o="${x.d ? ymd(x.d) : ''}" style="--i:${i}${k === 'ev-custom' ? ';--evc:' + evColor(t) : ''}">`
+    + (who ? av(who, 'mini') : '') + (x.done ? '<span class="tag ok"><svg><use href="#i-check"/></svg>Done</span>' : k && x.p < 3 ? `<span class="tag">${PNAME[x.p]}</span>` : '')
+    + `<span class="ct">${esc(t.name)}</span><span class="cm">${esc(label(t))} · ${x.done ? 'Done' : due}${subs}${extra}</span></button>`;
+}
+// Set tasks: how many members are done with this occurrence
+function progress(o, d) {
+  const r = o.raw || o.t, ms = r.members || [];
+  return ms.map(uid => ({ uid, done: doneAt(asMine(r, uid), d) }));
+}
+const progText = x => { if (!x.raw?.mdone || !markable(x.t)) return ''; const p = progress(x, x.d); return ` · ${p.filter(m => m.done).length}/${p.length} done`; };
+function renderTasks(dir) {
+  const [a, b] = range(), Y = T.today.getFullYear(), sd = S.sort === 'asc' ? -1 : 1;
+  const list = items(a, b).sort((x, y) => x.done - y.done || sd * (x.p - y.p) || (x.d && y.d ? x.d - y.d : !x.d - !y.d)
+    || (x.t.time || '~').localeCompare(y.t.time || '~') || x.t.name.localeCompare(y.t.name));
+  S.list = list.length;
+  const todo = list.filter(x => !x.done && markable(x.t)).length, dn = list.filter(x => x.done).length;
+  const mLabel = MONTHS[S.m] + (S.y !== Y ? ' ' + S.y : '');
+  const isToday = +S.dd === +T.today, tg = timeGrid();
+  const what = S.range === 'day' ? (isToday ? 'today' : 'on ' + fmt(S.dd, SHORT)) : S.range === 'week' ? (S.wk && tg ? `${fmt(a, SHORT)} – ${fmt(b, SHORT)}` : 'this week')
+    : S.range === 'month' ? (S.y === Y && S.m === T.today.getMonth() ? 'this month' : 'in ' + mLabel) : S.yy === Y ? 'this year' : 'in ' + S.yy;
+  $('#count').innerHTML = `To do ${esc(what)}: <b class="num">${todo}</b> item${todo === 1 ? '' : 's'}${dn ? ` <small class="dn"><svg><use href="#i-check"/></svg>${dn} done</small>` : ''}`;
+  $('#rNav').hidden = S.range === 'week' && !tg;
+  $('#rLabel').textContent = S.range === 'day' ? (isToday ? 'TODAY' : fmt(S.dd, { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase())
+    : S.range === 'month' ? mLabel.toUpperCase() : S.range === 'week' ? (S.wk ? `${fmt(a, SHORT)} – ${fmt(b, SHORT)}`.toUpperCase() : 'THIS WEEK') : S.yy;
+  $('#sortBtn span').textContent = S.sort === 'asc' ? 'None → High' : 'High → None';
+  $('#sortBtn').title = S.sort === 'asc' ? 'Ascending: no priority first' : 'Descending: high priority first';
+  $('#sortBtn').hidden = tg;
+  $('#tgBtn').hidden = S.range !== 'week' && S.range !== 'day';
+  $('#tgBtn span').textContent = tg ? 'Cards' : 'Time grid';
+  $('.legend').hidden = tg;
+
+  grid.hidden = tg; $('#tgWrap').hidden = !tg;
+  $('#empty').hidden = list.length > 0;
+  $('#empty').textContent = fOn() ? 'No tasks match your filters.' : 'Nothing to do here. Tap + to add an item.';
+  if (tg) { $('#pager').hidden = true; plan.renderGrid(list, a, b); if (dir) slide($('#tg'), dir); return; }
+  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  S.page = Math.min(S.page, pages);
+  const page = list.slice((S.page - 1) * PAGE, S.page * PAGE);
+  grid.innerHTML = page.map((x, i) => card(x, i, page[i - 1])).join('');
+  pager($('#pager'), S.page, pages, p => { const d = p - S.page; S.page = p; renderTasks(d); });
+  if (dir) slide(grid, dir);
+}
+
+// Calendar view: week / month / year
+// Items per day that aren't done (after filters): { ty: {label: n}, p: [_, high, incoming, none], ev, list: [{ o, p }] }
+function dayMap(a, b) {
+  const [a2, b2] = fSpan(a, b), map = {};
+  for (const o of pool().filter(fPass)) for (const d of occs(o.t, a2, b2, 400)) {
+    const t = o.t;
+    if (markable(t) && doneAt(t, d)) continue;
+    const p = d < T.today && repeats(t) ? 3 : prio(t, d);
+    if (S.flt.pri.length && !S.flt.pri.includes(p)) continue;
+    const c = (map[ymd(d)] ||= { ty: {}, p: [0, 0, 0, 0], ev: new Map(), list: [] });
+    const l = label(t); c.ty[l] = (c.ty[l] || 0) + 1;
+    if (EVENTS[t.event]) c.ev.set(t.event, ''); else if (t.event === 'custom') c.ev.set('c' + evColor(t), evColor(t));
+    c.p[p]++; c.list.push({ o, p });
+  }
+  return map;
+}
+const evDots = c => (c ? [...c.ev] : []).map(([k, col]) => (col ? `<i class="dot-custom" style="--evc:${col}"></i>` : `<i class="dot-${k}"></i>`)).join('');
+// Compare-with-a-friend marks (today and later)
+function cmpMark(cmp, d) {
+  if (!cmp || d < T.today) return ['', '', false];
+  const me = cmp.me.has(d.getDate()), them = cmp.them.has(d.getDate());
+  return [me && them ? ' c-both' : me ? ' c-me' : them ? ' c-them' : ' c-free', them ? `<span class="c-av">${av(cmp.p, 'mini')}</span>` : '', !me && !them];
+}
+function renderCal(dir) {
+  syncPicks();
+  cal.className = 'cal-grid cv-' + S.cview; $('#calendar').dataset.cv = S.cview;
+  if (S.cview === 'year') renderYear(); else if (S.cview === 'week') renderWeek(); else renderMonth();
+  if (dir) slide(cal, dir);
+}
+function renderMonth() {
+  const a = new Date(S.cy, S.cm, 1), b = new Date(S.cy, S.cm + 1, 0), map = dayMap(a, b), cmp = plan.cmpDays(a, b);
+  let h = '<i></i>'.repeat(a.getDay());
+  for (let i = 1; i <= b.getDate(); i++) {
+    const d = new Date(S.cy, S.cm, i), c = map[ymd(d)], e = c ? Object.entries(c.ty).sort((x, y) => (TYPES.indexOf(x[0]) + 99) % 99 - (TYPES.indexOf(y[0]) + 99) % 99) : [];
+    const n = e.reduce((s, x) => s + x[1], 0);
+    const lines = e.slice(0, 3).map(([t, k]) => `<span>${k} ${esc(k > 1 ? many(t) : one(t))}</span>`).join('') + (e.length > 3 ? `<span>+${e.length - 3} more</span>` : '');
+    const pr = c ? [1, 2, 3].filter(p => c.p[p]) : [];
+    const badges = pr.map(p => `<span class="b${p}">${c.p[p]}</span>`).join('');
+    const we = d.getDay() === 0 || d.getDay() === 6, dots = evDots(c);
+    const lbl = pr.map(p => `${c.p[p]} ${PNAME[p].toLowerCase()} priority`).join(', ');
+    const [cc, ca, free] = cmpMark(cmp, d);
+    h += `<button class="day${+d === +T.today ? ' today' : ''}${we ? ' we' : ''}${cc}" data-d="${i}" data-date="${ymd(d)}" aria-label="${MONTHS[S.cm]} ${i}${n ? `, ${lbl}` : ''}${free ? ', both free' : ''}"><b>${i}</b>${dots ? `<span class="evs">${dots}</span>` : ''}${ca}${n ? `<span class="sum">${lines}</span><span class="badges">${badges}</span>` : ''}</button>`;
+  }
+  cal.innerHTML = h;
+}
+function renderWeek() {
+  const a = S.cw, b = addD(a, 6), map = dayMap(a, b), cmp = plan.cmpDays(a, b);
+  let h = '';
+  for (let i = 0; i < 7; i++) {
+    const d = addD(a, i), k = ymd(d), c = map[k], dots = evDots(c);
+    const list = (c?.list || []).sort((x, y) => x.p - y.p || (x.o.t.time || '~').localeCompare(y.o.t.time || '~') || x.o.t.name.localeCompare(y.o.t.name));
+    const chips = list.slice(0, 8).map(({ o, p }) => {
+      const tn = tone(o.t);
+      return `<span class="wkc p${p}${tn ? ' t-' + tn : ''}${o.src === 'fr' ? ' src-fr' : ''}"${tn === 'ev-custom' ? ` style="--evc:${evColor(o.t)}"` : ''}>${o.t.time ? `<small>${fmtTime(o.t.time)}</small> ` : ''}${esc(o.t.name)}</span>`;
+    }).join('') + (list.length > 8 ? `<span class="wkm">+${list.length - 8} more</span>` : '');
+    const [cc, ca, free] = cmpMark(cmp, d);
+    h += `<button class="day wk${+d === +T.today ? ' today' : ''}${i === 0 || i === 6 ? ' we' : ''}${cc}" data-d="${d.getDate()}" data-date="${k}" aria-label="${fmt(d, LONGW)}${list.length ? `, ${list.length} item${list.length > 1 ? 's' : ''}` : ''}${free ? ', both free' : ''}">`
+      + `<span class="wk-d"><b>${d.getDate()}</b><small>${fmt(d, { weekday: 'short' })}${i === 0 || d.getDate() === 1 ? ' · ' + MONTHS[d.getMonth()].slice(0, 3) : ''}</small></span>`
+      + `${dots ? `<span class="evs">${dots}</span>` : ''}${ca}<span class="wkl">${chips}</span></button>`;
+  }
+  cal.innerHTML = h;
+}
+function renderYear() {
+  const y = S.cy, map = dayMap(new Date(y, 0, 1), new Date(y, 11, 31));
+  let h = '';
+  for (let m = 0; m < 12; m++) {
+    const first = new Date(y, m, 1), n = new Date(y, m + 1, 0).getDate();
+    let g = '<i></i>'.repeat(first.getDay()), cnt = 0;
+    for (let i = 1; i <= n; i++) {
+      const d = new Date(y, m, i), c = map[ymd(d)], top = c ? [1, 2, 3].find(p => c.p[p]) : 0;
+      if (c) cnt += c.list.length;
+      g += `<button class="plain yd${+d === +T.today ? ' now' : ''}${top ? ' h' + top : ''}${c?.ev.size ? ' ev' : ''}" data-date="${ymd(d)}" aria-label="${MONTHS[m]} ${i}${c ? `, ${c.list.length} item${c.list.length > 1 ? 's' : ''}` : ''}">${i}</button>`;
+    }
+    h += `<div class="ym${y === T.today.getFullYear() && m === T.today.getMonth() ? ' cur' : ''}"><button class="plain ym-t" data-ym="${m}" aria-label="Open ${MONTHS[m]}">${MONTHS[m]}${cnt ? ` <small>${cnt}</small>` : ''}</button>`
+      + `<div class="ym-g">${DOW.map(x => `<span>${x[0]}</span>`).join('')}${g}</div></div>`;
+  }
+  cal.innerHTML = h;
+}
+
+// Details modal
+function openDay(d) { S.det = { date: d, page: 1 }; renderDet(); show(detDlg); }
+function openTask(k, occ) { S.det = { k, occ, page: 1 }; renderDet(); show(detDlg); }
+function renderDet() {
+  const D = S.det; if (!D) return;
+  let list;
+  if (D.date) {
+    list = pool().filter(fPass).filter(o => occs(o.t, D.date, D.date, 1).length)
+      .map(o => ({ o, d: D.date, done: markable(o.t) && doneAt(o.t, D.date) })).sort((x, y) => x.done - y.done);
+  } else {
+    const o = byKey(D.k); list = o ? [{ o, d: D.occ ? parse(D.occ) : o.t.due ? pick(o.t, T.today, addD(T.today, 800)).d : null }] : [];
+    list.forEach(x => (x.done = markable(x.o.t) && doneAt(x.o.t, x.d)));
+  }
+  if (!D.date && !list.length) return close(detDlg);
+  $('#detSub').textContent = D.date ? fmt(D.date, LONGW) : '';
+  $('#goTasks').hidden = $('#detAdd').hidden = !D.date;
+  const pages = Math.max(1, Math.ceil(list.length / DPAGE));
+  D.page = Math.min(D.page, pages);
+  const top = $('#detList').scrollTop;
+  $('#detList').innerHTML = list.length
+    ? list.slice((D.page - 1) * DPAGE, D.page * DPAGE).map(dcard).join('')
+    : '<div class="none"><p>Nothing due on this day.</p></div>';
+  $('#detList').scrollTop = D.keepScroll ? top : 0; D.keepScroll = false;
+  pager($('#detPager'), D.page, pages, p => { D.page = p; renderDet(); });
+}
+const repLabel = t => {
+  const r = t.repeat || 'never';
+  let s = r === 'custom' ? `Every ${t.every || 1} day${(t.every || 1) > 1 ? 's' : ''}`
+    : r === 'days' ? 'Every ' + ([...(t.days || [])].sort().map(i => DOW[i]).join(', ') || 'week') : RLBL[r] || 'Never';
+  if (r !== 'never' && t.until) s += ' · stops ' + fmt(parse(t.until), SHORT);
+  return s;
+};
+const mins = m => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim() : m + ' min');
+const fsize = n => (n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
+function dcard({ o, d, done }) {
+  const t = o.t, k = keyOf(o), occ = d ? ymd(d) : '', mine = o.src !== 'fr', me = S.user?.uid;
+  const notes = String(t.notes || '').split('\n').map(s => s.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+  const tn = tone(t);
+  const chip = tn ? `<span class="ev-chip t-${tn}"${tn === 'ev-custom' ? ` style="--evc:${evColor(t)}"` : ''}>${esc(label(t))}</span>` : esc(label(t));
+  const origin = o.src === 'fr' ? `<p class="origin">${av(S.soc?.profiles.get(o.fid), 'mini')}From ${esc(fname(o.fid))} · view only</p>`
+    : o.src === 'sh' ? `<p class="origin">${av(S.soc?.profiles.get(o.fid), 'mini')}Set task with ${esc(withNames(t))}${t.by && t.by !== me ? ` · set by ${esc(fname(t.by))}` : ''}</p>` : '';
+  const top = mine ? `<button class="ic pen" data-edit="${esc(k)}" aria-label="Edit ${esc(t.name)}"><svg><use href="#i-pen"/></svg></button>`
+    : `<button class="ic pen" data-copy="${esc(k)}" aria-label="Copy to my tasks" title="Copy to my tasks"><svg><use href="#i-copy"/></svg></button>`;
+  // Set-task progress: each member checks it off for themselves
+  let prog = '';
+  if (o.src === 'sh' && o.raw?.mdone && markable(t)) {
+    const p = progress(o, d);
+    prog = `<div class="mprog"><span>Done: <b>${p.filter(m => m.done).length} of ${p.length}</b></span>${p.map(m => `<span class="mpa${m.done ? ' ok' : ''}" title="${esc(m.uid === me ? 'You' : fname(m.uid))}${m.done ? ' · done' : ''}">${av(m.uid === me ? S.user : S.soc?.profiles.get(m.uid), 'mini')}</span>`).join('')}</div>`;
+  }
+  const subs = (t.subs || []).map(s => {
+    const who = s.who ? (s.who === me ? S.user : S.soc?.profiles.get(s.who)) : null;
+    const claim = o.src === 'sh' ? `<button class="plain claim" data-claim="${esc(k)}" data-sid="${esc(s.id)}">${s.who === me ? 'Unclaim' : s.who ? '' : 'Claim'}</button>` : '';
+    return `<li class="subi${s.done ? ' on' : ''}"><button class="plain sbx" ${mine ? `data-sub="${esc(k)}" data-sid="${esc(s.id)}"` : 'disabled'} aria-pressed="${!!s.done}"><i></i><span>${esc(s.text)}</span></button>${who ? `<span class="sw-who" title="${esc(who.name)}">${av(who, 'mini')}</span>` : ''}${claim}</li>`;
+  }).join('');
+  const links = (t.links || []).map(u => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><svg><use href="#i-link"/></svg>${esc(hostOf(u))}</a></li>`).join('');
+  const files = (t.files || []).map(f => `<button class="chip fchip" data-file="${esc(k)}" data-fid="${esc(f.id)}"><svg><use href="#i-clip"/></svg>${esc(f.name)} <small>${fsize(f.size)}</small></button>`).join('');
+  const isBy = o.src === 'sh' && (!t.by || t.by === me), mk = markable(t);
+  const acts = mine
+    ? '<div class="dc-act">' + (mk ? `<button class="btn sm${done ? '' : ' ok'}" data-done="${esc(k)}" data-o="${occ}"><svg><use href="#i-check"/></svg>${done ? 'Undo done' : 'Mark as done'}</button>` : '')
+      + (mk && done && !repeats(t) ? `<button class="btn sm" data-arch="${esc(k)}">${t.archived ? 'Restore' : 'Archive'}</button>` : '')
+      + (o.src === 'sh' ? `<button class="btn sm" data-com="${esc(k)}"><svg><use href="#i-chat"/></svg>Comments</button>` : '')
+      + (o.src === 'sh' && !isBy ? `<button class="btn sm danger" data-del="${esc(k)}">Leave</button>` : `<button class="btn sm danger" data-del="${esc(k)}"><svg><use href="#i-trash"/></svg>${o.src === 'sh' ? 'Delete for everyone' : 'Delete'}</button>`)
+      + '</div>'
+    : `<button class="btn wide" data-copy="${esc(k)}">Copy to my tasks</button>`;
+  return `<article class="dcard${done ? ' is-done' : ''}">${top}${origin}
+<h3>${esc(t.name)}${done ? ' <span class="tag ok in"><svg><use href="#i-check"/></svg>Done</span>' : ''}</h3>${prog}<p>Type: ${chip}</p><p>Location: ${esc(t.location) || '—'}</p>
+<p>Due Date: ${d ? fmt(d, LONG) : 'None'}${t.time ? ' · ' + fmtTime(t.time) : ''}${t.dur ? ' · ' + durText(t.dur) : ''}</p><p>Repeat: ${repLabel(t)}</p>
+<p>Priority: ${PNAME[prio(t, d)]}${t.priority ? '' : ' (auto)'}${t.escalate && PRI[t.priority] > 1 ? ' · turns High 1 day before due' : ''}</p>${mk ? '' : '<p class="ev-note">📅 Event · nothing to mark as done</p>'}
+${t.focus ? `<p>Focused: ${mins(t.focus)} ⏱</p>` : ''}
+${subs ? `<p>Subtasks: ${(t.subs || []).filter(s => s.done).length}/${t.subs.length}</p><ul class="subl">${subs}</ul>` : ''}
+<p>Notes:${notes.length ? '' : ' —'}</p>${notes.length ? `<ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+${links ? `<p>Links:</p><ul class="linkl">${links}</ul>` : ''}${files ? `<div class="chips fl">${files}</div>` : ''}${acts}</article>`;
+}
+
+// Saving
+// patch: fields to change. Own tasks are stored whole; Set tasks get a field update (keeps others' done state).
+async function saveTask(o, patch) {
+  const at = Date.now();
+  if (o.src === 'sh') { try { await social.patchShared(o.t.id, { ...patch, updated: at }); return true; } catch { oops(); return false; } }
+  if (o.src === 'own') { store.put({ ...o.t, ...patch, updated: at }); return true; }
+  return false;
+}
+// Done state: own tasks in the task, Set tasks per member in mdone[uid]
+let pend = null;
+function askDone(o, occ) {
+  const done = doneAt(o.t, occ ? parse(occ) : null);
+  if (done) return setDone(o, occ, false);
+  if (!repeats(o.t)) return setDone(o, occ, true);
+  pend = { o, occ }; $('#doneSub').textContent = `${o.t.name} · ${fmt(parse(occ), SHORT)}`; show(doneDlg);
+}
+doneDlg.addEventListener('click', e => { const b = e.target.closest('[data-done]'); if (b && pend) { setDone(pend.o, pend.occ, true, b.dataset.done); pend = null; close(doneDlg); } });
+async function setDone(o, occ, val, scope) {
+  const t = { ...o.t };
+  if (!repeats(t)) { t.done = val; t.doneTs = val ? Date.now() : 0; if (!val) t.archived = false; }
+  else if (val) {
+    if (scope === 'future') t.doneFrom = t.doneFrom && t.doneFrom < occ ? t.doneFrom : occ;
+    else t.doneOn = [...new Set([...(t.doneOn || []), occ])];
+  } else {
+    t.doneOn = (t.doneOn || []).filter(x => x !== occ);
+    if (t.doneFrom && occ >= t.doneFrom) {
+      const kept = occs(t, parse(t.doneFrom), addD(parse(occ), -1)).map(ymd);
+      t.doneOn = [...new Set([...t.doneOn, ...kept])]; t.doneFrom = ymd(addD(parse(occ), 1));
+    }
+  }
+  const st = doneState(t);
+  if (o.src === 'sh') {
+    try {
+      if (o.raw && !o.raw.mdone) { // first per-member write: keep everyone's old shared state
+        const legacy = doneState(o.raw), md = Object.fromEntries((o.raw.members || []).map(m => [m, legacy]));
+        await social.patchShared(t.id, { mdone: { ...md, [S.user.uid]: st } });
+      } else await social.setMyDone(t.id, st);
+    } catch { return oops(); }
+  } else if (o.src === 'own') store.put({ ...o.t, ...st, updated: Date.now() });
+  toast(val ? (scope === 'future' ? 'Done for this and future days' : 'Marked as done ✓') : 'Marked as not done');
+  logDone(o, occ, val);
+}
+// Completion log (weekly stats) + activity feed
+async function logDone(o, occ, val) {
+  const log = [...(store.prefs.log || [])], o2 = occ || '';
+  if (!val) {
+    const gone = log.filter(x => x.id === o.t.id && x.o === o2);
+    gone.forEach(x => x.act && social.on && social.unpost(x.act).catch(() => {}));
+    return store.setPrefs({ log: log.filter(x => !(x.id === o.t.id && x.o === o2)) });
+  }
+  const e = { id: o.t.id, o: o2, d: ymd(T.today), due: occ || o.t.due || '', ty: o.t.type || '' };
+  if (social.on) e.act = await social.post({ kind: 'done', name: o.t.name, type: label(o.t), cat: o.t.cat || catOf(o.t) }).catch(() => '');
+  store.setPrefs({ log: [...log.filter(x => !(x.id === e.id && x.o === e.o)), e].slice(-400) });
+}
+function setArchived(o, on) {
+  if (o.src === 'sh') return social.setMyDone(o.t.id, { ...doneState(o.t), archived: on }).then(() => toast(on ? 'Archived' : 'Restored'), oops);
+  if (o.src === 'own') { store.put({ ...o.t, archived: on, updated: Date.now() }); toast(on ? 'Archived' : 'Restored'); }
+}
+// Delete (own: undo for 6 s) · Set tasks: the creator deletes for everyone, others leave
+const fileCleanup = (own, files, still) => { if (files?.length) setTimeout(() => { if (!still()) files.forEach(f => social.delFile(own, f.id).catch(() => {})); }, 9000); };
+async function delTask(o) {
+  if (!o || o.src === 'fr') return false;
+  if (o.src === 'sh') {
+    const by = !o.t.by || o.t.by === S.user.uid;
+    if (!by) {
+      if (!confirm(`Leave "${o.t.name}"? It's removed from your tasks. ${withNames(o.t)} keep it.`)) return false;
+      try { await social.leaveShared(o.t.id); } catch { oops(); return false; }
+      toast('You left the Set task'); return true;
+    }
+    if (!confirm(`Delete "${o.t.name}" for everyone in it?`)) return false;
+    const raw = o.raw;
+    try { await social.removeShared(raw.id); } catch { oops(); return false; }
+    toast('Set task deleted', { label: 'Undo', fn: () => social.putShared(raw).then(() => toast('Restored'), oops) });
+    fileCleanup({ sh: raw.id }, raw.files, () => S.soc?.shared.some(x => x.id === raw.id));
+    return true;
+  }
+  const t = o.t; store.remove(t.id);
+  toast(repeats(t) ? 'Deleted with all its repeats' : 'Item deleted', { label: 'Undo', fn: () => { store.put(t); toast('Restored'); } });
+  if (social.on) fileCleanup({ uid: S.user.uid }, t.files, () => !!store.get(t.id));
+  return true;
+}
+
+// Add / edit form
+const setDue = picker(F.due, 'date'), setTime = picker(F.time, 'time'), setUntil = picker(F.until, 'date');
+let tyCol = EVC[0], shareSel = new Set(), subEd = [], fileEd = { keep: [], add: [] };
+const syncPri = () => { $('#escRow').hidden = !(PRI[F.priority.value] > 1); };
+F.priority.addEventListener('change', syncPri);
+F.dur.innerHTML = '<option value="">Duration: none</option>' + DURS.map(m => `<option value="${m}">Takes ${durText(m)}</option>`).join('');
+$('#tyPal').innerHTML = EVC.map(c => `<button type="button" role="radio" class="sw" data-c="${c}" style="--sw:${c}" aria-label="Color ${c}"></button>`).join('');
+$('#dayPick').innerHTML = DOW.map((d, i) => `<button type="button" class="chip" data-dw="${i}" aria-pressed="false">${d}</button>`).join('');
+function typeOptions(extra) {
+  const saved = [...store.types]; if (extra && !saved.some(c => low(c.name) === low(extra.name))) saved.push(extra);
+  F.type.innerHTML = '<option value="" disabled hidden>Type of task</option>'
+    + TYPES.map(x => `<option>${x}</option>`).join('') + '<option value="__b">Birthday</option><option value="__h">Holiday</option>'
+    + saved.map(c => `<option value="c:${esc(c.name)}">${esc(c.name)}</option>`).join('') + '<option value="__c">Custom…</option>';
+}
+const savedType = name => store.types.find(c => low(c.name) === low(name));
+function syncType() {
+  const v = F.type.value, c = v === '__c' || v.startsWith('c:');
+  $('#custBox').hidden = !c; F.typeC.hidden = v !== '__c'; $('#tyForget').hidden = !v.startsWith('c:') || !savedType(v.slice(2));
+  $$('#tyPal .sw').forEach(b => b.setAttribute('aria-checked', String(b.dataset.c === tyCol)));
+  F.type.dataset.ev = v === '__b' ? 'birthday' : v === '__h' ? 'holiday' : c ? 'custom' : '';
+  F.type.style.setProperty('--evc', tyCol);
+}
+F.type.addEventListener('change', () => {
+  const v = F.type.value;
+  if (v.startsWith('c:')) tyCol = savedType(v.slice(2))?.color || tyCol;
+  if (v === '__b' && F.repeat.value === 'never') { F.repeat.value = 'yearly'; syncRepeat(); }
+  F.markable.checked = !(v === '__b' || v === '__h');
+  syncType(); if (v === '__c') F.typeC.focus();
+});
+$('#tyPal').addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) { tyCol = b.dataset.c; syncType(); } });
+$('#tyForget').onclick = () => {
+  const n = F.type.value.slice(2); store.setTypes(store.types.filter(c => low(c.name) !== low(n)));
+  typeOptions(); F.type.value = ''; syncType(); toast(`Removed "${n}" from your types`);
+};
+function syncRepeat() {
+  const r = F.repeat.value;
+  F.every.hidden = r !== 'custom'; $('#dayPick').hidden = r !== 'days'; F.until.hidden = r === 'never';
+  if (r === 'days' && !$('#dayPick [aria-pressed=true]')) { const d = /^\d{4}-\d{2}-\d{2}$/.test(F.due.value) ? parse(F.due.value).getDay() : T.today.getDay(); $(`#dayPick [data-dw="${d}"]`).setAttribute('aria-pressed', 'true'); }
+  $('#repHint').hidden = true;
+}
+F.repeat.addEventListener('change', syncRepeat);
+$('#dayPick').addEventListener('click', e => { const b = e.target.closest('[data-dw]'); if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); });
+form.addEventListener('input', e => e.target.classList?.remove('bad'));
+// Share picker: circles select their members
+const circles = () => (store.prefs.circles || []).map(c => ({ ...c, members: (c.members || []).filter(isFriend) })).filter(c => c.members.length);
+function renderShare(t) {
+  const s = S.soc, box = $('#shareBox');
+  const fr = s ? [...s.friends].filter(([, f]) => f.status === 'friends').map(([fid]) => fid) : [];
+  const ids = [...new Set([...fr, ...(t ? others(t) : []), ...shareSel])];
+  box.hidden = !social.on || !ids.length;
+  $('#sharePick').innerHTML = ids.map(id => `<button type="button" class="chip pchip" data-u="${esc(id)}" aria-pressed="${shareSel.has(id)}">${av(s?.profiles.get(id), 'mini')}${esc(fname(id))}</button>`).join('');
+  const cs = circles(); $('#cirPick').hidden = !cs.length;
+  $('#cirPick').innerHTML = cs.map(c => `<button type="button" class="chip cchip" data-cir="${esc(c.id)}" aria-pressed="${c.members.every(m => shareSel.has(m))}">◎ ${esc(c.name)} <small>${c.members.length}</small></button>`).join('');
+}
+$('#sharePick').addEventListener('click', e => {
+  const b = e.target.closest('[data-u]'); if (!b) return;
+  if (!shareSel.has(b.dataset.u) && shareSel.size >= MAXF) return toast(`A Set task can have up to ${MAXF} friends`);
+  shareSel.has(b.dataset.u) ? shareSel.delete(b.dataset.u) : shareSel.add(b.dataset.u); renderShare(S.edit?.t);
+});
+$('#cirPick').addEventListener('click', e => {
+  const b = e.target.closest('[data-cir]'); if (!b) return;
+  const c = circles().find(x => x.id === b.dataset.cir); if (!c) return;
+  if (c.members.every(m => shareSel.has(m))) c.members.forEach(m => shareSel.delete(m));
+  else { c.members.forEach(m => shareSel.add(m)); if (shareSel.size > MAXF) { shareSel = new Set([...shareSel].slice(0, MAXF)); toast(`A Set task can have up to ${MAXF} friends`); } }
+  renderShare(S.edit?.t);
+});
+// Subtasks editor
+function renderSubEd(focusLast) {
+  $('#subList').innerHTML = subEd.map(s => `<div class="sub-row"><input class="f" data-sid="${esc(s.id)}" value="${esc(s.text)}" maxlength="120" placeholder="Subtask" aria-label="Subtask"><button type="button" class="ic x" data-rm="${esc(s.id)}" aria-label="Remove subtask">&times;</button></div>`).join('');
+  if (focusLast) $('#subList .sub-row:last-child input')?.focus();
+}
+const readSubs = () => { $$('#subList [data-sid]').forEach(i => { const s = subEd.find(x => x.id === i.dataset.sid); if (s) s.text = i.value; }); };
+$('#subAdd').onclick = () => { readSubs(); if (subEd.length >= 30) return; subEd.push({ id: newId().slice(0, 8), text: '', done: false, who: '' }); renderSubEd(true); };
+$('#subList').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { readSubs(); subEd = subEd.filter(s => s.id !== b.dataset.rm); renderSubEd(); } });
+$('#subList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-sid]')) { e.preventDefault(); $('#subAdd').click(); } });
+// Attachments (Firebase only): images are shrunk; files up to ~650 KB each, 5 per task
+const MAXB = 650e3;
+function renderFiles() {
+  $('#fileBox').hidden = !social.on;
+  const all = [...fileEd.keep, ...fileEd.add];
+  $('#fileList').innerHTML = all.map(f => `<span class="chip fchip">${esc(f.name)} <small>${fsize(f.size)}</small><button type="button" class="plain" data-frm="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">&times;</button></span>`).join('');
+  $('#fileAdd').hidden = all.length >= 5;
+  $('#fileHint').textContent = all.length ? '' : 'Photos, PDFs and documents up to 650 KB each.';
+}
+const readAsData = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+async function shrink(file) {
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) || file.size < 250e3) return { data: await readAsData(file), type: file.type, size: file.size };
+  const img = await createImageBitmap(file).catch(() => null);
+  if (!img) return { data: await readAsData(file), type: file.type, size: file.size };
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const data = c.toDataURL('image/jpeg', 0.8);
+  return { data, type: 'image/jpeg', size: Math.round(data.length * 0.75) };
+}
+$('#fileAdd').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = async e => {
+  const list = [...e.target.files]; e.target.value = '';
+  for (const f of list) {
+    if (fileEd.keep.length + fileEd.add.length >= 5) { toast('Up to 5 files per task'); break; }
+    try {
+      const r = await shrink(f);
+      if (r.data.length > MAXB * 1.37) { toast(`"${f.name}" is too big (max 650 KB)`); continue; }
+      fileEd.add.push({ id: newId().slice(0, 12).replace(/[^A-Za-z0-9]/g, ''), name: f.name.slice(0, 80), type: r.type, size: r.size, data: r.data });
+    } catch { toast(`Couldn't read "${f.name}"`); }
+  }
+  renderFiles();
+};
+$('#fileList').addEventListener('click', e => { const b = e.target.closest('[data-frm]'); if (!b) return; fileEd.keep = fileEd.keep.filter(f => f.id !== b.dataset.frm); fileEd.add = fileEd.add.filter(f => f.id !== b.dataset.frm); renderFiles(); });
+
+// o: existing own/Set item; opts.share: preselected friend uids; opts.preset: field values for a new item
+function openForm(o = null, date = '', opts = {}) {
+  const t = o?.t || null;
+  S.edit = o; form.reset();
+  $('#itemTitle').textContent = t ? (o.src === 'sh' ? 'Edit Set task:' : 'Edit item:') : opts.share?.length ? 'Set a task:' : 'Add an item:';
+  $('#delBtn').hidden = !t;
+  $('#delBtn').textContent = o?.src === 'sh' && o.t.by && o.t.by !== S.user.uid ? 'Leave' : 'Delete';
+  const v = t || { name: '', type: '', location: '', repeat: 'never', notes: '', priority: '', escalate: false, event: '', ...opts.preset };
+  let tv = v.type, extra = null; tyCol = EVC[0];
+  if (v.event === 'birthday') tv = '__b';
+  else if (v.event === 'holiday') tv = '__h';
+  else if (v.event === 'custom' || (v.type && !TYPES.includes(v.type))) {
+    const n = v.event === 'custom' ? v.eventName || v.type : v.type;
+    tyCol = HEX.test(v.eventColor) ? v.eventColor : savedType(n)?.color || EVC[0]; extra = { name: n, color: tyCol }; tv = 'c:' + n;
+  }
+  typeOptions(extra); F.type.value = tv; F.typeC.value = '';
+  F.name.value = v.name; F.location.value = v.location || '';
+  F.priority.value = v.priority || ''; F.escalate.checked = !!v.escalate; syncPri();
+  F.repeat.value = REP_OK.includes(v.repeat) ? v.repeat : 'never'; F.every.value = v.every || ''; F.notes.value = v.notes || '';
+  F.dur.value = DURS.includes(+v.dur) ? String(v.dur) : ''; F.links.value = (v.links || []).join('\n');
+  F.markable.checked = markable(v);
+  $$('#dayPick [data-dw]').forEach(b => b.setAttribute('aria-pressed', String((v.days || []).includes(+b.dataset.dw))));
+  setDue(t ? t.due || '' : v.due || date); setTime(v.time || ''); setUntil(v.until || '');
+  shareSel = new Set(t ? others(t) : opts.share || []); renderShare(t);
+  subEd = (v.subs || []).map(s => ({ ...s })); renderSubEd();
+  fileEd = { keep: [...(v.files || [])], add: [] }; renderFiles();
+  $$('.f', form).forEach(el => el.classList.remove('bad'));
+  syncType(); syncRepeat(); show(itemDlg);
+}
+const REP_OK = ['never', 'daily', 'weekly', 'monthly', 'yearly', 'days', 'custom'];
+// Build a full task from fields (quick add, birthday shortcut, imports)
+function newTask(f) {
+  const now = Date.now();
+  const t = { id: newId(), name: '', type: 'Activity', location: '', due: '', time: '', repeat: 'never', every: null, days: [], until: '', priority: '', escalate: false,
+    event: '', eventName: '', eventColor: '', notes: '', subs: [], links: [], files: [], dur: 0, created: now, updated: now, done: false, doneOn: [], doneFrom: '', doneTs: 0, ...f };
+  t.cat = catOf(t); return t;
+}
+// Move a task's files when it switches between "mine" and "Set task"
+async function moveFiles(from, to, files, cat) {
+  for (const f of files) {
+    const d = await social.getFile(from, f.id).catch(() => null);
+    if (!d) continue;
+    const { cat: _, ...rest } = d;
+    await social.putFile(to, f.id, to.uid ? { ...rest, cat } : rest);
+    await social.delFile(from, f.id).catch(() => {});
+  }
+}
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const ty = F.type.value, d = /^\d{4}-\d{2}-\d{2}$/.test(F.due.value) ? F.due.value : '', r = F.repeat.value;
+  const until = r !== 'never' && /^\d{4}-\d{2}-\d{2}$/.test(F.until.value) ? F.until.value : '';
+  const bad = [];
+  if (!F.name.value.trim()) bad.push(F.name);
+  if (!ty) bad.push(F.type);
+  if (ty === '__c' && !F.typeC.value.trim()) bad.push(F.typeC);
+  if (r !== 'never' && !d) { bad.push(F.due); $('#repHint').hidden = false; }
+  if (until && d && until < d) bad.push(F.until);
+  $$('.f', form).forEach(el => el.classList.toggle('bad', bad.includes(el)));
+  if (bad.length) return bad[0].focus();
+
+  // Type → fields
+  let type = ty, event = '', eventName = '', eventColor = '';
+  if (ty === '__b') { type = 'Birthday'; event = 'birthday'; }
+  else if (ty === '__h') { type = 'Holiday'; event = 'holiday'; }
+  else if (ty === '__c' || ty.startsWith('c:')) {
+    const n = ty === '__c' ? F.typeC.value.trim() : ty.slice(2), std = TYPES.find(x => low(x) === low(n));
+    if (std) type = std;
+    else {
+      type = eventName = n; event = 'custom'; eventColor = tyCol;
+      const list = store.types.filter(c => low(c.name) !== low(n));
+      const old = savedType(n); if (!old || old.color !== tyCol) store.setTypes([...list, { name: n, color: tyCol }]);
+    }
+  }
+  readSubs();
+  const prev = S.edit?.t, raw = S.edit?.raw, now = Date.now(), wasShared = S.edit?.src === 'sh';
+  const t = {
+    id: prev?.id || newId(), name: F.name.value.trim(), type, location: F.location.value.trim(), due: d,
+    time: /^\d{2}:\d{2}$/.test(F.time.value) ? F.time.value : '', dur: +F.dur.value || 0,
+    repeat: d ? r : 'never', every: r === 'custom' ? Math.min(365, Math.max(1, +F.every.value || 1)) : null,
+    days: r === 'days' ? $$('#dayPick [aria-pressed=true]').map(b => +b.dataset.dw) : [], until: d ? until : '',
+    priority: F.priority.value, escalate: PRI[F.priority.value] > 1 && F.escalate.checked, event, eventName, eventColor, markable: F.markable.checked,
+    notes: F.notes.value.trim(), subs: subEd.filter(s => s.text.trim()).map(s => ({ id: s.id, text: s.text.trim().slice(0, 120), done: !!s.done, who: s.who || '' })),
+    links: [...new Set(F.links.value.split(/\s*\n\s*/).map(safeUrl).filter(Boolean))].slice(0, 10),
+    files: [...fileEd.keep, ...fileEd.add.map(({ data, ...m }) => m)], focus: prev?.focus || 0,
+    created: prev?.created || now, updated: now,
+    done: !!prev?.done, doneOn: prev?.doneOn || [], doneFrom: prev?.doneFrom || '', doneTs: prev?.doneTs || 0, archived: !!prev?.archived,
+  };
+  t.cat = catOf(t);
+  const bad2 = F.links.value.split(/\n/).map(x => x.trim()).filter(x => x && !safeUrl(x));
+  if (bad2.length) { F.links.classList.add('bad'); return toast('Links must start with http:// or https://'); }
+  const toShared = shareSel.size > 0;
+  const oldOwn = prev ? (wasShared ? { sh: prev.id } : { uid: S.user.uid }) : null, newOwn = toShared ? { sh: t.id } : { uid: S.user.uid };
+  const dropped = (prev?.files || []).filter(f => !t.files.some(x => x.id === f.id));
+  const btn = form.querySelector('[type=submit]');
+  await busy(btn, async () => {
+    try {
+      if (toShared) {
+        const members = [S.user.uid, ...shareSel], { done, doneOn, doneFrom, doneTs, archived, ...rest } = t;
+        // Editing keeps everyone's own check-offs (merge); new Set tasks start with mine
+        const legacy = raw && !raw.mdone ? doneState(raw) : null;
+        const mdone = !raw ? { [S.user.uid]: doneState(t) } : legacy ? Object.fromEntries((raw.members || []).map(m => [m, legacy])) : null;
+        await social.putShared({ ...rest, members, by: raw?.by || S.user.uid, ...(mdone ? { mdone } : {}) }, !!raw);
+        if (prev && !wasShared) { await moveFiles(oldOwn, newOwn, fileEd.keep, t.cat); store.remove(prev.id); }
+        if (!prev || !wasShared || members.some(m => !(raw?.members || []).includes(m))) notify({ kind: 'shared', id: t.id });
+      } else {
+        if (wasShared) {
+          if (!confirm('No friends picked: this becomes your own task and is removed for the others. Continue?')) return;
+          await moveFiles(oldOwn, newOwn, fileEd.keep, t.cat);
+          await social.removeShared(prev.id);
+        }
+        store.put(t);
+      }
+      for (const f of fileEd.add) await social.putFile(newOwn, f.id, { name: f.name, type: f.type, size: f.size, data: f.data, ...(newOwn.uid ? { cat: t.cat } : {}) });
+      dropped.forEach(f => social.delFile(oldOwn || newOwn, f.id).catch(() => {}));
+    } catch (x) { console.warn(x); return oops(); }
+    close(itemDlg); toast(prev ? 'Changes saved' : toShared ? 'Set task added' : 'Item added');
+  });
+});
+$('#delBtn').addEventListener('click', async () => { if (await delTask(S.edit)) close(itemDlg); });
+function copyTask(k) {
+  const o = byKey(k); if (!o) return;
+  const { members, by, mdone, files, focus, ...rest } = o.t, now = Date.now();
+  store.put({ ...rest, id: newId(), created: now, updated: now, done: false, doneOn: [], doneFrom: '', doneTs: 0, archived: false, subs: (rest.subs || []).map(s => ({ ...s, done: false, who: '' })), cat: catOf(rest) });
+  toast('Copied to your tasks');
+}
+// Open an attachment
+async function openFile(k, fid) {
+  const o = byKey(k), f = o?.t.files?.find(x => x.id === fid); if (!o || !f) return;
+  toast('Opening…');
+  const d = await social.getFile(owner(o), fid).catch(() => null);
+  if (!d?.data) return toast("Couldn't open that file.");
+  const blob = await (await fetch(d.data)).blob(), url = URL.createObjectURL(blob);
+  if (/^image\//.test(d.type)) { $('#imgName').textContent = f.name; $('#imgView').src = url; $('#imgSave').href = url; $('#imgSave').download = f.name; show($('#imgDlg')); return; }
+  const a = document.createElement('a'); a.href = url; a.download = f.name; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60e3);
+}
+
+// Friends
+const relOf = n => (n?.rel === 'Custom' ? n.relCustom || 'Custom' : n?.rel || 'Friend');
+$('#frRel').innerHTML = [...RELS, 'Custom'].map(r => `<option>${r}</option>`).join('');
+// Status picker (dropdown + custom)
+const stOpts = '<option value="">Status: None</option>' + Object.keys(STATUS).map(k => `<option value="${k}">${STEMO[k]} ${k === 'custom' ? 'Custom…' : STATUS[k]}</option>`).join('');
+function mountStatus(box) {
+  box.innerHTML = `<select class="f stsel" aria-label="Status">${stOpts}</select><div class="stc" hidden><input class="f emo-in" maxlength="8" placeholder="😀" aria-label="Emoji"><input class="f stt" maxlength="24" placeholder="What are you up to?" aria-label="Status text"><button type="button" class="btn sm">Set</button></div>`;
+  const sel = box.querySelector('select'), row = box.querySelector('.stc'), [em, tx] = row.querySelectorAll('input');
+  sel.onchange = () => {
+    if (sel.value !== 'custom') { row.hidden = true; delete row.dataset.open; return setStatus(sel.value); }
+    row.hidden = false; row.dataset.open = '1'; em.value = S.user.statusEmoji || ''; tx.value = S.user.statusText || ''; tx.focus();
+  };
+  const go = () => {
+    const e = firstChar(em.value.trim()), t = tx.value.trim();
+    if (!e && !t) { tx.classList.add('bad'); return tx.focus(); }
+    setStatus('custom', { statusEmoji: e, statusText: t });
+  };
+  row.querySelector('button').onclick = go;
+  tx.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  tx.addEventListener('input', () => tx.classList.remove('bad'));
+}
+const firstChar = v => { try { return [...new Intl.Segmenter().segment(v)][0]?.segment || ''; } catch { return [...v][0] || ''; } };
+function syncStatus(box) {
+  const sel = box.querySelector('select'), row = box.querySelector('.stc');
+  if (!sel) return;
+  if (row.dataset.open) { sel.value = 'custom'; row.hidden = false; return; }
+  sel.value = S.user?.status || ''; row.hidden = true;
+}
+mountStatus($('#stBox')); mountStatus($('#youSt'));
+function renderYou() {
+  const u = S.user; if (!u) return;
+  const bd = bdayIn(u.bday);
+  $('#youAv').innerHTML = avS(u, 'lg');
+  $('#youName').innerHTML = `${esc(u.name)} <small class="you-t">(you)</small>`;
+  $('#youSub').textContent = [stText(u), bd !== null ? `🎂 in ${bd} day${bd === 1 ? '' : 's'}` : '', QUIET.includes(u.status) ? 'Nudges are held until you change your status' : ''].filter(Boolean).join(' · ') || 'Set a status so friends know what you are up to';
+  syncStatus($('#youSt'));
+}
+
+// Bottom-bar friends
+const pinned = () => { const s = S.soc; if (!s) return []; return [...s.friends].filter(([fid, f]) => f.status === 'friends' && s.notes.get(fid)?.pin).sort((a, b) => (s.notes.get(a[0]).pinAt || 0) - (s.notes.get(b[0]).pinAt || 0)).map(([fid]) => fid).slice(0, 3); };
+function renderNav() {
+  const ids = S.user ? pinned() : [], el = $('#nPins');
+  el.hidden = !ids.length; $('.bnav').classList.toggle('pinned', !!ids.length);
+  const html = ids.map(fid => { const p = S.soc.profiles.get(fid) || { name: '…' }, st = stText(p);
+    return `<button class="plain npin" data-fid="${esc(fid)}" aria-label="${esc(p.name)}${st ? ', ' + esc(st) : ''}" title="${esc(p.name)}${st ? ' · ' + esc(st) : ''}">${avS(p, 'nb')}</button>`; }).join('');
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
+$('#nPins').addEventListener('click', e => { const b = e.target.closest('[data-fid]'); if (b) openFriend(b.dataset.fid); });
+$('#frPin').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const fid = S.fr, on = b.dataset.v === '1', ps = pinned();
+  if (!on) return ps.includes(fid) && saveNote(fid, { pin: false }, 'Removed from the bottom bar');
+  if (ps.includes(fid)) return;
+  if (ps.length >= 3) return openPinSwap(fid);
+  saveNote(fid, { pin: true, pinAt: Date.now() }, 'Added to the bottom bar');
+});
+let pinNew = null;
+function openPinSwap(fid) {
+  pinNew = fid; $('#pinNew').textContent = fname(fid);
+  $('#pinList').innerHTML = pinned().map(id => { const p = S.soc.profiles.get(id) || { name: '…' }; return frow(p, stText(p) || 'In the bottom bar', `<button class="btn sm" data-swap="${esc(id)}">Replace</button>`); }).join('');
+  show($('#pinDlg'));
+}
+$('#pinList').addEventListener('click', e => {
+  const b = e.target.closest('[data-swap]'); if (!b) return;
+  busy(b, async () => {
+    try { await Promise.all([social.setNote(b.dataset.swap, { pin: false }), social.setNote(pinNew, { pin: true, pinAt: Date.now() })]); close($('#pinDlg')); toast(`${fname(pinNew)} is now in the bottom bar`); }
+    catch { oops(); }
+  });
+});
+
+// Birthday shortcut: add a friend's birthday to my calendar (yearly)
+const hasBday = fid => S.tasks.some(t => t.bdayOf === fid);
+function addBday(fid) {
+  const p = S.soc?.profiles.get(fid); if (!p?.bday || hasBday(fid)) return;
+  const [m, d] = p.bday.split('-').map(Number), n = bdayIn(p.bday), next = addD(T.today, n);
+  if (next.getMonth() !== m - 1 || next.getDate() !== d) return;
+  store.put(newTask({ name: `${p.name}'s birthday`, type: 'Birthday', event: 'birthday', due: ymd(next), repeat: 'yearly', bdayOf: fid }));
+  toast(`Added ${p.name}'s birthday to your calendar 🎂`);
+}
+
+function renderFriends() {
+  renderYou();
+  const s = (S.soc = social.s), on = !!s;
+  $('#frLocal').hidden = on; $('#frBody').hidden = !on;
+  if (!on) return;
+  const rows = [...s.friends].map(([fid, f]) => ({ fid, f, p: s.profiles.get(fid) || { name: '…' } }));
+  const req = rows.filter(r => r.f.status !== 'friends').sort((a, b) => (a.f.status > b.f.status ? 1 : -1));
+  $('#fReqWrap').hidden = !req.length;
+  $('#fReq').innerHTML = req.map(r => frow(r.p, r.f.status === 'incoming' ? 'Wants to be your friend' : 'Request sent',
+    r.f.status === 'incoming' ? `<button class="btn sm" data-acc="${r.fid}">Accept</button><button class="btn sm danger" data-rem="${r.fid}" data-q="decline">Decline</button>`
+      : `<button class="btn sm danger" data-rem="${r.fid}" data-q="cancel">Cancel</button>`)).join('');
+  const fr = rows.filter(r => r.f.status === 'friends').sort((a, b) => a.p.name.localeCompare(b.p.name));
+  const bds = fr.map(r => ({ ...r, n: bdayIn(r.p.bday) })).filter(r => r.n !== null).sort((a, b) => a.n - b.n).slice(0, 6);
+  $('#fBdWrap').hidden = !bds.length;
+  $('#fBd').innerHTML = bds.map(r => { const [m, d] = r.p.bday.split('-').map(Number);
+    return `<div class="bd${r.n === 0 ? ' now' : ''}">${avS(r.p)}<b>${esc(r.p.name)}</b><small>${MONTHS[m - 1].slice(0, 3)} ${d}</small><em>${r.n === 0 ? 'Today! 🎉' : r.n === 1 ? 'Tomorrow' : `in ${r.n} days`}</em>`
+      + (hasBday(r.fid) ? '<small class="bd-in">✓ In your calendar</small>' : `<button class="btn sm bd-add" data-bd="${esc(r.fid)}">+ Calendar</button>`) + '</div>'; }).join('');
+  counters.render(fr);
+  $('#fCount').textContent = fr.length;
+  const pages = Math.max(1, Math.ceil(fr.length / FPAGE)); S.fpage = Math.min(S.fpage, pages);
+  $('#fList').innerHTML = fr.slice((S.fpage - 1) * FPAGE, S.fpage * FPAGE).map(r => {
+    const n = s.notes.get(r.fid) || {};
+    const sub = [relOf(n), stText(r.p), n.pin ? '📌 In bar' : '', n.mute ? '🔕 Muted' : '', r.f.share ? 'You share' : 'Not sharing', n.show ? 'Showing theirs' : 'Theirs hidden'].filter(Boolean).map(esc).join(' · ');
+    return frow(r.p, sub, `<button class="btn sm danger" data-rem="${r.fid}" data-q="remove">Remove</button><button class="ic gear2" data-set="${r.fid}" aria-label="Settings for ${esc(r.p.name)}" title="Settings"><svg><use href="#i-gear"/></svg></button>`, true);
+  }).join('');
+  $('#fEmpty').hidden = fr.length > 0;
+  pager($('#fPager'), S.fpage, pages, p => { S.fpage = p; renderFriends(); });
+  people.renderFriendsExtras();
+  if (S.fr && frDlg.open) renderFrDlg();
+}
+const frow = (p, sub, btns, raw) => `<div class="frow">${avS(p)}<div class="fi"><b>${esc(p.name)}</b><small>${raw ? sub : esc(sub)}</small></div><div class="fa">${btns}</div></div>`;
+
+let qT, qN = 0;
+async function search(q) {
+  const res = $('#fRes'), n = ++qN; q = q.trim();
+  if (!q) return (res.innerHTML = '');
+  if (!USER_RE.test(q)) return (res.innerHTML = '<p class="hint">Usernames are 3–20 letters, numbers, _ . or -</p>');
+  res.innerHTML = '<p class="hint">Searching…</p>';
+  let p; try { p = await auth.lookup(q); } catch { p = undefined; }
+  if (n !== qN) return;
+  if (p === undefined) return (res.innerHTML = `<p class="hint">Couldn't search right now. Check your connection.</p>`);
+  if (!p) return (res.innerHTML = `<p class="hint">No account named “${esc(q)}”.</p>`);
+  const f = S.soc?.friends.get(p.uid)?.status;
+  const btn = p.uid === S.user.uid ? '<small class="st">That’s you</small>'
+    : S.soc?.blocked.has(p.uid) ? `<small class="st">Blocked</small><button class="btn sm" data-unblock="${p.uid}">Unblock</button>`
+      : f === 'friends' ? '<small class="st">Already friends</small>' : f === 'outgoing' ? '<small class="st">Request sent</small>'
+        : f === 'incoming' ? `<button class="btn sm" data-acc="${p.uid}">Accept</button>` : `<button class="btn sm" data-add-f="${p.uid}">Add friend</button>`;
+  res.innerHTML = frow(p, '@' + p.name, btn);
+}
+$('#fSearch').addEventListener('submit', e => { e.preventDefault(); clearTimeout(qT); search(e.target.q.value); });
+$('#fSearch').q.addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => search(e.target.value), 450); });
+$('#friends').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const run = (fn, ok) => busy(b, async () => { try { await fn(); toast(ok); } catch (x) { console.warn(x); toast("Couldn't do that. Check your connection."); } });
+  if (b.dataset.addF) { const to = b.dataset.addF; await run(() => social.request(to), 'Friend request sent'); notify({ kind: S.soc?.friends.get(to)?.status === 'friends' ? 'accept' : 'request', to }); search($('#fSearch').q.value); }
+  else if (b.dataset.acc) { const to = b.dataset.acc; await run(() => social.accept(to), 'You are now friends'); notify({ kind: 'accept', to }); search($('#fSearch').q.value); }
+  else if (b.dataset.rem) {
+    const q = b.dataset.q, nm = fname(b.dataset.rem);
+    if (q === 'remove' && !confirm(`Remove ${nm} from your friends?`)) return;
+    await run(() => social.remove(b.dataset.rem), q === 'remove' ? 'Friend removed' : q === 'decline' ? 'Request declined' : 'Request canceled');
+  } else if (b.dataset.set) openFriend(b.dataset.set);
+  else if (b.dataset.bd) addBday(b.dataset.bd);
+  else if (b.dataset.unblock) { await run(() => social.unblock(b.dataset.unblock), 'Unblocked'); search($('#fSearch').q.value); }
+});
+
+function openFriend(fid) { S.fr = fid; renderFrDlg(); show(frDlg); }
+function renderFrDlg() {
+  const fid = S.fr, s = S.soc, f = s?.friends.get(fid);
+  if (!f || f.status !== 'friends') return close(frDlg);
+  const n = s.notes.get(fid) || {}, p = s.profiles.get(fid) || { name: 'Friend' }, inb = s.inbound.get(fid) || {};
+  $('#frAv').innerHTML = avS(p, 'lg');
+  $('#frName').textContent = p.name;
+  $('#frSince').textContent = [stText(p), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
+  counters.renderFor(fid);
+  $$('#frDlg .fn').forEach(x => (x.textContent = p.name));
+  const rel = RELS.includes(n.rel) || n.rel === 'Custom' ? n.rel : 'Friend';
+  $('#frRel').value = rel; $('#frRelC').hidden = rel !== 'Custom';
+  if (document.activeElement !== $('#frRelC')) $('#frRelC').value = n.relCustom || '';
+  $$('#frShare button').forEach(b => b.setAttribute('aria-pressed', String(!!f.share === (b.dataset.v === '1'))));
+  $$('#frShow button').forEach(b => b.setAttribute('aria-pressed', String(!!n.show === (b.dataset.v === '1'))));
+  $$('#frPin button').forEach(b => b.setAttribute('aria-pressed', String(!!n.pin === (b.dataset.v === '1'))));
+  $$('#frMute button').forEach(b => b.setAttribute('aria-pressed', String(!!n.mute === (b.dataset.v === '1'))));
+  $('#frNote').textContent = !n.show ? `${p.name}'s tasks are hidden from your Calendar and Tasks.`
+    : !inb.share ? `${p.name} isn't sharing tasks with you yet.` : `Showing ${p.name}'s shared tasks in your Calendar and Tasks.`;
+}
+const saveNote = (fid, patch, msg) => social.setNote(fid, patch).then(() => msg && toast(msg), oops);
+$('#frRel').addEventListener('change', e => { $('#frRelC').hidden = e.target.value !== 'Custom'; saveNote(S.fr, { rel: e.target.value }, 'Relationship saved'); if (e.target.value === 'Custom') $('#frRelC').focus(); });
+$('#frRelC').addEventListener('change', e => saveNote(S.fr, { relCustom: e.target.value.trim() }, 'Relationship saved'));
+$('#frShare').addEventListener('click', e => { const b = e.target.closest('button'); if (b) social.setShare(S.fr, { share: b.dataset.v === '1' }).then(() => toast(b.dataset.v === '1' ? 'Sharing your tasks' : 'Stopped sharing'), oops); });
+$('#frShow').addEventListener('click', e => { const b = e.target.closest('button'); if (b) saveNote(S.fr, { show: b.dataset.v === '1' }, b.dataset.v === '1' ? 'Showing their tasks' : 'Their tasks are hidden'); });
+$('#frMute').addEventListener('click', e => { const b = e.target.closest('button'); if (b) saveNote(S.fr, { mute: b.dataset.v === '1' }, b.dataset.v === '1' ? `Nudges from ${fname(S.fr)} are muted` : 'Nudges allowed'); });
+$('#frSet').onclick = () => { const fid = S.fr; close(frDlg); setTimeout(() => openForm(null, '', { share: [fid] }), 170); };
+$('#frNudge').onclick = () => openNudge(S.fr);
+$('#frCmp').onclick = () => { const fid = S.fr; close(frDlg); plan.compare(fid); };
+$('#frBlock').onclick = () => people.block(S.fr);
+$('#frReport').onclick = () => people.report(S.fr);
+
+let flt = null;
+$('#frFilter').onclick = () => {
+  const fid = S.fr, s = S.soc, f = s.friends.get(fid), n = s.notes.get(fid) || {};
+  flt = { fid, share: new Set(Array.isArray(f.shareCats) ? f.shareCats : ['*']), show: new Set(Array.isArray(n.showCats) ? n.showCats : ['*']) };
+  $$('#fltDlg .fn').forEach(x => (x.textContent = fname(fid)));
+  $('#fltSub').textContent = f.share ? '' : 'Sharing is off — these apply once you turn it on.';
+  renderFlt(); show(fltDlg);
+};
+function chips(el, set, opts) {
+  el.innerHTML = [['*', 'All'], ...opts].map(([c, l]) => `<button type="button" class="chip" data-c="${esc(c)}" aria-pressed="${set.has('*') ? c === '*' : set.has(c)}">${esc(l)}</button>`).join('');
+}
+function renderFlt() {
+  chips($('#fltShare'), flt.share, catsFrom(S.tasks));
+  chips($('#fltShow'), flt.show, catsFrom(S.soc.ftasks.get(flt.fid) || []));
+}
+for (const [id, k] of [['#fltShare', 'share'], ['#fltShow', 'show']]) $(id).addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const s = flt[k], c = b.dataset.c;
+  if (c === '*') { s.clear(); s.add('*'); } else { s.delete('*'); s.has(c) ? s.delete(c) : s.add(c); if (!s.size) s.add('*'); }
+  renderFlt();
+});
+$('#fltSave').onclick = () => busy($('#fltSave'), async () => {
+  try {
+    await Promise.all([social.setShare(flt.fid, { shareCats: [...flt.share].slice(0, 30) }), social.setNote(flt.fid, { showCats: [...flt.show] })]);
+    close(fltDlg); toast('Filters saved');
+  } catch { oops(); }
+});
+
+// Nudges
+const sentAt = {};
+let nudgeTo = null, nudgePre = '';
+function openNudge(fid) {
+  nudgeTo = fid; nudgePre = NUDGES[0]; $('#nudgeForm').reset(); $('#nudgeForm .err').textContent = '';
+  $('#nudgeSub').textContent = 'to ' + fname(fid); renderNudgePre(); show(nudgeDlg);
+}
+const renderNudgePre = () => { $('#nudgePre').innerHTML = NUDGES.map(n => `<button type="button" class="chip" data-n="${esc(n)}" aria-pressed="${n === nudgePre}">${esc(n)}</button>`).join(''); };
+$('#nudgePre').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { nudgePre = b.dataset.n; $('#nudgeForm').text.value = ''; renderNudgePre(); } });
+$('#nudgeForm').text.addEventListener('input', e => { if (e.target.value.trim() && nudgePre) { nudgePre = ''; renderNudgePre(); } });
+$('#nudgeForm').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target, text = f.text.value.trim() || nudgePre, err = f.querySelector('.err');
+  if (!text) return (err.textContent = 'Pick a message or write one.');
+  if (Date.now() - (sentAt[nudgeTo] || 0) < 20000) return (err.textContent = 'Give them a moment before nudging again.');
+  const p = S.soc?.profiles.get(nudgeTo);
+  busy(f.querySelector('[type=submit]'), async () => {
+    try {
+      const id = newId().replace(/[^A-Za-z0-9]/g, '');
+      await social.nudge(nudgeTo, text, id); sentAt[nudgeTo] = Date.now(); notify({ kind: 'nudge', to: nudgeTo, id });
+      close(nudgeDlg); toast(QUIET.includes(p?.status) ? `Sent. ${fname(nudgeTo)} will see it when they're back 💤` : `Nudged ${fname(nudgeTo)} 👋`);
+    } catch { err.textContent = "Couldn't send. Check your connection."; }
+  });
+});
+let inNow = null;
+const seenN = new Set();
+// Show waiting pop-ups (nudges, study invites) unless I'm in Do not disturb / Sleeping
+function popups() { checkNudges(); people.checkSessions(); counters.check(); }
+function checkNudges() {
+  const all = (S.soc?.nudges || []).filter(n => !seenN.has(n.id));
+  all.filter(n => S.soc.notes.get(n.from)?.mute || S.soc.blocked.has(n.from)).forEach(n => { seenN.add(n.id); social.dismiss(n.id).catch(() => {}); });
+  const z = all.filter(n => !seenN.has(n.id));
+  if (document.body.dataset.auth !== 'in' || inNow || !z.length || document.querySelector('dialog[open]') || QUIET.includes(S.user?.status)) return;
+  inNow = z[0]; seenN.add(inNow.id); const p = S.soc.profiles.get(inNow.from) || { name: 'A friend' };
+  $('#inAv').innerHTML = avS(p, 'xl'); $('#inTitle').textContent = `${p.name} nudged you 👋`; $('#inText').textContent = inNow.text;
+  $('#inReply').hidden = !isFriend(inNow.from);
+  show(inDlg);
+}
+async function dismissNudge() { const n = inNow; if (!n) return; try { await social.dismiss(n.id); } catch {} inNow = null; }
+$('#inOk').onclick = async () => { close(inDlg); await dismissNudge(); };
+$('#inReply').onclick = async () => { const from = inNow?.from; close(inDlg); await dismissNudge(); setTimeout(() => openNudge(from), 180); };
+inDlg.addEventListener('close', () => { if (inNow) dismissNudge(); });
+
+// Events
+$$('.sec').forEach(b => b.addEventListener('click', () => setSec(b.dataset.sec)));
+$$('.range').forEach(b => b.addEventListener('click', () => setRange(b.dataset.range)));
+$('#rPrev').onclick = () => shift(-1);
+$('#rNext').onclick = () => shift(1);
+$('#rLabel').onclick = () => {
+  if (S.range === 'day' && +S.dd !== +T.today) { S.dd = T.today; renderTasks(); }
+  else if (timeGrid() && S.wk) { S.wk = 0; renderTasks(); }
+};
+$('#sortBtn').onclick = () => { S.sort = S.sort === 'asc' ? 'desc' : 'asc'; saveUI(); renderTasks(); };
+$('#tgBtn').onclick = () => { S.tview = !S.tview; S.wk = 0; saveUI(); renderTasks(); };
+$('#fBarClear').onclick = $('#fBarCClear').onclick = () => { setFilters(F0); toast('Filters cleared'); };
+cM.onchange = () => calGo(S.cy, +cM.value);
+cY.onchange = () => {
+  const y = +cY.value;
+  if (S.cview === 'week') return calWeek(new Date(y, S.cw.getMonth(), S.cw.getDate()), Math.sign(y - S.cw.getFullYear()));
+  if (S.cview === 'year') { const dir = Math.sign(y - S.cy); S.cy = y; return renderCal(dir); }
+  calGo(y, S.cm);
+};
+$('#picks').addEventListener('click', e => {
+  const b = e.target.closest('.pa'); if (!b) return;
+  if (S.cview === 'week') return b.dataset.m ? calShift(+b.dataset.m) : calWeek(new Date(S.cw.getFullYear() + +b.dataset.y, S.cw.getMonth(), S.cw.getDate()), +b.dataset.y);
+  if (S.cview === 'year') return calShift(+(b.dataset.y || b.dataset.m));
+  b.dataset.m ? calGo(S.cy, S.cm + +b.dataset.m) : calGo(S.cy + +b.dataset.y, S.cm);
+});
+$('#cvSeg').addEventListener('click', e => { const b = e.target.closest('[data-cv]'); if (b) setCview(b.dataset.cv); });
+$('#addBtn').onclick = () => openForm(null, S.range === 'day' ? ymd(S.dd) : '');
+grid.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openTask(c.dataset.k, c.dataset.o); });
+const dayAt = e => { const d = e.target.closest('[data-date]'); return d && parse(d.dataset.date); };
+cal.addEventListener('click', e => {
+  if (plan.dragging()) return;
+  const ym = e.target.closest('[data-ym]'); // year view: month name opens that month
+  if (ym) { S.cm = +ym.dataset.ym; S.cview = 'month'; saveUI(); return renderCal(); }
+  const d = dayAt(e); if (d) openDay(d);
+});
+cal.addEventListener('contextmenu', e => { const d = dayAt(e); if (d) { e.preventDefault(); if (!plan.dragging()) openDay(d); } });
+$('#detList').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.edit) return openForm(byKey(b.dataset.edit));
+  if (b.dataset.copy) return copyTask(b.dataset.copy);
+  if (b.dataset.done) { const o = byKey(b.dataset.done); if (o) askDone(o, b.dataset.o); return; }
+  if (b.dataset.del) { await delTask(byKey(b.dataset.del)); return; }
+  if (b.dataset.arch) { const o = byKey(b.dataset.arch); if (o) setArchived(o, !o.t.archived); return; }
+  if (b.dataset.com) { const o = byKey(b.dataset.com); if (o) people.openComments(o.t.id); return; }
+  if (b.dataset.file) return openFile(b.dataset.file, b.dataset.fid);
+  if (b.dataset.sub || b.dataset.claim) {
+    const o = byKey(b.dataset.sub || b.dataset.claim); if (!o) return;
+    const me = S.user.uid, subs = (o.t.subs || []).map(s => s.id !== b.dataset.sid ? s
+      : b.dataset.sub ? { ...s, done: !s.done } : { ...s, who: s.who === me ? '' : me });
+    S.det.keepScroll = true; saveTask(o, { subs });
+  }
+});
+$('#detAdd').onclick = () => { const k = ymd(S.det.date); close(detDlg); setTimeout(() => openForm(null, k), 170); };
+$('#goTasks').onclick = () => { const d = S.det?.date; close(detDlg); if (d) goDay(d); };
+swipe($('#calendar'), d => plan.dragging() || calShift(d));
+swipe($('#panel'), (d, el) => {
+  const w = $('#tgWrap'); // let the time grid scroll sideways on small screens
+  if (timeGrid() && el?.closest?.('#tgWrap') && w.scrollWidth > w.clientWidth + 2) return;
+  shift(d);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !menu.hidden) return closeMenu(true);
+  if (e.key === 'Escape' && sb.isOpen()) return sb.close();
+  if (document.body.dataset.auth !== 'in' || document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.sec !== 'friends') (S.sec === 'calendar' ? calShift : shift)(e.key === 'ArrowRight' ? 1 : -1);
+  else if (e.key === 'n' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openForm(); }
+  else if (e.key === 'q' && !e.ctrlKey && !e.metaKey && S.sec === 'tasks') { e.preventDefault(); $('#qaForm').q.focus(); }
+  else if (e.key === 'f' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); toggleFull(); }
+});
+
+// Profile menu
+const menu = $('#menu'), meBtn = $('#meBtn');
+function renderMe() {
+  const u = S.user; if (!u) return;
+  $('#meAv').innerHTML = avS(u);
+  $('#menuAv').innerHTML = avS(u, 'lg');
+  $('#menuName').textContent = u.name;
+  $('#syncMode').textContent = store.mode === 'firebase' ? 'Synced across your devices' : 'This device only';
+  $('#miInvite').hidden = !social.on;
+  syncStatus($('#stBox'));
+  if (S.sec === 'friends') renderYou();
+  renderNav();
+}
+async function setStatus(st, extra = {}, silent) {
+  try {
+    const was = S.user.status;
+    S.user = { ...S.user, ...(await auth.patch({ status: st, ...extra })) };
+    if (!silent) { $$('.stc').forEach(r => { r.hidden = true; delete r.dataset.open; }); document.activeElement?.blur?.(); }
+    renderMe(); if (!silent) toast(st ? `Status: ${stText(S.user)}` : 'Status cleared');
+    if (QUIET.includes(was) && !QUIET.includes(st)) popups(); // show held nudges
+  } catch { if (!silent) oops(); }
+}
+// While the focus timer runs, show 📚 Studying (only if no other status was set)
+async function autoStatus(on) {
+  if (!S.user) return;
+  const cur = S.user.status || '';
+  if (on) { if (cur === '' || cur === 'free') { keep('doo.prevSt', cur || 'none'); await setStatus('studying', {}, true); } }
+  else {
+    const prev = load('doo.prevSt', null);
+    if (prev !== null) { localStorage.removeItem('doo.prevSt'); if (cur === 'studying') await setStatus(prev === 'none' ? '' : prev, {}, true); }
+  }
+}
+async function updPushLbl() {
+  const st = await pushState();
+  $('#pushLbl').textContent = 'Notifications: ' + ({ on: 'On', local: 'While open', off: 'Off', denied: 'Blocked', 'ios-install': 'Off', unsupported: 'Not supported' })[st];
+  return st;
+}
+function openMenu() {
+  delete $('#stBox .stc').dataset.open; renderMe(); updPushLbl(); menu.hidden = false; menu.classList.remove('closing'); meBtn.setAttribute('aria-expanded', 'true');
+  menu.style.top = $('.hdr').getBoundingClientRect().bottom + 6 + 'px';
+}
+function closeMenu(focus) {
+  if (menu.hidden || menu.classList.contains('closing')) return;
+  menu.classList.add('closing'); meBtn.setAttribute('aria-expanded', 'false');
+  setTimeout(() => { menu.hidden = true; menu.classList.remove('closing'); }, 150);
+  if (focus) meBtn.focus();
+}
+meBtn.onclick = () => (menu.hidden ? openMenu() : closeMenu());
+document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !meBtn.contains(e.target)) closeMenu(); });
+menu.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act; if (a !== 'push') closeMenu();
+  if (a === 'photo') openPic();
+  else if (a === 'bday') openBday();
+  else if (a === 'pass') { $('#pwForm').reset(); $('#pwForm .err').textContent = ''; show(pwDlg); }
+  else if (a === 'name') { $('#unForm').reset(); $('#unForm .err').textContent = ''; $('#unForm').user.value = S.user.name; show(unDlg); }
+  else if (a === 'out') signOut();
+  else if (a === 'push') togglePush(b);
+  else if (a === 'invite') people.openInvite();
+  else if (a === 'export') plan.openExport();
+  else if (a === 'rec') newRecovery(true);
+  else if (a === 'full') toggleFull();
+});
+// Full screen (hides the browser's bars). iPhone Safari only allows it for videos, so explain the Home Screen app instead.
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsOK = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const isIOS = /iP(hone|od)/.test(navigator.userAgent);
+const isApp = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+function toggleFull() {
+  if (fsEl()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  if (!fsOK()) {
+    if (isIOS && isApp()) return toast("Doo is already full screen. iPhone keeps the clock and battery bar.");
+    if (isIOS) return toast('iPhone only allows full screen for videos. Tap Share → Add to Home Screen, then open Doo from there: no Safari bars.');
+    return toast("This browser doesn't allow full screen.");
+  }
+  const el = document.documentElement;
+  // Must run straight from the tap
+  Promise.resolve(el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen()).catch(() => toast("Couldn't switch to full screen."));
+}
+function updFull() {
+  const on = !!fsEl();
+  $('#fullLbl').textContent = on ? 'Exit full screen' : 'Full screen';
+  $('#miFull use').setAttribute('href', on ? '#i-shrink' : '#i-expand');
+}
+document.addEventListener('fullscreenchange', updFull); document.addEventListener('webkitfullscreenchange', updFull);
+async function togglePush(b) {
+  const st = await pushState();
+  if (st === 'ios-install') return toast('On iPhone: tap Share → Add to Home Screen, open Doo from there, then turn this on.');
+  if (st === 'unsupported') return toast("This browser can't show notifications.");
+  if (st === 'denied') return toast('Notifications are blocked. Allow them for Doo in your settings.');
+  await busy(b, async () => {
+    try {
+      if (st === 'on') { await disablePush(); toast('Notifications off'); }
+      else if (st === 'local') toast('Reminders show while Doo is open. Push needs the server set up (see README).');
+      else { const r = await enablePush(); toast(r === 'on' ? 'Notifications on 🔔' : 'Reminders on while Doo is open 🔔'); }
+    } catch (x) { toast(x.message || "Couldn't turn on notifications."); }
+    updPushLbl();
+  });
+}
+
+// Recovery code
+async function newRecovery(ask) {
+  if (ask && !confirm('Make a new recovery code? Your old code (if any) stops working.')) return;
+  try { const code = await auth.newRecovery(); $('#recCode').textContent = code; show($('#recDlg')); }
+  catch (x) { if (ask) toast(x.message || "Couldn't make a code."); }
+}
+$('#recCopy').onclick = () => navigator.clipboard?.writeText($('#recCode').textContent).then(() => toast('Copied'), () => toast('Select the code and copy it'));
+$('#forgotBtn').onclick = () => { const f = $('#fgForm'); f.reset(); f.querySelector('.err').textContent = ''; f.user.value = AF.user.value; show($('#fgDlg')); };
+$('#fgForm').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target, err = f.querySelector('.err');
+  const msg = !USER_RE.test(f.user.value.trim()) ? 'Enter your username.' : f.code.value.replace(/[^a-z0-9]/gi, '').length !== 16 ? 'Recovery codes have 16 letters and numbers.'
+    : f.next.value.length < 6 ? 'New password must be at least 6 characters.' : f.next.value !== f.next2.value ? "New passwords don't match." : '';
+  if (msg) return (err.textContent = msg);
+  busy(f.querySelector('[type=submit]'), async () => {
+    try { await auth.recover(f.user.value.trim(), f.code.value, f.next.value); close($('#fgDlg')); AF.user.value = f.user.value.trim(); AF.pass.value = ''; AF.pass.focus(); toast('Password changed. Log in with your new password.'); }
+    catch (x) { err.textContent = x.message; }
+  });
+});
+
+// Birthday
+const bdF = $('#bdForm');
+bdF.m.innerHTML = MONTHS.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('');
+bdF.d.innerHTML = Array.from({ length: 31 }, (_, i) => `<option>${String(i + 1).padStart(2, '0')}</option>`).join('');
+function openBday() {
+  const [m, d] = (S.user.bday || '01-01').split('-'); bdF.m.value = m; bdF.d.value = d;
+  $('#bdClear').hidden = !S.user.bday; show(bdDlg);
+}
+const saveBday = (bday, msg) => auth.patch({ bday }).then(u => { S.user = { ...S.user, ...u }; renderMe(); close(bdDlg); toast(msg); }, oops);
+bdF.addEventListener('submit', e => {
+  e.preventDefault(); const m = +bdF.m.value, d = +bdF.d.value;
+  if (d > new Date(2024, m, 0).getDate()) return toast(`${MONTHS[m - 1]} has only ${new Date(2024, m, 0).getDate()} days`);
+  saveBday(`${bdF.m.value}-${bdF.d.value}`, 'Birthday saved 🎂');
+});
+$('#bdClear').onclick = () => saveBday('', 'Birthday removed');
+
+// Profile photo
+const crop = $('#crop'), cImg = $('#cropImg'), zoom = $('#cropZoom');
+let ci = null, picTab = 'photo', picCol = COLORS[0];
+$('#picPal').innerHTML = COLORS.map(c => `<button type="button" role="radio" class="sw" data-c="${c}" style="--sw:${c}" aria-label="Color ${c}"></button>`).join('');
+function openPic() {
+  ci = null; cImg.removeAttribute('src'); cImg.hidden = true; $('#cropHint').hidden = false; zoom.disabled = true; zoom.value = 1;
+  $('#picErr').textContent = ''; picCol = S.user.color; setPicTab(IMG.test(S.user.photo) ? 'photo' : 'color');
+  if (IMG.test(S.user.photo)) { cImg.src = S.user.photo; cImg.hidden = false; $('#cropHint').hidden = true; Object.assign(cImg.style, { width: '100%', height: '100%', transform: 'translate(-50%,-50%)' }); }
+  $('#picRemove').hidden = !S.user.photo;
+  show(picDlg);
+}
+function setPicTab(t) {
+  picTab = t; $('#picPhoto').hidden = t !== 'photo'; $('#picColor').hidden = t !== 'color';
+  $$('#picTab button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === t)));
+  $('#picPrev').innerHTML = av({ name: S.user.name, color: picCol }, 'xl');
+  $$('#picPal .sw').forEach(b => b.setAttribute('aria-checked', String(b.dataset.c === picCol)));
+}
+$('#picTab').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setPicTab(b.dataset.tab); });
+$('#picPal').addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) { picCol = b.dataset.c; setPicTab('color'); } });
+$('#picPick').onclick = () => $('#picFile').click();
+$('#picFile').onchange = e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (!f.type.startsWith('image/')) return ($('#picErr').textContent = 'Please choose an image file.');
+  const url = URL.createObjectURL(f);
+  cImg.onerror = () => { $('#picErr').textContent = "That image couldn't be opened. Try a JPG or PNG."; URL.revokeObjectURL(url); };
+  cImg.onload = () => {
+    $('#picErr').textContent = ''; cImg.hidden = false; $('#cropHint').hidden = true;
+    const C = crop.clientWidth; ci = { w: cImg.naturalWidth, h: cImg.naturalHeight, z: 1, x: 0, y: 0 };
+    ci.s0 = Math.max(C / ci.w, C / ci.h); zoom.disabled = false; zoom.value = 1; drawCrop();
+  };
+  cImg.src = url;
+};
+function drawCrop() {
+  if (!ci) return;
+  const C = crop.clientWidth, s = ci.s0 * ci.z, mx = Math.max(0, (ci.w * s - C) / 2), my = Math.max(0, (ci.h * s - C) / 2);
+  ci.x = Math.min(mx, Math.max(-mx, ci.x)); ci.y = Math.min(my, Math.max(-my, ci.y));
+  Object.assign(cImg.style, { width: ci.w * s + 'px', height: ci.h * s + 'px', transform: `translate(calc(-50% + ${ci.x}px), calc(-50% + ${ci.y}px))` });
+}
+zoom.oninput = () => { if (ci) { ci.z = +zoom.value; drawCrop(); } };
+crop.addEventListener('wheel', e => { if (!ci) return; e.preventDefault(); ci.z = Math.min(4, Math.max(1, ci.z - e.deltaY / 500)); zoom.value = ci.z; drawCrop(); }, { passive: false });
+let drag = null;
+crop.addEventListener('pointerdown', e => { if (!ci) return; drag = { x: e.clientX, y: e.clientY }; crop.setPointerCapture(e.pointerId); crop.classList.add('grab'); });
+crop.addEventListener('pointermove', e => { if (!drag) return; ci.x += e.clientX - drag.x; ci.y += e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY }; drawCrop(); });
+const endDrag = () => { drag = null; crop.classList.remove('grab'); };
+crop.addEventListener('pointerup', endDrag); crop.addEventListener('pointercancel', endDrag);
+function exportCrop() {
+  const out = 256, c = document.createElement('canvas'); c.width = c.height = out;
+  const g = c.getContext('2d'), C = crop.clientWidth, k = out / C, s = ci.s0 * ci.z;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, out, out);
+  g.drawImage(cImg, (C / 2 + ci.x - ci.w * s / 2) * k, (C / 2 + ci.y - ci.h * s / 2) * k, ci.w * s * k, ci.h * s * k);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+async function saveLook(look, msg) {
+  try { S.user = { ...S.user, ...(await auth.patch(look)) }; renderMe(); close(picDlg); toast(msg); }
+  catch (x) { $('#picErr').textContent = x.message; }
+}
+$('#picSave').onclick = () => busy($('#picSave'), () => picTab === 'color' ? saveLook({ photo: '', color: picCol }, 'Profile color saved')
+  : ci ? saveLook({ photo: exportCrop(), color: S.user.color }, 'Profile photo saved') : ($('#picErr').textContent = 'Choose a photo first, or pick a color.'));
+$('#picRemove').onclick = () => busy($('#picRemove'), () => saveLook({ photo: '', color: S.user.color }, 'Photo removed'));
+
+// Password / username
+$('#pwForm').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target, err = f.querySelector('.err'), btn = f.querySelector('[type=submit]');
+  const msg = !f.cur.value ? 'Enter your current password.' : f.next.value.length < 6 ? 'New password must be at least 6 characters.' : f.next.value !== f.next2.value ? "New passwords don't match." : '';
+  if (msg) return (err.textContent = msg);
+  busy(btn, async () => { try { await auth.changePassword(f.cur.value, f.next.value); close(pwDlg); toast('Password changed'); } catch (x) { err.textContent = x.message; } });
+});
+$('#unForm').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target, err = f.querySelector('.err'), btn = f.querySelector('[type=submit]'), v = f.user.value.trim();
+  if (!USER_RE.test(v)) return (err.textContent = 'Use 3–20 letters, numbers, _ . or -');
+  if (v === S.user.name) return close(unDlg);
+  busy(btn, async () => { try { S.user = { ...S.user, ...(await auth.rename(v)) }; renderMe(); greet(); close(unDlg); toast('Username changed'); } catch (x) { err.textContent = x.message; } });
+});
+
+// Theme
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('doo.theme', t); } catch {}
+  $$('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t));
+  $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim();
+}
+$('#themeSeg').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) setTheme(b.dataset.t); });
+
+// Login / sign up
+const authForm = $('#authForm'), AF = authForm.elements, authBtn = $('#authBtn'), authErr = $('#authErr');
+let mode = 'login';
+const setAuth = s => { document.body.dataset.auth = s; };
+function setMode(m) {
+  mode = m; authErr.textContent = '';
+  $$('[data-mode]').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+  AF.pass2.hidden = $('#authHint').hidden = m !== 'signup';
+  $('#forgotBtn').hidden = m === 'signup';
+  AF.pass.autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+  authBtn.textContent = m === 'signup' ? 'Sign up' : 'Log in';
+  $$('.f', authForm).forEach(el => el.classList.remove('bad'));
+}
+const greet = () => { $('#hi').textContent = S.user ? `Hi, ${S.user.name}! · ${fmt(T.today, { weekday: 'long', month: 'long', day: 'numeric' })}` : ''; };
+async function enter(user) {
+  S.user = user; S.det = null;
+  const cloud = await auth.cloud();
+  store.init(user, cloud); social.start(user, cloud);
+  greet(); renderMe(); setAuth('in'); render();
+  refreshPush(); remind(); handleOpen();
+}
+async function signOut() {
+  for (const d of $$('dialog[open]')) d.close();
+  sb.close(); plan.compare(null); store.reset(); social.stop();
+  try { await auth.logout(); } catch (e) { console.warn(e); }
+  S.user = null; inNow = null; authForm.reset(); setMode('login'); setAuth('out'); toast('Signed out');
+}
+$$('[data-mode]').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); AF.user.focus(); }));
+authForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (authBtn.disabled) return;
+  const u = AF.user.value.trim(), p = AF.pass.value, up = mode === 'signup';
+  const [bad, msg] = !USER_RE.test(u) ? [AF.user, up ? 'Username must be 3–20 letters, numbers, _ . or -' : 'Wrong username or password.']
+    : p.length < 6 ? [AF.pass, up ? 'Password must be at least 6 characters.' : 'Wrong username or password.']
+    : up && p !== AF.pass2.value ? [AF.pass2, "Passwords don't match."] : [];
+  $$('.f', authForm).forEach(el => el.classList.toggle('bad', el === bad));
+  if (msg) { authErr.textContent = msg; return bad.focus(); }
+  authErr.textContent = ''; authBtn.disabled = true; authBtn.textContent = up ? 'Creating account…' : 'Logging in…';
+  try {
+    const user = await auth[mode](u, p);
+    await enter(user); authForm.reset();
+    toast(up ? 'Account created' : `Welcome back, ${user.name}`);
+    if (up) newRecovery(false);
+  } catch (x) { authErr.textContent = x.message; }
+  authBtn.disabled = false; authBtn.textContent = up ? 'Sign up' : 'Log in';
+});
+
+// Links into the app: ?add=<username>, ?open=friends|nudges|today|task|comments|session&id=…
+const params = new URLSearchParams(location.search);
+let opening = params.get('add') || params.get('open') ? { add: params.get('add'), open: params.get('open'), id: params.get('id') } : null;
+if (opening) history.replaceState(null, '', location.pathname);
+async function handleOpen(o = opening) {
+  opening = null;
+  if (!o || !S.user) return;
+  if (o.add && USER_RE.test(o.add)) {
+    setSec('friends');
+    if (!social.on) return toast('Adding friends needs sync turned on.');
+    $('#fSearch').q.value = o.add; search(o.add); return;
+  }
+  if (o.open === 'friends' || o.open === 'nudges') { setSec('friends'); return popups(); }
+  if (o.open === 'today') return goDay(T.today);
+  if (o.open === 'session') return people.checkSessions(o.id);
+  if ((o.open === 'task' || o.open === 'comments') && o.id) {
+    const x = await waitFor(() => byId(o.id)); if (!x) return toast("That task isn't here anymore.");
+    if (o.open === 'comments') return people.openComments(o.id);
+    openTask(keyOf(x));
+  }
+}
+navigator.serviceWorker?.addEventListener('message', e => {
+  if (!e.data?.open) return;
+  const u = new URL(e.data.open), q = u.searchParams;
+  handleOpen({ add: q.get('add'), open: q.get('open'), id: q.get('id') });
+});
+
+// Reminders while Doo is open: 15 minutes before a timed task
+function remind() {
+  if (!S.user) return;
+  const now = new Date(), today = T.today, m0 = now.getHours() * 60 + now.getMinutes(), sent = new Set(load('doo.rem', []));
+  for (const o of pool()) {
+    const t = o.t;
+    if (o.src === 'fr' || !/^\d{2}:\d{2}$/.test(t.time || '') || !occs(t, today, today, 1).length || doneAt(t, today)) continue;
+    const [h, m] = t.time.split(':').map(Number), at = h * 60 + m, k = `${t.id}:${ymd(today)}`;
+    if (at >= m0 && at - m0 <= 15 && !sent.has(k)) {
+      sent.add(k);
+      localNote(`Due at ${fmtTime(t.time)}`, t.name, 'due-' + t.id, '/?open=task&id=' + t.id).then(ok => ok || toast(`⏰ ${t.name} is due at ${fmtTime(t.time)}`));
+    }
+  }
+  keep('doo.rem', [...sent].slice(-100));
+}
+// Done tasks move to the Archive 7 days after they were finished
+let archiving = false;
+function autoArchive(ts) {
+  if (archiving) return;
+  const cut = Date.now() - ARCH_DAYS * 864e5, ch = [];
+  for (const t of ts) {
+    if (!t.done || t.archived || repeats(t)) continue;
+    if (!t.doneTs) ch.push({ ...t, doneTs: Date.now() });
+    else if (t.doneTs < cut) ch.push({ ...t, archived: true });
+  }
+  archiving = true; ch.forEach(store.put); archiving = false;
+}
+function logFocus(min, id) {
+  if (min < 1) return;
+  const f = { ...(store.prefs.focus || {}) }, k = ymd(T.today), cut = ymd(addD(T.today, -90));
+  f[k] = (f[k] || 0) + min; for (const d in f) if (d < cut) delete f[d];
+  store.setPrefs({ focus: f });
+  const t = id && store.get(id); if (t) store.put({ ...t, focus: (t.focus || 0) + min, updated: Date.now() });
+}
+
+// Feature modules
+const api = {
+  S, pool, archived, keyOf, byKey, byId, items, fPass, fSpan, setFilters, openTask, openDay, askDone, goDay, signOut, toast, oops, render, setSec,
+  saveTask, setArchived, delTask, openForm, newTask, fname, isFriend, circles, show, close, busy, logFocus, autoStatus, notify, others, renderTasks,
+  setShow: (fid, show) => saveNote(fid, { show }, show ? `Showing ${fname(fid)}'s tasks` : `${fname(fid)}'s tasks hidden`),
+  quiet: () => QUIET.includes(S.user?.status),
+  openSession: () => people.openSession(),
+  openNudge: fid => openNudge(fid),
+};
+const sb = initSidebar(api);
+api.sb = sb;
+const plan = initPlan(api);
+const people = initPeople(api);
+const counters = initCounters(api);
+
+// Boot
+setTheme(document.documentElement.dataset.theme || 'default');
+setRange(S.range);
+setSec(S.sec);
+store.subscribe(ts => {
+  S.tasks = ts;
+  ts.filter(t => !t.cat).forEach(t => store.put({ ...t, cat: catOf(t) }));
+  autoArchive(ts);
+  render(); if (S.det && detDlg.open) renderDet();
+});
+social.subscribe(st => {
+  S.soc = st;
+  if (st?.me && S.user) { S.user = { ...S.user, ...st.me }; renderMe(); greet(); }
+  const n = st ? [...st.friends.values()].filter(f => f.status === 'incoming').length : 0;
+  $('#reqN').hidden = !n; $('#reqN').textContent = n;
+  renderNav();
+  render(); if (S.det && detDlg.open) renderDet();
+  people.onSocial(); counters.onSocial();
+  popups();
+});
+setMode('login');
+auth.restore().then(u => (u ? enter(u) : setAuth('out'))).catch(e => { console.warn('[Doo]', e); setAuth('out'); });
+
+const tick = () => { const t = mid(new Date()); if (+t !== +T.today) { if (+S.dd === +T.today) S.dd = t; T.today = t; greet(); render(); } remind(); };
+setInterval(tick, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
+// Zoom lock (iOS)
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));

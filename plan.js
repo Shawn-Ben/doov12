@@ -1,0 +1,223 @@
+// Planning tools: quick add, week time grid, drag to reschedule, calendar compare, export / backup
+import { store } from './store.js';
+import { social } from './social.js';
+import { parseQuick, quickBits } from './quick.js';
+import { buildICS } from './ics.js';
+import {
+  $, $$, esc, ymd, parse, addD, diff, fmt, fmtTime, T, occs, doneAt, repeats, tone, evColor, label, catOf, av, SHORT, DOW, durText, newId, markable,
+} from './util.js';
+
+export function initPlan(api) {
+  const { S, toast, oops, show, close, busy } = api;
+
+  /* ---------- Quick add ---------- */
+  const qa = $('#qaForm'), qprev = $('#qaPrev');
+  qa.q.addEventListener('input', () => {
+    const v = qa.q.value.trim();
+    if (!v) return (qprev.hidden = true);
+    const q = parseQuick(v, T.today), bits = quickBits(q);
+    qprev.hidden = false;
+    qprev.innerHTML = `<b>${esc(q.name || '…')}</b>` + bits.map(b => `<span>${esc(b)}</span>`).join('');
+  });
+  qa.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = qa.q.value.trim(); if (!v) return qa.q.focus();
+    const q = parseQuick(v, T.today);
+    if (!q.name) return toast('Add a name, like "math quiz fri 3pm"');
+    const ev = q.type === 'Birthday' ? 'birthday' : q.type === 'Holiday' ? 'holiday' : '';
+    const due = q.due || (S.range === 'day' ? ymd(S.dd) : '');
+    const t = api.newTask({
+      name: q.name.slice(0, 80), type: q.type || 'Activity', event: ev, due, time: q.time,
+      repeat: due ? (ev === 'birthday' && q.repeat === 'never' ? 'yearly' : q.repeat) : 'never', days: q.days, every: q.every, priority: q.priority,
+    });
+    store.put(t);
+    qa.reset(); qprev.hidden = true;
+    toast(`Added "${t.name}"${due ? ' · ' + fmt(parse(due), SHORT) : ''}`, { label: 'Edit', fn: () => { const o = api.byId(t.id); if (o) api.openForm(o); } });
+  });
+
+  /* ---------- Week time grid ---------- */
+  const HH = 46; // px per hour
+  const toMin = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+  function renderGrid(list, a, b) {
+    const N = diff(b, a) + 1, days = Array.from({ length: N }, (_, i) => addD(a, i));
+    $('#tg').style.setProperty('--n', N); $('#tg').classList.toggle('day1', N === 1);
+    const timed = [], allDay = days.map(() => []);
+    // One entry per occurrence (repeats show on each day)
+    for (const x of list) {
+      for (const d of occs(x.t, days[0], days[N - 1], N)) {
+        const i = diff(d, days[0]), done = markable(x.t) && doneAt(x.t, d), e = { ...x, d, done, i };
+        if (/^\d{2}:\d{2}$/.test(x.t.time || '')) timed.push({ ...e, s: toMin(x.t.time), len: Math.max(20, +x.t.dur || 30) });
+        else allDay[i].push(e);
+      }
+    }
+    const lo = Math.min(7 * 60, ...timed.map(e => e.s)), hi = Math.max(22 * 60, ...timed.map(e => e.s + e.len));
+    const h0 = Math.floor(lo / 60), h1 = Math.min(24, Math.ceil(hi / 60));
+    // Side-by-side columns for overlapping items
+    for (let i = 0; i < N; i++) {
+      const col = timed.filter(e => e.i === i).sort((x, y) => x.s - y.s);
+      let group = [], end = -1;
+      const flush = () => { const lanes = []; group.forEach(e => { let k = lanes.findIndex(l => l <= e.s); if (k < 0) k = lanes.length; lanes[k] = e.s + e.len; e.k = k; }); group.forEach(e => (e.n = lanes.length)); group = []; };
+      for (const e of col) { if (e.s >= end) flush(); group.push(e); end = Math.max(end, e.s + e.len); }
+      flush();
+    }
+    const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+    const blk = e => {
+      const k = tone(e.t), top = (e.s - h0 * 60) / 60 * HH, h = Math.max(22, e.len / 60 * HH - 2);
+      return `<button class="plain tgb p${e.p}${k ? ' t-' + k : ''}${e.done ? ' done' : ''}${h < 40 ? ' one' : ''} src-${e.src}" data-k="${esc(api.keyOf(e))}" data-o="${ymd(e.d)}" style="top:${top}px;height:${h}px;left:calc(${e.k} * 100% / ${e.n});width:calc(100% / ${e.n} - 2px)${k === 'ev-custom' ? ';--evc:' + evColor(e.t) : ''}" title="${esc(e.t.name)} · ${fmtTime(e.t.time)}${e.t.dur ? ' · ' + durText(e.t.dur) : ''}"><b>${esc(e.t.name)}</b><small>${fmtTime(e.t.time)}${e.t.dur ? ' · ' + durText(e.t.dur) : ''}</small></button>`;
+    };
+    let h = `<div class="tg-top"><div class="tg-h"><span></span>${days.map(d => `<span class="${+d === +T.today ? 'now' : ''}">${DOW[d.getDay()]}<b>${d.getDate()}</b></span>`).join('')}</div>`;
+    h += `<div class="tg-ad"><span class="tg-l">All day</span>${allDay.map(l => `<div>${l.map(e => { const k = tone(e.t); return `<button class="plain tga p${e.p}${k ? ' t-' + k : ''}${e.done ? ' done' : ''}" data-k="${esc(api.keyOf(e))}" data-o="${ymd(e.d)}"${k === 'ev-custom' ? ` style="--evc:${evColor(e.t)}"` : ''}>${esc(e.t.name)}</button>`; }).join('')}</div>`).join('')}</div></div>`;
+    h += `<div class="tg-b" style="height:${(h1 - h0) * HH}px"><div class="tg-hrs">${Array.from({ length: h1 - h0 }, (_, i) => `<span style="top:${i * HH}px">${fmtTime(`${h0 + i}:00`).replace(':00', '')}</span>`).join('')}</div>`;
+    h += days.map((d, i) => `<div class="tg-c${+d === +T.today ? ' now' : ''}">${+d === +T.today && nowM >= h0 * 60 && nowM <= h1 * 60 ? `<i class="tg-now" style="top:${(nowM - h0 * 60) / 60 * HH}px"></i>` : ''}${timed.filter(e => e.i === i).map(blk).join('')}</div>`).join('');
+    h += '</div>';
+    $('#tg').innerHTML = h;
+    $('#empty').hidden = list.length > 0;
+    const w = $('#tgWrap');
+    if (!w.dataset.scrolled) { w.dataset.scrolled = '1'; requestAnimationFrame(() => { w.scrollTop = Math.max(0, (Math.min(nowM, 20 * 60) / 60 - h0 - 1) * HH); }); }
+  }
+  $('#tg').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) api.openTask(b.dataset.k, b.dataset.o); });
+
+  /* ---------- Drag a calendar day onto another day ---------- */
+  const cal = $('#calGrid');
+  let dr = null, justDropped = 0;
+  const dayEl = (x, y) => document.elementFromPoint(x, y)?.closest?.('#calGrid .day');
+  const dateOf = el => parse(el.dataset.date);
+  const movable = d => api.pool().filter(api.fPass).filter(o => o.src !== 'fr' && o.t.due === ymd(d) && !repeats(o.t) && (!o.t.done || !markable(o.t)));
+  const fixed = d => api.pool().filter(api.fPass).filter(o => o.src !== 'fr' && repeats(o.t) && occs(o.t, d, d, 1).length && !doneAt(o.t, d));
+  function start(el, x, y) {
+    const from = dateOf(el), list = movable(from);
+    if (!list.length) { if (fixed(from).length) toast("Repeating tasks can't be dragged. Edit them instead."); return false; }
+    dr = { from, el, list, over: null, ghost: document.createElement('div') };
+    dr.ghost.className = 'drag-ghost'; dr.ghost.textContent = list.length === 1 ? list[0].t.name : `${list.length} tasks`;
+    document.body.appendChild(dr.ghost); el.classList.add('lifted'); document.body.classList.add('dragging');
+    navigator.vibrate?.(15); move(x, y); return true;
+  }
+  function move(x, y) {
+    if (!dr) return;
+    dr.ghost.style.transform = `translate(${x + 12}px, ${y - 30}px)`;
+    const t = dayEl(x, y);
+    if (t !== dr.over) { dr.over?.classList.remove('drop'); dr.over = t && t !== dr.el ? t : null; dr.over?.classList.add('drop'); }
+  }
+  function end(cancel) {
+    if (!dr) return;
+    const { over, from, list, el, ghost } = dr; dr = null; justDropped = Date.now();
+    ghost.remove(); el.classList.remove('lifted'); over?.classList.remove('drop'); document.body.classList.remove('dragging');
+    if (cancel || !over) return;
+    const to = dateOf(over);
+    if (list.length === 1) return moveTasks(list, to);
+    openMove(list, from, to);
+  }
+  async function moveTasks(list, to) {
+    const due = ymd(to), prev = list.map(o => [o, o.t.due]);
+    let ok = 0; for (const o of list) if (await api.saveTask(o, { due })) ok++;
+    if (!ok) return;
+    toast(`Moved ${ok === 1 ? `"${list[0].t.name}"` : ok + ' tasks'} to ${fmt(to, SHORT)}`, { label: 'Undo', fn: async () => {
+      for (const [o, d] of prev) { const cur = api.byId(o.t.id); if (cur) await api.saveTask(cur, { due: d }); }
+      toast('Moved back');
+    } });
+  }
+  // More than one task on that day: pick which ones move
+  let mv = null;
+  function openMove(list, from, to) {
+    mv = { list, to };
+    $('#moveSub').textContent = `${fmt(from, SHORT)} → ${fmt(to, SHORT)}`;
+    $('#moveList').innerHTML = list.map((o, i) => `<label class="chk left"><input type="checkbox" data-i="${i}" checked><span>${esc(o.t.name)} <small>· ${esc(label(o.t))}</small></span></label>`).join('');
+    const n = fixed(from).length;
+    $('#moveNote').textContent = n ? `${n} repeating task${n > 1 ? 's' : ''} on this day stay${n > 1 ? '' : 's'} put. Edit ${n > 1 ? 'them' : 'it'} to change the schedule.` : '';
+    show($('#moveDlg'));
+  }
+  $('#moveGo').onclick = async () => {
+    const pickd = $$('#moveList input:checked').map(i => mv.list[+i.dataset.i]);
+    close($('#moveDlg')); if (pickd.length) moveTasks(pickd, mv.to);
+  };
+  // Touch: press and hold, then drag. Mouse: drag right away.
+  let hold = null, t0 = null;
+  cal.addEventListener('touchstart', e => {
+    const el = e.target.closest('.day'); if (!el || e.touches.length > 1) return;
+    const { clientX: x, clientY: y } = e.touches[0]; t0 = { x, y };
+    clearTimeout(hold); hold = setTimeout(() => { hold = null; start(el, x, y); }, 420);
+  }, { passive: true });
+  cal.addEventListener('touchmove', e => {
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (dr) { e.preventDefault(); move(x, y); return; }
+    if (hold && t0 && Math.hypot(x - t0.x, y - t0.y) > 10) { clearTimeout(hold); hold = null; }
+  }, { passive: false });
+  cal.addEventListener('touchend', e => { clearTimeout(hold); hold = null; if (dr) { e.preventDefault(); const c = e.changedTouches[0]; move(c.clientX, c.clientY); end(); } });
+  cal.addEventListener('touchcancel', () => { clearTimeout(hold); hold = null; end(true); });
+  let md = null;
+  cal.addEventListener('mousedown', e => { if (e.button) return; const el = e.target.closest('.day'); if (el) md = { el, x: e.clientX, y: e.clientY }; });
+  addEventListener('mousemove', e => {
+    if (dr) return move(e.clientX, e.clientY);
+    if (md && Math.hypot(e.clientX - md.x, e.clientY - md.y) > 8) { const m = md; md = null; start(m.el, e.clientX, e.clientY); }
+  });
+  addEventListener('mouseup', () => { md = null; if (dr) end(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && dr) end(true); });
+  const dragging = () => !!dr || Date.now() - justDropped < 400;
+
+  /* ---------- Compare calendars with a friend ---------- */
+  function compare(fid) {
+    if (S.cmp && S.cmp !== fid) social.watch(S.cmp, false);
+    S.cmp = fid || null;
+    $('#cmpBar').hidden = !fid;
+    if (!fid) { if (S.sec === 'calendar') api.render(); return; }
+    if (!social.s?.inbound.get(fid)?.share) { S.cmp = null; $('#cmpBar').hidden = true; return toast(`${api.fname(fid)} isn't sharing tasks with you, so there's nothing to compare yet.`); }
+    social.watch(fid, true);
+    $('#cmpTxt').textContent = `Comparing with ${api.fname(fid)}`; $('#cmpWho').textContent = api.fname(fid);
+    api.setSec('calendar');
+  }
+  $('#cmpStop').onclick = () => compare(null);
+  function cmpDays(a, b) {
+    const fid = S.cmp; if (!fid || !social.s) return null;
+    const me = new Set(), them = new Set();
+    for (const o of api.pool()) if (o.src !== 'fr') for (const d of occs(o.t, a, b, 31)) if (!doneAt(o.t, d)) me.add(d.getDate());
+    for (const t of social.s.ftasks.get(fid) || []) if (!t.archived) for (const d of occs(t, a, b, 31)) if (!doneAt(t, d)) them.add(d.getDate());
+    return { me, them, p: social.s.profiles.get(fid) };
+  }
+
+  /* ---------- Export & backup ---------- */
+  const dl = (name, text, type) => { const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30e3); };
+  const mine = () => api.pool(true).filter(o => o.src !== 'fr').map(o => o.t);
+  async function openExport() {
+    $('#feedBox').hidden = true;
+    show($('#expDlg'));
+    const { serverCfg } = await import('./auth.js');
+    if (social.on && (await serverCfg()).server) { $('#feedBox').hidden = false; showFeed(await social.feed().catch(() => '')); }
+  }
+  const feedUrl = tok => (tok ? `${location.origin}/api/ics?u=${encodeURIComponent(S.user.uid)}&k=${tok}` : '');
+  function showFeed(tok) {
+    $('#feedUrl').value = feedUrl(tok); $('#feedUrl').placeholder = 'No link yet';
+    $('#feedMake').hidden = !!tok; $('#feedCopy').hidden = $('#feedOpen').hidden = $('#feedReset').hidden = !tok;
+    $('#feedOpen').href = tok ? feedUrl(tok).replace(/^https?:/, 'webcal:') : '#';
+  }
+  const tokNew = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[b % 62]).join('');
+  $('#feedMake').onclick = () => busy($('#feedMake'), async () => { const t = tokNew(); try { await social.setFeed(t); showFeed(t); } catch { oops(); } });
+  $('#feedReset').onclick = () => { if (!confirm('Reset the link? Calendars using the old link stop updating.')) return; busy($('#feedReset'), async () => { const t = tokNew(); try { await social.setFeed(t); showFeed(t); toast('New link made'); } catch { oops(); } }); };
+  $('#feedCopy').onclick = () => navigator.clipboard?.writeText($('#feedUrl').value).then(() => toast('Link copied'), () => $('#feedUrl').select());
+  $('#expIcs').onclick = () => { dl('doo-tasks.ics', buildICS(mine(), { name: `Doo · ${S.user.name}`, host: location.host }), 'text/calendar'); toast('Calendar file downloaded'); };
+  $('#expJson').onclick = () => {
+    const p = store.prefs;
+    dl(`doo-backup-${ymd(T.today)}.json`, JSON.stringify({ app: 'doo', v: 2, at: new Date().toISOString(), user: S.user.name, tasks: S.tasks, prefs: { types: p.types || [], circles: p.circles || [] } }, null, 1), 'application/json');
+    toast('Backup downloaded');
+  };
+  $('#impJson').onclick = () => $('#impFile').click();
+  $('#impFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    let j; try { j = JSON.parse(await f.text()); } catch { return toast("That file isn't a Doo backup."); }
+    const list = Array.isArray(j) ? j : j?.tasks;
+    if (!Array.isArray(list)) return toast("That file isn't a Doo backup.");
+    const ok = list.filter(t => t && typeof t.id === 'string' && typeof t.name === 'string' && t.id.length < 80);
+    if (!confirm(`Restore ${ok.length} task${ok.length === 1 ? '' : 's'}? Tasks you already have stay; newer copies win.`)) return;
+    let n = 0;
+    for (const t of ok) {
+      const cur = store.get(t.id);
+      if (cur && (cur.updated || 0) >= (t.updated || 0)) continue;
+      const { members, by, mdone, ...rest } = t;
+      store.put({ ...api.newTask({}), ...rest, id: t.id.replace(/[^A-Za-z0-9_-]/g, '') || newId(), cat: catOf(rest) }); n++;
+    }
+    if (j.prefs?.types && !store.types.length) store.setPrefs({ types: j.prefs.types.slice(0, 50) });
+    if (j.prefs?.circles && !(store.prefs.circles || []).length) store.setPrefs({ circles: j.prefs.circles.slice(0, 30) });
+    close($('#expDlg')); toast(`Restored ${n} task${n === 1 ? '' : 's'}`);
+  };
+
+  return { renderGrid, dragging, compare, cmpDays, openExport };
+}

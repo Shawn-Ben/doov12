@@ -1,0 +1,187 @@
+rules_version = '2';
+// Doo security rules: publish in Firebase console → Firestore Database → Rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function fpath(a, b) { return /databases/$(database)/documents/users/$(a)/friends/$(b); }
+    function isFriend(a, b) { return exists(fpath(a, b)) && get(fpath(a, b)).data.status == 'friends'; }
+    function canSee(owner, cat) {
+      let f = get(fpath(owner, me())).data;
+      return f.status == 'friends' && f.get('share', false) == true
+        && ('*' in f.get('shareCats', ['*']) || cat in f.get('shareCats', ['*']));
+    }
+    function blockedBy(a) { return exists(/databases/$(database)/documents/users/$(a)/blocked/$(me())); }
+    // Set-task / session members: 2–8 people, all of them you or your friends
+    function okAt(m, i) { return m.size() <= i || m[i] == me() || isFriend(me(), m[i]); }
+    function okMembers(m) {
+      return m is list && m.size() >= 2 && m.size() <= 8 && me() in m
+        && okAt(m, 0) && okAt(m, 1) && okAt(m, 2) && okAt(m, 3) && okAt(m, 4) && okAt(m, 5) && okAt(m, 6) && okAt(m, 7);
+    }
+    function spath(id) { return /databases/$(database)/documents/shared/$(id); }
+    function inTask(id) { return exists(spath(id)) && me() in get(spath(id)).data.members; }
+    function smallFile() { return request.resource.data.data is string && request.resource.data.data.size() < 950000; }
+
+    // Username registry
+    match /usernames/{name} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.uid == me()
+        && request.resource.data.name.lower() == name && name.matches('^[a-z0-9_.-]{3,20}$');
+      allow update: if signedIn() && resource.data.uid == me() && request.resource.data.uid == me()
+        && request.resource.data.name.lower() == name;
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    // Profiles
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && uid == me()
+        && (!('photo' in request.resource.data) || request.resource.data.photo.size() < 300000)
+        && (!('status' in request.resource.data) || request.resource.data.status in ['', 'free', 'busy', 'away', 'vacation', 'studying',
+             'lockedin', 'workout', 'inclass', 'gaming', 'music', 'commute', 'sick', 'dnd', 'sleeping', 'custom'])
+        && (!('statusText' in request.resource.data) || request.resource.data.statusText.size() <= 30)
+        && (!('statusEmoji' in request.resource.data) || request.resource.data.statusEmoji.size() <= 16);
+      allow delete: if signedIn() && uid == me();
+    }
+
+    // Recovery codes: written by the owner as a salted hash, read only by the server
+    match /recovery/{uid} {
+      allow create, update: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['salt', 'hash', 'at'])
+        && request.resource.data.hash is string && request.resource.data.hash.size() == 64;
+      allow delete: if signedIn() && uid == me();
+    }
+
+    match /users/{uid} {
+      // Tasks
+      match /tasks/{taskId} {
+        allow read: if signedIn() && (uid == me() || canSee(uid, resource.data.cat));
+        allow write: if signedIn() && uid == me();
+      }
+      // Attachments for my own tasks (friends who can see the category can open them)
+      match /files/{fid} {
+        allow read: if signedIn() && (uid == me() || canSee(uid, resource.data.get('cat', '')));
+        allow create, update: if signedIn() && uid == me() && smallFile();
+        allow delete: if signedIn() && uid == me();
+      }
+      // Friendships (blocked people can't send requests)
+      match /friends/{fid} {
+        allow read: if signedIn() && (uid == me() || fid == me());
+        allow create: if signedIn() && fid != uid && (
+          (uid == me() && request.resource.data.status == 'outgoing')
+          || (fid == me() && request.resource.data.status == 'incoming' && !blockedBy(uid)
+              && request.resource.data.keys().hasOnly(['status', 'since'])));
+        allow update: if signedIn() && (
+          (uid == me() && (request.resource.data.status == resource.data.status
+              || (resource.data.status == 'incoming' && request.resource.data.status == 'friends')))
+          || (fid == me() && resource.data.status == 'outgoing' && request.resource.data.status == 'friends'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'since'])));
+        allow delete: if signedIn() && (uid == me() || fid == me());
+      }
+      match /blocked/{bid} {
+        allow read, write: if signedIn() && uid == me();
+      }
+      // Private notes, settings, push subscriptions
+      match /notes/{fid} {
+        allow read, write: if signedIn() && uid == me();
+      }
+      match /meta/{doc} {
+        allow read, write: if signedIn() && uid == me();
+      }
+      match /push/{id} {
+        allow read, write: if signedIn() && uid == me();
+      }
+      // Nudges: friends write, you read and clear
+      match /nudges/{id} {
+        allow read, delete: if signedIn() && uid == me();
+        allow create: if signedIn() && uid != me() && isFriend(uid, me())
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at'])
+          && request.resource.data.from == me() && request.resource.data.text is string
+          && request.resource.data.text.size() <= 80;
+      }
+      // Activity feed: same visibility as tasks; friends may only set their own reaction
+      match /activity/{aid} {
+        allow read: if signedIn() && (uid == me() || canSee(uid, resource.data.cat));
+        allow create: if signedIn() && uid == me()
+          && request.resource.data.keys().hasOnly(['kind', 'name', 'type', 'cat', 'at', 'reacts'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 120;
+        allow delete: if signedIn() && uid == me();
+        allow update: if signedIn() && uid != me() && canSee(uid, resource.data.cat)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reacts'])
+          && request.resource.data.reacts.diff(resource.data.reacts).affectedKeys().hasOnly([me()])
+          && (!(me() in request.resource.data.reacts) || request.resource.data.reacts[me()] in ['🎉', '🔥', '👏', '💪']);
+      }
+    }
+
+    // Set tasks: members edit; each member's check-off lives in mdone[uid] and only they change it.
+    // Only the creator (by) deletes; other members can leave.
+    match /shared/{id} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn() && okMembers(request.resource.data.members) && request.resource.data.get('by', me()) == me();
+      allow update: if signedIn() && me() in resource.data.members && (
+        // edit
+        ((request.resource.data.members == resource.data.members || okMembers(request.resource.data.members))
+          && (!('by' in resource.data) || request.resource.data.get('by', '') == resource.data.by)
+          && (!('mdone' in resource.data) || request.resource.data.get('mdone', {}).diff(resource.data.mdone).affectedKeys().hasOnly([me()])))
+        // leave
+        || (request.resource.data.members == resource.data.members.removeAll([me()])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'mdone'])
+          && request.resource.data.get('mdone', {}).diff(resource.data.get('mdone', {})).affectedKeys().hasOnly([me()])));
+      allow delete: if signedIn() && me() in resource.data.members && (!('by' in resource.data) || resource.data.by == me());
+
+      match /comments/{cid} {
+        allow read: if signedIn() && inTask(id);
+        allow create: if signedIn() && inTask(id)
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at']) && request.resource.data.from == me()
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
+        allow delete: if signedIn() && resource.data.from == me();
+      }
+      match /files/{fid} {
+        allow read: if signedIn() && inTask(id);
+        allow create, update: if signedIn() && inTask(id) && smallFile();
+        allow delete: if signedIn() && (inTask(id) || !exists(spath(id)));
+      }
+    }
+
+    // Study together: invited members see it; each member only flips their own "joined"
+    match /sessions/{id} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn() && request.resource.data.by == me() && okMembers(request.resource.data.members)
+        && request.resource.data.min is int && request.resource.data.min > 0 && request.resource.data.min <= 180;
+      allow update: if signedIn() && me() in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['joined'])
+        && request.resource.data.joined.diff(resource.data.joined).affectedKeys().hasOnly([me()]);
+      allow delete: if signedIn() && me() in resource.data.members
+        && (resource.data.by == me() || resource.data.endAt < request.time.toMillis());
+    }
+
+    // Day counters about a friend: private (members = [owner]) or shared (members = [owner, friend]).
+    // Shared counters can be edited by both; only the owner shares or deletes; the friend can leave.
+    match /counters/{id} {
+      function okCtr(d) {
+        return d.owner is string && d.friend is string && d.owner != d.friend && d.members is list
+          && (d.members == [d.owner] || d.members == [d.owner, d.friend])
+          && d.since is string && d.since.size() == 10
+          && (!('photo' in d) || (d.photo is string && d.photo.size() < 400000))
+          && (!('memories' in d) || (d.memories is list && d.memories.size() <= 50))
+          && (!('label' in d) || d.label.size() <= 40);
+      }
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn() && request.resource.data.owner == me() && okCtr(request.resource.data)
+        && isFriend(me(), request.resource.data.friend);
+      allow update: if signedIn() && me() in resource.data.members && okCtr(request.resource.data)
+        && request.resource.data.owner == resource.data.owner && request.resource.data.friend == resource.data.friend
+        && ((me() == resource.data.owner && (request.resource.data.members.size() == 1 || isFriend(me(), resource.data.friend)))
+          || (me() == resource.data.friend && (request.resource.data.members == resource.data.members
+            || request.resource.data.members == [resource.data.owner])));
+      allow delete: if signedIn() && resource.data.owner == me();
+    }
+
+    // Reports: write-only for users, reviewed in the Firebase console
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.from == me()
+        && request.resource.data.keys().hasOnly(['from', 'about', 'reason', 'text', 'at'])
+        && request.resource.data.text is string && request.resource.data.text.size() <= 500;
+    }
+  }
+}

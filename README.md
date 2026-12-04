@@ -1,0 +1,134 @@
+# Doo
+
+To-do list + calendar PWA. Plain HTML/CSS/JS (ES modules), no build step.
+
+## Run locally
+ES modules and the service worker need a server (not `file://`):
+
+```
+npx serve .        # or: python3 -m http.server
+```
+
+## Files
+| File | Purpose |
+|---|---|
+| `index.html` | Markup, modals, icon sprite |
+| `styles.css` | Layout + Default / Light / Dark theme tokens |
+| `app.js` | UI logic: priorities, week/month/year filters, calendar, modals, pagination, swipe, task form and details |
+| `plan.js` | Quick add, week time grid, drag to reschedule, compare calendars, export / backup |
+| `people.js` | Activity feed, circles, block / report, invite link + QR, Set-task comments, study sessions |
+| `quick.js` | Quick-add sentence parser ("math quiz fri 3pm") |
+| `ics.js` | Calendar (.ics) builder, shared by the app and the feed |
+| `push.js` | Notifications: Web Push + reminders while the app is open |
+| `api/` | Optional Vercel functions: push, reminders, password recovery, calendar feed |
+| `auth.js` | Login / sign up with username + password (local accounts, or Firebase Auth) |
+| `store.js` | Per-user data: localStorage, plus Firestore when configured |
+| `social.js` | Friends: requests, sharing, filters, friends' tasks, Set tasks, nudges (Firebase only) |
+| `sidebar.js` | Sidebar: search, progress, this week's stats, mini calendar, filters, upcoming, overdue, archive, focus timer, friends |
+| `util.js` | Shared helpers: dates, repeats, done state, priority, avatars and status animations |
+| `firebase-config.js` | Paste your Firebase config here |
+| `sw.js` | Offline cache (bump `VERSION` on each deploy) |
+| `firestore.rules` | Per-user security rules |
+| `vercel.json` | Headers for SW and manifest |
+
+## Priority rules
+**Auto** (default, "Priority: Auto" in the form):
+- **High** (darkest blue): due in ≤ 1 day, or overdue
+- **Incoming** (faint blue): due in 2–3 days
+- **None** (light gray): due in more than 3 days, or no due date
+
+**Manual:** pick High, Incoming or None in the form and it stays that way. For Incoming or None, tick
+"Turn into High priority when 1 day is left" to have it switch to High automatically near the due date.
+
+**Card colors:** an Event (Birthday = pink, Holiday = green) comes first, then Exam (red), then the priority colors above. Recolored cards show a small High/Incoming tag. Choosing Birthday sets Repeat to Yearly if it was Never. Calendar days with events get a pink/green dot.
+
+Mobile calendar badges show counts per priority: red = High, dark blue = Incoming, grayish blue = None.
+Past occurrences of repeating items count as None.
+
+Undated items show in every Tasks view but never on the calendar. Repeating items (daily / weekly / monthly / yearly / every N days) appear on each occurrence.
+
+## Tasks
+- **Type of task** holds everything: the 8 types, Birthday, Holiday, your saved custom types and **Custom…** (name + color). Custom types are remembered per account; pick one and use **Remove from my types** to forget it.
+- **Repeat:** Never, Daily, Weekly, Monthly, Yearly, **Custom days** (pick Sun–Sat) or Every N days, plus an optional **Stop task repeat at** date. A 3-day task = Daily + stop date.
+- **Mark as done** (details card): done tasks disappear from the calendar, stay crossed out at the end of the Tasks list and don't count as items to do. Repeating tasks ask: *Just this day* or *This and future days*.
+- **Can be marked as done** (checkbox in the add/edit form): switches off by itself for Birthday and Holiday, and you can turn it off for any other event. Those items show no Mark as done button, don't count in "To do", never show as overdue and are left out of today's progress and weekly stats. Reminders still fire if they have a time.
+- **Archive:** done tasks move to the sidebar's Archive 7 days after you finish them (or tap **Archive** on a done task). Restore them from there.
+- **Delete** sits next to it, with **Undo** in the toast for 6 seconds. Deleting a repeating task removes all its repeats.
+- **Quick add** (top of Tasks, or press `q`): type a sentence like `math quiz fri 3pm`, `physics exam tomorrow 9am !high`, `gym every mon and wed 6pm` or `rent monthly`. Type words (quiz, exam, hw, project, study, birthday…) set the type; `!high` / `!incoming` / `!none` set priority. In Day view, undated items go on that day.
+- **Subtasks** (checklist), **links** (one per line) and **attachments** (photos, PDFs, documents up to 650 KB each, 5 per task; needs Firebase) in the add/edit form. **Duration** (15 min – 4 h) sizes the block in the time grid.
+- **Time grid:** in Day or Week, tap **Time grid** to see timed tasks by hour (`‹ ›` moves a day or a week). Untimed tasks sit in the All day row.
+- **Drag to reschedule:** on the Calendar, press and hold a day (or drag with the mouse) and drop it on another day. One task moves straight away (with Undo); several ask which ones. Repeating tasks stay put.
+- **Export & backup** (profile menu): download a `.ics` calendar file, subscribe from Google / Apple Calendar (needs the server), or download / restore a JSON backup.
+- Tasks section: **Day / Week / Month / Year** tabs (Day has `DATE < >`), and a sort toggle: **High → None** (descending) or **None → High** (ascending).
+- **Share with friends** in the add/edit form turns a task into a Set task with any number of friends (up to 7).
+- Calendar starts on **Sunday**; tap a day for details, then **+ Add task** or **Go to tasks**. The **Week / Month / Year** switch next to the year picker changes the view: Week lists each day's tasks by name, Year shows all 12 months with each day colored by its highest priority (tap a month name to open it).
+
+## Sidebar (tap the Doo logo)
+Search, today's progress, **This week** (finished, on-time rate, busiest day, focus minutes, a bar per day), mini calendar (tap a day to open it), filters (type, priority, days, to do/done, mine/Set/friends'), upcoming deadlines, overdue (one-tap done), Archive, a focus timer and your friends (tap to show or hide their tasks). Sign out is at the bottom.
+
+**Focus timer:** Focus 25 / Break 5 / Long 15, keeps running with a header chip. Pick what you're focusing on and the minutes are added to that task ("Focused: 1h 20m") and to your weekly stats. While a focus runs your status shows 📚 Studying (if you had no other status) and goes back after. **Focus with friends** starts a shared session (25/50/90 min): invited friends get a pop-up (and a push), everyone sees the same countdown and who joined. The host can end it for everyone; others can leave.
+
+## Friends (needs Firebase)
+- Search a username → **Add friend**; they **Accept** or **Decline** under Requests (red badge on the Friends button).
+- Each friend's ⚙ settings: **Relationship** (private to you), **Share tasks / Don't share** (your tasks → them, off by default), **Show tasks / Hide tasks** (their tasks → you, hidden by default), **Filter tasks** (which categories you share, and which of theirs you see), **Set task**.
+- Friends' tasks appear read-only with their avatar and a dashed outline; open one and tap **Copy to my tasks** to get your own editable copy.
+- **Set tasks** are shared by everyone in them: always visible to all and anyone in it can edit it. Each person checks it off **for themselves** ("Done: 2 of 3" with ticked avatars). Subtasks can be **claimed** by a member. Each Set task has **Comments**. Only the person who set it can **Delete for everyone**; others can **Leave**.
+- **Circles:** saved groups of friends (Friends → Circles). Tap a circle in the share picker or the study-session picker to pick all of them.
+- **Activity:** when friends who share with you finish something it shows under Activity, and you can react 🎉 🔥 👏 💪. It follows the same sharing and category filters as tasks.
+- **Compare calendars:** in a friend's ⚙ settings. Days you're both free get a green outline (needs them to share with you).
+- **Invite:** Friends → *Invite with a link or QR code* (or the profile menu). Opening the link (`/?add=username`) jumps to that person in Friends search.
+- **Birthdays:** tap **+ Calendar** on a friend's birthday card to add it as a yearly Birthday task.
+- **Safety:** in a friend's ⚙ settings, **Mute** their nudges, **Block** (unfriends them; they can't send requests) or **Report** (saved to the `reports` collection for you to review in the Firebase console). Blocked people are listed at the bottom of Friends.
+- **Status** (dropdown in the profile menu or your card in Friends): Free (green ring), Busy (tired eyes), Away (zzz), Vacation (rolling wave), Studying (flipping book), Locked in (fire), Working out (barbell), In class (writing pencil), Gaming (wiggling controller), Listening to music (floating notes), Commuting (bus), Sick (bobbing 🤒), Do not disturb (red ring), Sleeping (moon + stars), or **Custom** (your own emoji + text). Animations are plain CSS, so they work in the installed PWA; they pause if the device has Reduce Motion on.
+- **Bottom bar friends:** in a friend's ⚙ settings choose **Show in bar** (max 3). A 4th asks which one to replace. Tap a pinned photo to open that friend's settings. Pins sync across your devices.
+- **Day counters** (Friends → 💞 Day counters, or a friend's ⚙ settings → Day counters): count days as friends, days as lovers, or anything you name ("🌙 since we met"). You can have several per friend. Tap a card to **Customize**:
+  - **Counting:** start date; style (years + days, days, years/months/days, weeks, or a live clock ticking every second); **monthsary** pop-ups; a **memories** timeline (first date, first trip…) celebrated every year on its date.
+  - **Look:** themes (Rose, Sunset, Ocean, Forest, Night, Lavender), a background photo, and their photo or both of you.
+  - **Effect** (24, CSS only, paused with Reduce Motion): floating hearts, falling petals, heartbeat glow, butterflies, love letters, rose bloom, cupid's arrows, kiss marks, sparkles, stars + shooting star, fireflies, aurora, fairy dust, glowing orbs, galaxy swirl, moon phases (today's real moon), confetti, balloons, bubbles, emoji rain (any emoji), snow, autumn leaves, rain, sun rays.
+  - **Sharing:** Only me, or Share with them. Shared counters show in both people's Day counters and **either of you can edit them** (last change wins). Only the person who made it can delete it or stop sharing; the other can remove it from their counters. Blocking someone stops sharing.
+  - Pop-ups (once that day, held during Do not disturb / Sleeping): 100, 200, 500 and every 1000 days, yearly anniversaries, monthsaries and memory anniversaries. Counters made before this update move over by themselves.
+- **Birthdays:** set yours in the profile menu; friends see a countdown.
+- **Nudges:** in a friend's ⚙ settings; they get a pop-up and can nudge back. While your status is **Do not disturb** or **Sleeping**, nudges and session invites wait until you change it.
+
+## Accounts
+- **Without Firebase:** accounts are stored on the device only (passwords hashed with PBKDF2). Each user sees only their own tasks. This keeps profiles apart on a shared device but isn't real security; use Firebase for that.
+- **With Firebase:** real accounts that sync across devices. A username is stored as a placeholder email `<username>@users.doo.app`; users never see it.
+- Usernames are 3–20 characters (letters, numbers, `_ . -`) and unique ignoring case: once `ShawnSabas` exists, `shawnsabas` can't be signed up, and either spelling logs in. Passwords need at least 6 characters.
+- Profile menu (your avatar, top right): theme, photo (upload + crop, or a color), birthday, notifications, invite friends, export & backup, recovery code, change password (needs current password), change username, sign out.
+- **Recovery code:** shown once after sign-up (and from the profile menu, which makes a new one). **Forgot password?** on the login screen takes your username + code and sets a new password. Codes are single-use and stored only as a salted hash. Device-only accounts recover on the device; Firebase accounts need the server (below).
+- Profile photos are stored as a small image in your profile (no Firebase Storage / paid plan needed).
+- Tasks made before accounts existed go to the first account that signs in on that device.
+- Turning Firebase on later: sign up once with the same username; each device's device-only tasks for that username move into the cloud account the first time it signs in there.
+- Themes: Default (navy + warm yellow), Light (white + faint yellow), Dark (black + blue).
+
+## Firebase
+1. Create a project at console.firebase.google.com and add a **Web app**.
+2. **Authentication → Sign-in method → Email/Password → Enable.**
+3. **Firestore Database → Create database**, then paste `firestore.rules` into the Rules tab and publish. **Re-publish whenever `firestore.rules` changes** (it changed again in this update).
+4. Copy the web config into `firebase-config.js`.
+
+Tasks are stored at `users/{uid}/tasks/{id}`. Existing local tasks upload on first sign-in.
+
+## Server (optional): push, reminders, password recovery, calendar feed
+The site stays static; the functions in `api/` turn these on when their keys are set. Without them the app hides or explains the feature (reminders still pop up while Doo is open).
+
+1. **Service account:** Firebase console → Project settings → Service accounts → *Generate new private key*. In Vercel → Project → Settings → Environment Variables add `FIREBASE_SERVICE_ACCOUNT` = the whole JSON (or it base64-encoded). This enables password recovery and the calendar feed.
+2. **Push keys:** run `npx web-push generate-vapid-keys` and add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (optional `VAPID_SUBJECT`, e.g. `mailto:you@example.com`).
+3. **Reminders:** add `CRON_SECRET` (any long random string). `vercel.json` runs `/api/digest` daily at 23:00 UTC (7:00 in UTC+8) for the morning summary. For "due in 1 hour" reminders, have a free scheduler (e.g. cron-job.org) call `https://<your-domain>/api/cron?key=<CRON_SECRET>` every 10–15 minutes; it also sends the digest at 7:00 in each user's own time zone.
+4. Redeploy. Each person turns on **Notifications** in the profile menu. On iPhone, Doo must be added to the Home Screen first (iOS 16.4+).
+
+Pushes are sent for nudges, friend requests and accepts, new Set tasks, comments, study sessions, due-soon tasks and the morning digest. Nobody gets pushes while their status is Do not disturb or Sleeping.
+
+## Deploy to Vercel
+```
+npm i -g vercel
+vercel        # framework preset: Other, no build command, output dir: .
+```
+Or push to GitHub and import the repo in Vercel. Add your Vercel domain under Firebase **Authentication → Settings → Authorized domains**.
+
+## Shortcuts
+- `←` / `→`: change month (Calendar) or month/year (Tasks)
+- `n`: add item · `q`: quick add · `f`: full screen (also in the profile menu; on iPhone, add Doo to the Home Screen instead)
+- Swipe left/right: change month; swipe on the Week panel: change page
+- Click or right-click a calendar day: details
+- Esc or click outside: close a modal
