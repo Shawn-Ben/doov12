@@ -1,5 +1,5 @@
 // Doo service worker: app shell precache + stale-while-revalidate, push notifications. Bump VERSION on each deploy.
-const VERSION = 'doo-v18';
+const VERSION = 'doo-v19';
 const SHELL = ['./', 'styles.css', 'app.js', 'store.js', 'auth.js', 'social.js', 'util.js', 'sidebar.js', 'plan.js', 'people.js', 'counters.js', 'quick.js', 'ics.js', 'push.js',
   'firebase-config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
@@ -17,6 +17,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const same = url.origin === location.origin;
   if (same && url.pathname.startsWith('/api/')) return; // server functions: always live
+  if (same && url.pathname.startsWith('/splash/')) return; // splash video: let the browser stream it (range requests)
   const font = /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   const sdk = url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'); // versioned SDK files: cache so sign-in works offline
   if (!same && !font && !sdk) return; // leave Firebase API / other traffic alone
