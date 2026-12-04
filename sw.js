@@ -1,5 +1,5 @@
-// Doo service worker: app shell precache + stale-while-revalidate, push notifications. Bump VERSION on each deploy.
-const VERSION = 'doo-v19';
+// Bukas service worker: app shell precache + stale-while-revalidate, push notifications. Bump VERSION on each deploy.
+const VERSION = 'doo-v20';
 const SHELL = ['./', 'styles.css', 'app.js', 'store.js', 'auth.js', 'social.js', 'util.js', 'sidebar.js', 'plan.js', 'people.js', 'counters.js', 'quick.js', 'ics.js', 'push.js',
   'firebase-config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
@@ -36,7 +36,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data?.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Doo', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Bukas', {
     body: d.body || '', tag: d.tag, renotify: !!d.tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || './' },
   }));
 });

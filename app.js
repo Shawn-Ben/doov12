@@ -1113,8 +1113,8 @@ const isApp = () => matchMedia('(display-mode: standalone)').matches || matchMed
 function toggleFull() {
   if (fsEl()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
   if (!fsOK()) {
-    if (isIOS && isApp()) return toast("Doo is already full screen. iPhone keeps the clock and battery bar.");
-    if (isIOS) return toast('iPhone only allows full screen for videos. Tap Share → Add to Home Screen, then open Doo from there: no Safari bars.');
+    if (isIOS && isApp()) return toast("Bukas is already full screen. iPhone keeps the clock and battery bar.");
+    if (isIOS) return toast('iPhone only allows full screen for videos. Tap Share → Add to Home Screen, then open Bukas from there: no Safari bars.');
     return toast("This browser doesn't allow full screen.");
   }
   const el = document.documentElement;
@@ -1129,14 +1129,14 @@ function updFull() {
 document.addEventListener('fullscreenchange', updFull); document.addEventListener('webkitfullscreenchange', updFull);
 async function togglePush(b) {
   const st = await pushState();
-  if (st === 'ios-install') return toast('On iPhone: tap Share → Add to Home Screen, open Doo from there, then turn this on.');
+  if (st === 'ios-install') return toast('On iPhone: tap Share → Add to Home Screen, open Bukas from there, then turn this on.');
   if (st === 'unsupported') return toast("This browser can't show notifications.");
-  if (st === 'denied') return toast('Notifications are blocked. Allow them for Doo in your settings.');
+  if (st === 'denied') return toast('Notifications are blocked. Allow them for Bukas in your settings.');
   await busy(b, async () => {
     try {
       if (st === 'on') { await disablePush(); toast('Notifications off'); }
-      else if (st === 'local') toast('Reminders show while Doo is open. Push needs the server set up (see README).');
-      else { const r = await enablePush(); toast(r === 'on' ? 'Notifications on 🔔' : 'Reminders on while Doo is open 🔔'); }
+      else if (st === 'local') toast('Reminders show while Bukas is open. Push needs the server set up (see README).');
+      else { const r = await enablePush(); toast(r === 'on' ? 'Notifications on 🔔' : 'Reminders on while Bukas is open 🔔'); }
     } catch (x) { toast(x.message || "Couldn't turn on notifications."); }
     updPushLbl();
   });
@@ -1334,7 +1334,7 @@ navigator.serviceWorker?.addEventListener('message', e => {
   handleOpen({ add: q.get('add'), open: q.get('open'), id: q.get('id') });
 });
 
-// Reminders while Doo is open: 15 minutes before a timed task
+// Reminders while Bukas is open: 15 minutes before a timed task
 function remind() {
   if (!S.user) return;
   const now = new Date(), today = T.today, m0 = now.getHours() * 60 + now.getMinutes(), sent = new Set(load('doo.rem', []));

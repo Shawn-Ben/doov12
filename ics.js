@@ -26,8 +26,8 @@ function rrule(t) {
   return `RRULE:FREQ=${r.toUpperCase()}${until}`;
 }
 // tasks: [{ id, name, type, due, time, dur, repeat, ..., notes, location }]
-export function buildICS(tasks, { name = 'Doo', host = 'doo.app' } = {}) {
-  const now = stamp(new Date()), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Doo//Tasks//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${esc(name)}`];
+export function buildICS(tasks, { name = 'Bukas', host = 'doo.app' } = {}) {
+  const now = stamp(new Date()), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bukas//Tasks//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${esc(name)}`];
   for (const t of tasks) {
     if (!t?.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due) || t.archived) continue;
     const done = !!t.done && (t.repeat || 'never') === 'never' && t.markable !== false && !(t.markable === undefined && (t.event === 'birthday' || t.event === 'holiday'));

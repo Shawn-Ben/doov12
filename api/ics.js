@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   const tok = (await db.doc(`users/${u}/meta/feed`).get()).data()?.token || '';
   if (tok.length !== k.length || !timingSafeEqual(Buffer.from(tok), Buffer.from(k))) return res.status(404).send('Not found');
   const name = (await db.doc(`profiles/${u}`).get()).data()?.name;
-  const body = buildICS(await tasksOf(db, u), { name: name ? `Doo · ${name}` : 'Doo', host: req.headers.host || 'doo.app' });
+  const body = buildICS(await tasksOf(db, u), { name: name ? `Bukas · ${name}` : 'Bukas', host: req.headers.host || 'doo.app' });
   res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
   res.setHeader('Cache-Control', 'private, max-age=900');
   res.status(200).send(body);

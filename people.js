@@ -100,7 +100,7 @@ export function initPeople(api) {
   }
   $('#fInvite').onclick = openInvite;
   $('#invCopy').onclick = () => navigator.clipboard?.writeText($('#invUrl').value).then(() => toast('Link copied'), () => $('#invUrl').select());
-  $('#invShare').onclick = () => navigator.share?.({ title: 'Add me on Doo', text: `Add me on Doo: I'm ${S.user.name}`, url: $('#invUrl').value }).catch(() => {});
+  $('#invShare').onclick = () => navigator.share?.({ title: 'Add me on Bukas', text: `Add me on Bukas: I'm ${S.user.name}`, url: $('#invUrl').value }).catch(() => {});
 
   /* ---------- Comments on Set tasks ---------- */
   let comId = null, comOff = null;

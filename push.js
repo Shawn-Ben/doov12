@@ -1,4 +1,4 @@
-// Notifications: Web Push (needs the server in /api) + local reminders while Doo is open
+// Notifications: Web Push (needs the server in /api) + local reminders while Bukas is open
 import { social } from './social.js';
 import { auth, serverCfg } from './auth.js';
 

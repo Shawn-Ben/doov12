@@ -57,7 +57,7 @@ async function ensure(user, guess) {
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 async function hash(pw, salt) {
-  if (!crypto.subtle) fail('Open Doo over https (or localhost) to sign in.');
+  if (!crypto.subtle) fail('Open Bukas over https (or localhost) to sign in.');
   const e = new TextEncoder(), k = await crypto.subtle.importKey('raw', e.encode(pw), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: e.encode(salt), iterations: 100000, hash: 'SHA-256' }, k, 256);
   return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');

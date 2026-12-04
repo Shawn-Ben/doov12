@@ -1,4 +1,6 @@
-# Doo
+# Bukas
+
+*Formerly Doo.* "Bukas" is Filipino for "tomorrow". Internal names (storage keys like `doo.tasks.v1`, the `users.doo.app` sign-in placeholder, the `doo-vN` cache) keep the old name on purpose so existing accounts and data keep working.
 
 To-do list + calendar PWA. Plain HTML/CSS/JS (ES modules), no build step.
 
@@ -28,6 +30,7 @@ npx serve .        # or: python3 -m http.server
 | `util.js` | Shared helpers: dates, repeats, done state, priority, avatars and status animations |
 | `firebase-config.js` | Paste your Firebase config here |
 | `sw.js` | Offline cache (bump `VERSION` on each deploy) |
+| `splash/` | Opening animation (Bukas intro + looping sun loader), made with the Blender scripts in `design/` |
 | `firestore.rules` | Per-user security rules |
 | `vercel.json` | Headers for SW and manifest |
 
@@ -63,7 +66,7 @@ Undated items show in every Tasks view but never on the calendar. Repeating item
 - **Share with friends** in the add/edit form turns a task into a Set task with any number of friends (up to 7).
 - Calendar starts on **Sunday**; tap a day for details, then **+ Add task** or **Go to tasks**. The **Week / Month / Year** switch next to the year picker changes the view: Week lists each day's tasks by name, Year shows all 12 months with each day colored by its highest priority (tap a month name to open it).
 
-## Sidebar (tap the Doo logo)
+## Sidebar (tap the Bukas logo)
 Search, today's progress, **This week** (finished, on-time rate, busiest day, focus minutes, a bar per day), mini calendar (tap a day to open it), filters (type, priority, days, to do/done, mine/Set/friends'), upcoming deadlines, overdue (one-tap done), Archive, a focus timer and your friends (tap to show or hide their tasks). Sign out is at the bottom.
 
 **Focus timer:** Focus 25 / Break 5 / Long 15, keeps running with a header chip. Pick what you're focusing on and the minutes are added to that task ("Focused: 1h 20m") and to your weekly stats. While a focus runs your status shows 📚 Studying (if you had no other status) and goes back after. **Focus with friends** starts a shared session (25/50/90 min): invited friends get a pop-up (and a push), everyone sees the same countdown and who joined. The host can end it for everyone; others can leave.
@@ -110,12 +113,12 @@ Search, today's progress, **This week** (finished, on-time rate, busiest day, fo
 Tasks are stored at `users/{uid}/tasks/{id}`. Existing local tasks upload on first sign-in.
 
 ## Server (optional): push, reminders, password recovery, calendar feed
-The site stays static; the functions in `api/` turn these on when their keys are set. Without them the app hides or explains the feature (reminders still pop up while Doo is open).
+The site stays static; the functions in `api/` turn these on when their keys are set. Without them the app hides or explains the feature (reminders still pop up while Bukas is open).
 
 1. **Service account:** Firebase console → Project settings → Service accounts → *Generate new private key*. In Vercel → Project → Settings → Environment Variables add `FIREBASE_SERVICE_ACCOUNT` = the whole JSON (or it base64-encoded). This enables password recovery and the calendar feed.
 2. **Push keys:** run `npx web-push generate-vapid-keys` and add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (optional `VAPID_SUBJECT`, e.g. `mailto:you@example.com`).
 3. **Reminders:** add `CRON_SECRET` (any long random string). `vercel.json` runs `/api/digest` daily at 23:00 UTC (7:00 in UTC+8) for the morning summary. For "due in 1 hour" reminders, have a free scheduler (e.g. cron-job.org) call `https://<your-domain>/api/cron?key=<CRON_SECRET>` every 10–15 minutes; it also sends the digest at 7:00 in each user's own time zone.
-4. Redeploy. Each person turns on **Notifications** in the profile menu. On iPhone, Doo must be added to the Home Screen first (iOS 16.4+).
+4. Redeploy. Each person turns on **Notifications** in the profile menu. On iPhone, Bukas must be added to the Home Screen first (iOS 16.4+).
 
 Pushes are sent for nudges, friend requests and accepts, new Set tasks, comments, study sessions, due-soon tasks and the morning digest. Nobody gets pushes while their status is Do not disturb or Sleeping.
 
@@ -128,7 +131,7 @@ Or push to GitHub and import the repo in Vercel. Add your Vercel domain under Fi
 
 ## Shortcuts
 - `←` / `→`: change month (Calendar) or month/year (Tasks)
-- `n`: add item · `q`: quick add · `f`: full screen (also in the profile menu; on iPhone, add Doo to the Home Screen instead)
+- `n`: add item · `q`: quick add · `f`: full screen (also in the profile menu; on iPhone, add Bukas to the Home Screen instead)
 - Swipe left/right: change month; swipe on the Week panel: change page
 - Click or right-click a calendar day: details
 - Esc or click outside: close a modal

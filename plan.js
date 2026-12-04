@@ -193,18 +193,18 @@ export function initPlan(api) {
   $('#feedMake').onclick = () => busy($('#feedMake'), async () => { const t = tokNew(); try { await social.setFeed(t); showFeed(t); } catch { oops(); } });
   $('#feedReset').onclick = () => { if (!confirm('Reset the link? Calendars using the old link stop updating.')) return; busy($('#feedReset'), async () => { const t = tokNew(); try { await social.setFeed(t); showFeed(t); toast('New link made'); } catch { oops(); } }); };
   $('#feedCopy').onclick = () => navigator.clipboard?.writeText($('#feedUrl').value).then(() => toast('Link copied'), () => $('#feedUrl').select());
-  $('#expIcs').onclick = () => { dl('doo-tasks.ics', buildICS(mine(), { name: `Doo · ${S.user.name}`, host: location.host }), 'text/calendar'); toast('Calendar file downloaded'); };
+  $('#expIcs').onclick = () => { dl('bukas-tasks.ics', buildICS(mine(), { name: `Bukas · ${S.user.name}`, host: location.host }), 'text/calendar'); toast('Calendar file downloaded'); };
   $('#expJson').onclick = () => {
     const p = store.prefs;
-    dl(`doo-backup-${ymd(T.today)}.json`, JSON.stringify({ app: 'doo', v: 2, at: new Date().toISOString(), user: S.user.name, tasks: S.tasks, prefs: { types: p.types || [], circles: p.circles || [] } }, null, 1), 'application/json');
+    dl(`bukas-backup-${ymd(T.today)}.json`, JSON.stringify({ app: 'doo', v: 2, at: new Date().toISOString(), user: S.user.name, tasks: S.tasks, prefs: { types: p.types || [], circles: p.circles || [] } }, null, 1), 'application/json');
     toast('Backup downloaded');
   };
   $('#impJson').onclick = () => $('#impFile').click();
   $('#impFile').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    let j; try { j = JSON.parse(await f.text()); } catch { return toast("That file isn't a Doo backup."); }
+    let j; try { j = JSON.parse(await f.text()); } catch { return toast("That file isn't a Bukas (or Doo) backup."); }
     const list = Array.isArray(j) ? j : j?.tasks;
-    if (!Array.isArray(list)) return toast("That file isn't a Doo backup.");
+    if (!Array.isArray(list)) return toast("That file isn't a Bukas (or Doo) backup.");
     const ok = list.filter(t => t && typeof t.id === 'string' && typeof t.name === 'string' && t.id.length < 80);
     if (!confirm(`Restore ${ok.length} task${ok.length === 1 ? '' : 's'}? Tasks you already have stay; newer copies win.`)) return;
     let n = 0;
