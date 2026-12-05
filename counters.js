@@ -3,7 +3,7 @@
 import { social } from './social.js';
 import {
   $, $$, esc, av, avS, ymd, parse, fmt, diff, T, newId, LONG, SHORT, IMG, ctrInfo, ctrCount, monthsary, ordinal, CTR,
-} from './util.js';
+ ask} from './util.js';
 
 const KINDS = { friends: ['🤝', 'Days as friends'], lovers: ['💞', 'Days as lovers'], custom: ['⭐', 'Custom'], countdown: ['⏳', 'Countdown'] };
 const STYLES = [['auto', 'Years + days'], ['days', 'Days'], ['ymd', 'Years, months, days'], ['weeks', 'Weeks'], ['live', 'Live clock']];
@@ -241,9 +241,9 @@ export function initCounters(api) {
       catch (x) { console.warn(x); $('#cdErr').textContent = "Couldn't save. If this keeps happening, publish the latest firestore.rules."; }
     });
   };
-  $('#cdDel').onclick = () => {
+  $('#cdDel').onclick = async () => {
     const mine = D.owner === me(), nm = fname(other(D));
-    if (!confirm(mine ? `Delete this counter${D.members.length > 1 ? ` for you and ${nm}` : ''}?` : `Remove this counter? ${nm} keeps it.`)) return;
+    if (!(await ask(mine ? `Delete this counter${D.members.length > 1 ? ` for you and ${nm}` : ''}?` : `Remove this counter? ${nm} keeps it.`))) return;
     busy($('#cdDel'), async () => {
       try { await (mine ? social.delCounter(D.id) : social.leaveCounter(D)); close(dlg); toast(mine ? 'Counter deleted' : 'Removed from your counters'); } catch { oops(); }
     });

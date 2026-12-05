@@ -1,7 +1,7 @@
 // People tools: activity feed, circles, block / report, invite link + QR, Set-task comments, study sessions
 import { store } from './store.js';
 import { social } from './social.js';
-import { $, $$, esc, av, avS, ago, newId } from './util.js';
+import { $, $$, esc, av, avS, ago, newId , ask} from './util.js';
 
 const REACTS = ['🎉', '🔥', '👏', '💪'];
 
@@ -61,7 +61,7 @@ export function initPeople(api) {
     close($('#cirDlg')); toast(cirEdit ? 'Circle saved' : `Circle "${name}" made`);
   };
   $('#cirName').addEventListener('input', () => $('#cirName').classList.remove('bad'));
-  $('#cirDel').onclick = () => { if (!confirm('Delete this circle? Your friends stay.')) return; store.setPrefs({ circles: all().filter(x => x.id !== cirEdit) }); close($('#cirDlg')); toast('Circle deleted'); };
+  $('#cirDel').onclick = async () => { if (!(await ask('Delete this circle? Your friends stay.'))) return; store.setPrefs({ circles: all().filter(x => x.id !== cirEdit) }); close($('#cirDlg')); toast('Circle deleted'); };
 
   /* ---------- Block & report ---------- */
   function renderBlocked() {
@@ -70,7 +70,7 @@ export function initPeople(api) {
     $('#fBlk').innerHTML = b.map(id => `<div class="frow">${av(prof(id))}<div class="fi"><b>${esc(prof(id).name)}</b><small>Can't send you requests or see your tasks</small></div><div class="fa"><button class="btn sm" data-unblock="${esc(id)}">Unblock</button></div></div>`).join('');
   }
   async function block(fid) {
-    if (!confirm(`Block ${fname(fid)}? You'll stop being friends, and they can't send you requests or nudges.`)) return;
+    if (!(await ask(`Block ${fname(fid)}? You'll stop being friends, and they can't send you requests or nudges.`))) return;
     try { await social.block(fid); close($('#frDlg')); toast(`${fname(fid)} is blocked`); } catch { oops(); }
   }
   let repFor = null;
@@ -119,7 +119,7 @@ export function initPeople(api) {
     el.scrollTop = el.scrollHeight;
   }
   $('#comDlg').addEventListener('close', () => { comOff?.(); comOff = null; comId = null; });
-  $('#comList').addEventListener('click', e => { const b = e.target.closest('[data-cdel]'); if (b && confirm('Delete your comment?')) social.uncomment(comId, b.dataset.cdel).catch(oops); });
+  $('#comList').addEventListener('click', async e => { const b = e.target.closest('[data-cdel]'); if (b && (await ask('Delete your comment?'))) social.uncomment(comId, b.dataset.cdel).catch(oops); });
   $('#comForm').addEventListener('submit', e => {
     e.preventDefault(); const f = e.target, text = f.text.value.trim(); if (!text || !comId) return;
     const id = comId;

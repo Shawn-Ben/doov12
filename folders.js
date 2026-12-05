@@ -3,7 +3,7 @@
 // without sync they live in this device's prefs.
 import { social } from './social.js';
 import { store } from './store.js';
-import { $, $$, esc, newId, fmtTime, addD, ymd, T, pick, prio, markable, PNAME, tone, label, dueText, diff, avS } from './util.js';
+import { $, $$, esc, newId, fmtTime, addD, ymd, T, pick, prio, markable, PNAME, tone, label, dueText, diff, avS , ask} from './util.js';
 
 export function initFolders(api) {
   const { S, toast, oops, show, close, busy, fname } = api;
@@ -63,9 +63,10 @@ export function initFolders(api) {
     view.innerHTML = `<div class="pf-top"><h2 class="pf-name">Portfolio</h2></div>
       <div class="pf-grid">${fs.map(f => {
         const ts = tasksIn(f.id), todo = ts.filter(x => !x.done && markable(x.t)).length, sh = (f.members || []).length > 1;
-        return `<button class="plain pf-card${thCls(f)}" data-fd="${esc(f.id)}"><span class="pf-fx" aria-hidden="true" data-th="${esc(f.theme || '')}"></span>`
-          + `<span class="pf-ico" aria-hidden="true">📁</span><b>${esc(f.name)}</b><small>${todo ? todo + ' to do' : ts.length ? 'All done ✓' : 'Empty'}${sh ? ' · 👥' : ''}</small></button>`;
-      }).join('')}<button class="plain pf-card pf-new" id="pfNew" type="button"><b>＋</b>New folder</button></div>
+        // A folder: back panel with a tab, a sheet of paper peeking out, and the front flap with the name
+        return `<button class="plain pf-card${thCls(f)}" data-fd="${esc(f.id)}" aria-label="Open folder ${esc(f.name)}"><span class="pf-back" aria-hidden="true"></span><span class="pf-paper" aria-hidden="true"></span>`
+          + `<span class="pf-front"><span class="pf-fx" aria-hidden="true" data-th="${esc(f.theme || '')}"></span><b>${esc(f.name)}</b><small>${todo ? todo + ' to do' : ts.length ? 'All done ✓' : 'Empty'}${sh ? ' · 👥 Shared' : ''}</small></span></button>`;
+      }).join('')}<button class="plain pf-card pf-new" id="pfNew" type="button"><span class="pf-front"><b>＋</b>New folder</span></button></div>
       ${fs.length ? '' : '<p class="hint">Folders collect tasks: a class, a project, a trip… Tasks in folders still show in Tasks and Calendar.</p>'}`;
     $$('.pf-fx', view).forEach(el => api.bgfx(el.dataset.th, el, true));
   }
@@ -91,7 +92,7 @@ export function initFolders(api) {
     $('#fdTitle').textContent = f ? 'Edit folder' : 'New folder';
     $('#fdName').value = D.name; $('#fdTheme').value = thOk(D.theme) ? D.theme : 'app';
     $('#fdShareRow').hidden = !social.on || !mine;
-    $('#fdShare').innerHTML = friends().map(fid => `<button type="button" class="chip" data-fid="${esc(fid)}" aria-pressed="${D.members.includes(fid)}">${avS(social.s.profiles.get(fid))} ${esc(fname(fid))}</button>`).join('') || '<p class="hint left">Add friends to share folders.</p>';
+    $('#fdShare').innerHTML = friends().map(fid => `<button type="button" class="chip pchip" data-fid="${esc(fid)}" aria-pressed="${D.members.includes(fid)}">${avS(social.s.profiles.get(fid), 'mini')}${esc(fname(fid))}</button>`).join('') || '<p class="hint left">Add friends to share folders.</p>';
     $('#fdDel').hidden = !f; $('#fdDel').textContent = !f || mine ? 'Delete folder' : 'Leave folder';
     $('#fdErr').textContent = '';
     show(dlg); if (!f) setTimeout(() => $('#fdName').focus(), 50);
@@ -116,7 +117,7 @@ export function initFolders(api) {
   $('#fdDel').onclick = async () => {
     const f = byId(D.id); if (!f) return close(dlg);
     const mine = f.owner === me();
-    if (!confirm(mine ? `Delete "${f.name}"? Its tasks stay in Tasks and Calendar, just without the folder.` : `Leave "${f.name}"?`)) return;
+    if (!(await ask(mine ? `Delete "${f.name}"? Its tasks stay in Tasks and Calendar, just without the folder.` : `Leave "${f.name}"?`))) return;
     try { await del(f); } catch (x) { console.warn(x); return oops(); }
     close(dlg); open = null; render(); toast(mine ? 'Folder deleted' : 'You left the folder');
   };

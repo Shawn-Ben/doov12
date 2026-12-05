@@ -5,7 +5,7 @@ import { parseQuick, quickBits } from './quick.js';
 import { buildICS } from './ics.js';
 import {
   $, $$, esc, ymd, parse, addD, diff, fmt, fmtTime, T, occs, doneAt, repeats, tone, evColor, label, catOf, av, SHORT, DOW, durText, newId, markable,
-} from './util.js';
+ ask} from './util.js';
 
 export function initPlan(api) {
   const { S, toast, oops, show, close, busy } = api;
@@ -191,7 +191,7 @@ export function initPlan(api) {
   }
   const tokNew = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[b % 62]).join('');
   $('#feedMake').onclick = () => busy($('#feedMake'), async () => { const t = tokNew(); try { await social.setFeed(t); showFeed(t); } catch { oops(); } });
-  $('#feedReset').onclick = () => { if (!confirm('Reset the link? Calendars using the old link stop updating.')) return; busy($('#feedReset'), async () => { const t = tokNew(); try { await social.setFeed(t); showFeed(t); toast('New link made'); } catch { oops(); } }); };
+  $('#feedReset').onclick = async () => { if (!(await ask('Reset the link? Calendars using the old link stop updating.'))) return; busy($('#feedReset'), async () => { const t = tokNew(); try { await social.setFeed(t); showFeed(t); toast('New link made'); } catch { oops(); } }); };
   $('#feedCopy').onclick = () => navigator.clipboard?.writeText($('#feedUrl').value).then(() => toast('Link copied'), () => $('#feedUrl').select());
   $('#expIcs').onclick = () => { dl('bukas-tasks.ics', buildICS(mine(), { name: `Bukas · ${S.user.name}`, host: location.host }), 'text/calendar'); toast('Calendar file downloaded'); };
   $('#expJson').onclick = () => {
@@ -206,7 +206,7 @@ export function initPlan(api) {
     const list = Array.isArray(j) ? j : j?.tasks;
     if (!Array.isArray(list)) return toast("That file isn't a Bukas (or Doo) backup.");
     const ok = list.filter(t => t && typeof t.id === 'string' && typeof t.name === 'string' && t.id.length < 80);
-    if (!confirm(`Restore ${ok.length} task${ok.length === 1 ? '' : 's'}? Tasks you already have stay; newer copies win.`)) return;
+    if (!(await ask(`Restore ${ok.length} task${ok.length === 1 ? '' : 's'}? Tasks you already have stay; newer copies win.`))) return;
     let n = 0;
     for (const t of ok) {
       const cur = store.get(t.id);

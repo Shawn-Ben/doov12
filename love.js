@@ -2,7 +2,7 @@
 //   love/{pairId}          members[2], by, ok{uid: true}, at      pairId = both uids sorted, so a pair has one page
 //   love/{pairId}/items/x  kind: movie | date | idea | link, title, date, note, rating, status, url, photo, by, at
 import { social } from './social.js';
-import { $, $$, esc, newId, ymd, parse, fmt, LONG, T, avS, safeUrl, hostOf } from './util.js';
+import { $, $$, esc, newId, ymd, parse, fmt, LONG, T, avS, safeUrl, hostOf , ask} from './util.js';
 
 const HEARTS = '<svg class="lv-logo" viewBox="0 0 64 48" aria-hidden="true"><path d="M22 44C10 34 3 27 3 17A10 10 0 0 1 22 12a10 10 0 0 1 19 5c0 10-7 17-19 27z" fill="#F06292"/><path d="M42 44C30 34 23 27 23 17a10 10 0 0 1 19-5 10 10 0 0 1 19 5c0 10-7 17-19 27z" fill="none" stroke="#E2336B" stroke-width="3.5"/></svg>';
 const KIND = {
@@ -65,16 +65,16 @@ export function initLove(api) {
       ${inc.map(p => `<div class="lv-card lv-inv">${avS(social.s.profiles.get(p.by), 'lg')}<p><b>${esc(fname(p.by))}</b> wants to set you as their partner 💞</p><div><button class="btn sm ok" data-acc="${esc(p.id)}">Accept</button><button class="btn sm" data-dec="${esc(p.id)}">Decline</button></div></div>`).join('')}
       ${out ? `<div class="lv-card lv-inv"><p>Waiting for <b>${esc(fname(partner(out)))}</b> to accept… 💌</p><button class="btn sm" data-dec="${esc(out.id)}">Cancel</button></div>`
         : `<div class="lv-card"><p class="lv-intro">A little shared space for the two of you: movies, dates, date ideas and your docs. Pick your partner from your friends; they'll need to accept.</p>
-          ${fr.length ? `<div class="lv-pickfr">${fr.map(fid => `<button type="button" class="chip" data-ask="${esc(fid)}">${avS(social.s.profiles.get(fid))} ${esc(fname(fid))}</button>`).join('')}</div>` : '<p class="hint">Add a friend first.</p>'}</div>`}`;
+          ${fr.length ? `<div class="lv-pickfr">${fr.map(fid => `<button type="button" class="chip pchip" data-ask="${esc(fid)}">${avS(social.s.profiles.get(fid), 'mini')}${esc(fname(fid))}</button>`).join('')}</div>` : '<p class="hint">Add a friend first.</p>'}</div>`}`;
   }
 
   view.addEventListener('click', async e => {
     const t = e.target;
-    const ask = t.closest('[data-ask]');
-    if (ask) {
+    const askB = t.closest('[data-ask]');
+    if (askB) {
       if (active() || outgoing()) return;
-      const fid = ask.dataset.ask;
-      if (!confirm(`Ask ${fname(fid)} to be your partner on the Love page?`)) return;
+      const fid = askB.dataset.ask;
+      if (!(await ask(`Ask ${fname(fid)} to be your partner on the Love page?`))) return;
       try { await social.askLove(fid); toast(`Sent to ${fname(fid)} 💌`); } catch (x) { console.warn(x); oops(); }
       return;
     }
@@ -84,7 +84,7 @@ export function initLove(api) {
     if (dec) { try { await social.endLove(dec.dataset.dec); } catch (x) { console.warn(x); oops(); } return; }
     if (t.closest('#lvEnd')) {
       const p = active(); if (!p) return;
-      if (!confirm(`Remove ${fname(partner(p))} as your partner? This deletes the Love page for both of you, including everything on it.`)) return;
+      if (!(await ask(`Remove ${fname(partner(p))} as your partner? This deletes the Love page for both of you, including everything on it.`))) return;
       try { for (const x of items) await social.delLoveItem(p.id, x.id); await social.endLove(p.id); toast('Partner removed'); } catch (x) { console.warn(x); oops(); }
       return;
     }
@@ -148,7 +148,7 @@ export function initLove(api) {
   });
   $('#lvDel').onclick = async () => {
     const p = active(); if (!p || !ed) return;
-    if (!confirm(`Delete "${ed.title || 'this'}"?`)) return;
+    if (!(await ask(`Delete "${ed.title || 'this'}"?`))) return;
     try { await social.delLoveItem(p.id, ed.id); close(dlg); } catch (x) { console.warn(x); oops(); }
   };
 

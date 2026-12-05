@@ -218,3 +218,25 @@ export function monthsary(c, today = T.today) {
   const m = monthsBetween(a, today), next = addM(a, m + 1);
   return { m, today: m > 0 && +addM(a, m) === +today, nth: m, next, inDays: diff(next, today) };
 }
+
+// In-app confirm card (used instead of the browser's pop-up). Resolves true (yes) or false.
+// The yes button is named after the action ("Delete", "Remove"...) and turns red for destructive ones.
+export function ask(text, { ok, no = 'Cancel', danger, title = '' } = {}) {
+  const d = document.getElementById('askDlg'), y = d.querySelector('#askOk'), n = d.querySelector('#askNo');
+  const verb = (String(text).match(/^(Delete|Remove|Block|Leave|End|Reset|Stop|Restore|Make|Ask)\b/) || [])[1];
+  const bad = danger ?? /^(Delete|Remove|Block|Leave|End|Reset|Stop)$/.test(verb || '');
+  if (d.open) d.close();
+  d.querySelector('#askTitle').textContent = title; d.querySelector('#askTitle').hidden = !title;
+  d.querySelector('#askText').textContent = text;
+  y.textContent = ok || (verb === 'Ask' ? 'Send' : verb === 'Make' ? 'Make new' : verb) || 'OK'; y.classList.toggle('danger', bad); n.textContent = no;
+  return new Promise(res => {
+    let done = false;
+    const end = v => {
+      if (done) return; done = true; y.onclick = n.onclick = d.onclose = null;
+      if (!d.open) return res(v);
+      d.classList.add('closing'); setTimeout(() => { d.classList.remove('closing'); if (d.open) d.close(); res(v); }, 160);
+    };
+    y.onclick = () => end(true); n.onclick = () => end(false); d.onclose = () => end(false);
+    d.showModal(); n.focus();
+  });
+}

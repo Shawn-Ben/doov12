@@ -1,7 +1,7 @@
 // Sidebar panel
 import { social } from './social.js';
 import { store } from './store.js';
-import { $, $$, MONTHS, PNAME, esc, low, ymd, parse, addD, diff, fmt, fmtTime, T, repeats, occs, doneAt, pick, prio, tone, evColor, label, catsFrom, avS, weekOf, DOW, markable } from './util.js';
+import { $, $$, MONTHS, PNAME, esc, low, ymd, parse, addD, diff, fmt, fmtTime, T, repeats, occs, doneAt, pick, prio, tone, evColor, label, catsFrom, avS, weekOf, DOW, markable , ask} from './util.js';
 
 export function initSidebar(api) {
   const { S } = api, sp = $('#sp'), scrim = $('#spScrim'), logo = $('#logoBtn');
@@ -209,9 +209,9 @@ export function initSidebar(api) {
     $('#cdAddN').value = ''; $('#cdAddE').value = ''; $('#cdAddD').value = ymd(addD(T.today, 7));
     api.toast(`Counting down to ${name}`);
   });
-  $('#spCd').addEventListener('click', e => {
+  $('#spCd').addEventListener('click', async e => {
     const b = e.target.closest('[data-cdx]'); if (!b) return;
-    const c = cds().find(x => x.id === b.dataset.cdx); if (!c || !confirm(`Delete the countdown to "${c.name}"?`)) return;
+    const c = cds().find(x => x.id === b.dataset.cdx); if (!c || !(await ask(`Delete the countdown to "${c.name}"?`))) return;
     store.setPrefs({ cds: (store.prefs.cds || []).filter(x => x.id !== c.id) });
   });
 
@@ -276,9 +276,9 @@ export function initSidebar(api) {
         g.gain.setValueAtTime(0.2, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + t + 0.2); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.2); });
     } catch {}
   }
-  $('#tmGo').onclick = () => {
+  $('#tmGo').onclick = async () => {
     if (tm.sid) {
-      if (tm.host && !confirm('End the session for everyone?')) return;
+      if (tm.host && !(await ask('End the session for everyone?'))) return;
       const sid = tm.sid, host = tm.host; logElapsed();
       (host ? social.endSession(sid) : social.joinSession(sid, false)).catch(() => {});
       tm = fresh(); run(); api.autoStatus(false); api.toast(host ? 'Session ended' : 'You left the session'); return;
@@ -288,7 +288,7 @@ export function initSidebar(api) {
     run();
   };
   $('#tmReset').onclick = () => { logElapsed(); tm = fresh(tm.mode); run(); api.autoStatus(false); };
-  $('#tmMode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b || tm.running && !confirm('Stop the running timer?')) return; logElapsed(); tm = fresh(b.dataset.m); run(); api.autoStatus(false); });
+  $('#tmMode').addEventListener('click', async e => { const b = e.target.closest('[data-m]'); if (!b || tm.running && !(await ask('Stop the running timer?'))) return; logElapsed(); tm = fresh(b.dataset.m); run(); api.autoStatus(false); });
   $('#tmTask').addEventListener('change', e => { tm.task = e.target.value; keep('doo.timer', tm); });
   $('#tmFriends').onclick = () => { close(); setTimeout(() => api.openSession(), 200); };
   function joinSession({ id, endAt, min, host }) {

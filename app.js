@@ -14,7 +14,7 @@ import {
   $, $$, TYPES, EVENTS, EVC, STATUS, STEMO, stText, MONTHS, DOW, PRI, PNAME, HEX, IMG, LONG, LONGW, SHORT,
   esc, low, mid, parse, ymd, addD, diff, fmt, fmtTime, newId, weekOf, T, repeats, occs, doneAt, pick, prio,
   tone, evColor, label, catOf, catsFrom, dueText, av, avS, bdayIn, asMine, doneState, safeUrl, hostOf, DURS, durText, markable,
-} from './util.js';
+ ask} from './util.js';
 
 // Constants
 const PLURAL = { Activity: 'activities', Homework: 'homework', Quiz: 'quizzes', Study: 'study sessions', Defence: 'defences', Personal: 'personal tasks' };
@@ -475,11 +475,11 @@ async function delTask(o) {
   if (o.src === 'sh') {
     const by = !o.t.by || o.t.by === S.user.uid;
     if (!by) {
-      if (!confirm(`Leave "${o.t.name}"? It's removed from your tasks. ${withNames(o.t)} keep it.`)) return false;
+      if (!(await ask(`Leave "${o.t.name}"? It's removed from your tasks. ${withNames(o.t)} keep it.`))) return false;
       try { await social.leaveShared(o.t.id); } catch { oops(); return false; }
       toast('You left the Set task'); return true;
     }
-    if (!confirm(`Delete "${o.t.name}" for everyone in it?`)) return false;
+    if (!(await ask(`Delete "${o.t.name}" for everyone in it?`))) return false;
     const raw = o.raw;
     try { await social.removeShared(raw.id); } catch { oops(); return false; }
     toast('Set task deleted', { label: 'Undo', fn: () => social.putShared(raw).then(() => toast('Restored'), oops) });
@@ -726,7 +726,7 @@ form.addEventListener('submit', async e => {
         if (!prev || !wasShared || members.some(m => !(raw?.members || []).includes(m))) notify({ kind: 'shared', id: t.id });
       } else {
         if (wasShared) {
-          if (!confirm('No friends picked: this becomes your own task and is removed for the others. Continue?')) return;
+          if (!(await ask('No friends picked: this becomes your own task and is removed for the others. Continue?'))) return;
           await moveFiles(oldOwn, newOwn, fileEd.keep, t.cat);
           await social.removeShared(prev.id);
         }
@@ -895,7 +895,7 @@ $('#friends').addEventListener('click', async e => {
   else if (b.dataset.acc) { const to = b.dataset.acc; await run(() => social.accept(to), 'You are now friends'); notify({ kind: 'accept', to }); search($('#fSearch').q.value); }
   else if (b.dataset.rem) {
     const q = b.dataset.q, nm = fname(b.dataset.rem);
-    if (q === 'remove' && !confirm(`Remove ${nm} from your friends?`)) return;
+    if (q === 'remove' && !(await ask(`Remove ${nm} from your friends?`))) return;
     await run(() => social.remove(b.dataset.rem), q === 'remove' ? 'Friend removed' : q === 'decline' ? 'Request declined' : 'Request canceled');
   } else if (b.dataset.set) openFriend(b.dataset.set);
   else if (b.dataset.bd) addBday(b.dataset.bd);
@@ -1243,10 +1243,10 @@ async function togglePush(b) {
 }
 
 // Recovery code
-async function newRecovery(ask) {
-  if (ask && !confirm('Make a new recovery code? Your old code (if any) stops working.')) return;
+async function newRecovery(conf) {
+  if (conf && !(await ask('Make a new recovery code? Your old code (if any) stops working.'))) return;
   try { const code = await auth.newRecovery(); $('#recCode').textContent = code; show($('#recDlg')); }
-  catch (x) { if (ask) toast(x.message || "Couldn't make a code."); }
+  catch (x) { if (conf) toast(x.message || "Couldn't make a code."); }
 }
 $('#recCopy').onclick = () => navigator.clipboard?.writeText($('#recCode').textContent).then(() => toast('Copied'), () => toast('Select the code and copy it'));
 $('#forgotBtn').onclick = () => { const f = $('#fgForm'); f.reset(); f.querySelector('.err').textContent = ''; f.user.value = AF.user.value; show($('#fgDlg')); };
