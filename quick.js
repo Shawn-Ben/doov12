@@ -10,6 +10,8 @@ export const TYPE_WORDS = {
   quiz: 'Quiz', quizzes: 'Quiz', exam: 'Exam', exams: 'Exam', test: 'Exam', midterm: 'Exam', midterms: 'Exam', finals: 'Exam',
   hw: 'Homework', homework: 'Homework', assignment: 'Homework', project: 'Project', activity: 'Activity', study: 'Study', review: 'Study',
   presentation: 'Presentation', defence: 'Defence', defense: 'Defence',
+  workout: 'Workout', gym: 'Workout', exercise: 'Workout', jog: 'Workout', jogging: 'Workout', yoga: 'Workout', training: 'Workout',
+  personal: 'Personal', chores: 'Personal', chore: 'Personal', laundry: 'Personal', errand: 'Personal', errands: 'Personal', groceries: 'Personal', shift: 'Personal', appointment: 'Personal',
   birthday: 'Birthday', bday: 'Birthday', holiday: 'Holiday',
 };
 const pad = n => String(n).padStart(2, '0');
@@ -45,7 +47,10 @@ export function parseQuick(input, today = mid(new Date())) {
     || take(/\s(?:at\s+)?midnight(?=\s)/i, () => (out.time = '00:00'))
     || take(/\s(?:at|@)\s*(\d{1,2})(?=\s)/i, m => { const h = +m[1]; if (h >= 1 && h <= 12) out.time = `${pad(h < 8 ? h + 12 : h)}:00`; });
 
-  // Dates
+  // Evening words also set a time (8 PM) unless one was given
+  if (/\s(?:tonight|mamayang\s+gabi)(?=\s)/i.test(s) && !out.time) out.time = '20:00';
+
+  // Dates (English + Taglish: ngayon = today, mamaya = later today, bukas = tomorrow, kahapon = yesterday, makalawa = day after tomorrow)
   const future = d => (d < today ? new Date(d.getFullYear() + 1, d.getMonth(), d.getDate()) : d);
   take(new RegExp(`\\s${lead}(\\d{4})-(\\d{2})-(\\d{2})(?=\\s)`, 'i'), m => date(new Date(+m[1], m[2] - 1, +m[3])))
     || take(new RegExp(`\\s${lead}${MRE}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?(?=\\s)`, 'i'), m => {
@@ -58,9 +63,10 @@ export function parseQuick(input, today = mid(new Date())) {
       const y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : today.getFullYear(), d = new Date(y, m[1] - 1, +m[2]);
       if (d.getMonth() === m[1] - 1) date(m[3] ? d : future(d));
     })
-    || take(/\s(?:today|tonight|tdy)(?=\s)/i, () => date(today))
-    || take(/\s(?:tomorrow|tmrw|tmr|tom)(?=\s)/i, () => date(addD(today, 1)))
-    || take(/\s(?:day after tomorrow)(?=\s)/i, () => date(addD(today, 2)))
+    || take(/\s(?:(?:the\s+)?day\s+after\s+(?:tomorrow|tmrw|tmr)|(?:sa\s+)?makalawa)(?=\s)/i, () => date(addD(today, 2)))
+    || take(/\s(?:today|tonight|tdy|ngayon(?:g\s+araw)?|mamayang\s+gabi|mamaya)(?=\s)/i, () => date(today))
+    || take(/\s(?:tomorrow|tmrw|tmr|tom|bukas)(?=\s)/i, () => date(addD(today, 1)))
+    || take(/\s(?:yesterday|kahapon|yday)(?=\s)/i, () => date(addD(today, -1)))
     || take(/\s(?:in\s+(\d{1,3})\s+(day|days|week|weeks|wk|wks))(?=\s)/i, m => date(addD(today, +m[1] * (/^w/i.test(m[2]) ? 7 : 1))))
     || take(/\s(?:next\s+week)(?=\s)/i, () => date(addD(today, 7)))
     || take(new RegExp(`\\s${lead}(next\\s+)?${WDRE}(?=\\s)`, 'i'), m => {

@@ -121,13 +121,19 @@
   <div class="menu-me"><span id="menuAv"></span><div><b id="menuName"></b><small id="syncMode"></small></div></div>
   <p class="lbl">Status</p>
   <div class="stbox" id="stBox"></div>
-  <p class="lbl">Theme</p>
-  <div class="seg" id="themeSeg"><button data-t="default">Default</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
-  <button class="mi" data-act="full" role="menuitem" id="miFull"><svg><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
+  <label class="lbl" for="themeSel">Theme</label>
+  <select class="f thsel" id="themeSel">
+    <optgroup label="Classic"><option value="default">Default</option><option value="light">Light</option><option value="dark">Dark</option></optgroup>
+    <optgroup label="Colors"><option value="pink">Pink</option><option value="green">Green</option><option value="purple">Purple</option><option value="gray">Gray</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="night">Night</option></optgroup>
+    <optgroup label="Animated"><option value="starry">Starry night</option><option value="sakura">Sakura petal falls</option><option value="waves">Water waves</option></optgroup>
+    <optgroup label="Retro"><option value="pixel">Pixelated</option></optgroup>
+  </select>
+  <button class="mi" data-act="full" role="menuitem" id="miFull" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
   <button class="mi" data-act="photo" role="menuitem"><svg><use href="#i-photo"/></svg>Change photo</button>
   <button class="mi" data-act="bday" role="menuitem"><svg><use href="#i-cake"/></svg>My birthday</button>
-  <button class="mi" data-act="push" role="menuitem"><svg><use href="#i-bell"/></svg><span id="pushLbl">Notifications</span></button>
+  <button class="mi" data-act="push" role="menuitem" id="miPush" aria-label="Notifications"><svg aria-hidden="true"><use href="#i-bell"/></svg><span id="pushLbl">Notifications</span></button>
   <button class="mi" data-act="invite" role="menuitem" id="miInvite"><svg><use href="#i-qr"/></svg>Invite friends</button>
+  <button class="mi" data-act="tour" role="menuitem"><svg aria-hidden="true"><use href="#i-chat"/></svg>How to use Bukas</button>
   <button class="mi" data-act="export" role="menuitem"><svg><use href="#i-down"/></svg>Export &amp; backup</button>
   <button class="mi" data-act="rec" role="menuitem"><svg><use href="#i-key"/></svg>Recovery code</button>
   <button class="mi" data-act="pass" role="menuitem"><svg><use href="#i-lock"/></svg>Change password</button>
@@ -284,6 +290,7 @@
   <button class="sec" role="tab" data-sec="tasks" aria-label="Tasks" title="Tasks"><svg><use href="#i-list"/></svg></button>
   <button class="sec" role="tab" data-sec="friends" aria-label="Friends" title="Friends"><svg><use href="#i-users"/></svg><b class="dotn" id="reqN" hidden></b></button>
   <div class="npins" id="nPins" hidden></div>
+  <button class="nmin" id="navMin" type="button" aria-label="Minimize navigation bar" aria-expanded="true" title="Minimize"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
 </nav>
 
 <dialog class="dlg" id="itemDlg">

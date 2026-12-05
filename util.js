@@ -3,7 +3,7 @@ export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 // Constants
-export const TYPES = ['Activity', 'Homework', 'Quiz', 'Project', 'Exam', 'Study', 'Presentation', 'Defence'];
+export const TYPES = ['Activity', 'Homework', 'Quiz', 'Project', 'Exam', 'Study', 'Presentation', 'Defence', 'Workout', 'Personal'];
 export const EVENTS = { birthday: 'Birthday', holiday: 'Holiday' };
 export const EVC = ['#8E6CEF', '#2BB3B1', '#E0A43B', '#E06A5A', '#4C78D8', '#7A8699', '#E2719F', '#3EA866'];
 export const STATUS = {

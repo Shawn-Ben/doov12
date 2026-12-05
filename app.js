@@ -6,6 +6,7 @@ import { initPlan } from './plan.js';
 import { initPeople } from './people.js';
 import { initCounters } from './counters.js';
 import './ptr.js';
+import { initTour } from './tour.js';
 import { pushState, enablePush, disablePush, refreshPush, notify, localNote } from './push.js';
 import {
   $, $$, TYPES, EVENTS, EVC, STATUS, STEMO, stText, MONTHS, DOW, PRI, PNAME, HEX, IMG, LONG, LONGW, SHORT,
@@ -14,8 +15,8 @@ import {
 } from './util.js';
 
 // Constants
-const PLURAL = { Activity: 'activities', Homework: 'homework', Quiz: 'quizzes', Study: 'study sessions', Defence: 'defences' };
-const one = t => (t === 'Study' ? 'study session' : String(t).toLowerCase());
+const PLURAL = { Activity: 'activities', Homework: 'homework', Quiz: 'quizzes', Study: 'study sessions', Defence: 'defences', Personal: 'personal tasks' };
+const one = t => (t === 'Study' ? 'study session' : t === 'Personal' ? 'personal task' : String(t).toLowerCase());
 const many = t => PLURAL[t] || String(t).toLowerCase() + (/s$/i.test(t) ? '' : 's');
 const RLBL = { never: 'Never', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
 const RELS = ['Friend', 'Sibling', 'Parent', 'Boyfriend', 'Girlfriend', 'Relative', 'Cousin', 'Grandparent', 'Boss', 'Coworker', 'Classmate', 'Project manager'];
@@ -31,11 +32,11 @@ const ui = load('doo.ui', {});
 const S = {
   sec: ['calendar', 'friends'].includes(ui.sec) ? ui.sec : 'tasks', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
   sort: ui.sort === 'asc' ? 'asc' : 'desc', tview: !!ui.tview, wk: 0, dd: T.today,
-  cview: ['week', 'year'].includes(ui.cview) ? ui.cview : 'month', cw: weekOf(T.today)[0],
+  nmin: !!ui.nmin, cview: ['week', 'year'].includes(ui.cview) ? ui.cview : 'month', cw: weekOf(T.today)[0],
   y: T.today.getFullYear(), m: T.today.getMonth(), yy: T.today.getFullYear(), cy: T.today.getFullYear(), cm: T.today.getMonth(),
   page: 1, fpage: 1, tasks: [], soc: null, edit: null, det: null, user: null, fr: null, flt: { ...F0, ...load('doo.flt', {}) },
 };
-const saveUI = () => keep('doo.ui', { sec: S.sec, range: S.range, sort: S.sort, tview: S.tview, cview: S.cview });
+const saveUI = () => keep('doo.ui', { sec: S.sec, range: S.range, sort: S.sort, tview: S.tview, cview: S.cview, nmin: S.nmin });
 
 const grid = $('#grid'), cal = $('#calGrid'), form = $('#itemForm'), F = form.elements;
 const itemDlg = $('#itemDlg'), detDlg = $('#detDlg'), frDlg = $('#frDlg'), fltDlg = $('#fltDlg'), picDlg = $('#picDlg'), pwDlg = $('#pwDlg'), unDlg = $('#unDlg');
@@ -144,7 +145,10 @@ function setRange(r, keepPos) {
 const timeGrid = () => (S.range === 'week' || S.range === 'day') && S.tview;
 function range() {
   if (S.range === 'day') return [S.dd, S.dd];
-  if (S.range === 'week') return weekOf(addD(T.today, timeGrid() ? S.wk * 7 : 0));
+  if (S.range === 'week') { // cards: this week plus the next 7 days, so Fri/Sat still show what's coming up
+    const w = weekOf(addD(T.today, timeGrid() ? S.wk * 7 : 0));
+    return timeGrid() ? w : [w[0], new Date(Math.max(+w[1], +addD(T.today, 6)))];
+  }
   if (S.range === 'month') return [new Date(S.y, S.m, 1), new Date(S.y, S.m + 1, 0)];
   return [new Date(S.yy, 0, 1), new Date(S.yy, 11, 31)];
 }
@@ -198,11 +202,14 @@ function render() {
 // Tasks view
 function card(x, i, prev) {
   const t = x.t, k = tone(t), who = x.src !== 'own' ? S.soc?.profiles.get(x.fid) : null, g = x.done ? 0 : x.p;
-  const extra = x.src === 'fr' ? ' · ' + esc(fname(x.fid)) : x.src === 'sh' ? ' · with ' + esc(withNames(t)) + progText(x) : '';
+  const extra = x.src === 'sh' ? progText(x) : ''; // the friend's name is in the pill now
   const due = dueText(x.d, x.n) + (t.time ? ', ' + fmtTime(t.time) : '');
   const subs = t.subs?.length ? ` · ☑ ${t.subs.filter(s => s.done).length}/${t.subs.length}` : '';
-  return `<button class="card p${x.p}${k ? ' t-' + k : ''} src-${x.src}${x.done ? ' done' : ''}${prev && g !== (prev.done ? 0 : prev.p) ? ' brk' : ''}" data-k="${esc(keyOf(x))}" data-o="${x.d ? ymd(x.d) : ''}" style="--i:${i}${k === 'ev-custom' ? ';--evc:' + evColor(t) : ''}">`
-    + (who ? av(who, 'mini') : '') + (x.done ? '<span class="tag ok"><svg><use href="#i-check"/></svg>Done</span>' : k && x.p < 3 ? `<span class="tag">${PNAME[x.p]}</span>` : '')
+  const sw = x.src !== 'fr' && markable(t) ? ` data-sw aria-description="Swipe right to mark ${x.done ? 'not done' : 'done'}"` : '';
+  // Friend's task: their avatar + name in a pill, so it's obvious where it came from
+  const from = who ? `<span class="from">${av(who, 'mini')}<i>${x.src === 'sh' ? 'With ' : ''}${esc(x.src === 'sh' ? withNames(t) : fname(x.fid))}</i></span>` : '';
+  return `<button class="card p${x.p}${k ? ' t-' + k : ''} src-${x.src}${x.done ? ' done' : ''}${prev && g !== (prev.done ? 0 : prev.p) ? ' brk' : ''}" data-k="${esc(keyOf(x))}" data-o="${x.d ? ymd(x.d) : ''}"${sw} style="--i:${i}${k === 'ev-custom' ? ';--evc:' + evColor(t) : ''}">`
+    + from + (x.done ? '<span class="tag ok"><svg><use href="#i-check"/></svg>Done</span>' : k && x.p < 3 ? `<span class="tag">${PNAME[x.p]}</span>` : '')
     + `<span class="ct">${esc(t.name)}</span><span class="cm">${esc(label(t))} · ${x.done ? 'Done' : due}${subs}${extra}</span></button>`;
 }
 // Set tasks: how many members are done with this occurrence
@@ -219,7 +226,7 @@ function renderTasks(dir) {
   const todo = list.filter(x => !x.done && markable(x.t)).length, dn = list.filter(x => x.done).length;
   const mLabel = MONTHS[S.m] + (S.y !== Y ? ' ' + S.y : '');
   const isToday = +S.dd === +T.today, tg = timeGrid();
-  const what = S.range === 'day' ? (isToday ? 'today' : 'on ' + fmt(S.dd, SHORT)) : S.range === 'week' ? (S.wk && tg ? `${fmt(a, SHORT)} – ${fmt(b, SHORT)}` : 'this week')
+  const what = S.range === 'day' ? (isToday ? 'today' : 'on ' + fmt(S.dd, SHORT)) : S.range === 'week' ? (S.wk && tg ? `${fmt(a, SHORT)} – ${fmt(b, SHORT)}` : !tg && +b > +weekOf(T.today)[1] ? 'until ' + fmt(b, { weekday: 'short', month: 'short', day: 'numeric' }) : 'this week')
     : S.range === 'month' ? (S.y === Y && S.m === T.today.getMonth() ? 'this month' : 'in ' + mLabel) : S.yy === Y ? 'this year' : 'in ' + S.yy;
   $('#count').innerHTML = `To do ${esc(what)}: <b class="num">${todo}</b> item${todo === 1 ? '' : 's'}${dn ? ` <small class="dn"><svg><use href="#i-check"/></svg>${dn} done</small>` : ''}`;
   $('#rNav').hidden = S.range === 'week' && !tg;
@@ -1000,7 +1007,7 @@ $('#picks').addEventListener('click', e => {
 });
 $('#cvSeg').addEventListener('click', e => { const b = e.target.closest('[data-cv]'); if (b) setCview(b.dataset.cv); });
 $('#addBtn').onclick = () => openForm(null, S.range === 'day' ? ymd(S.dd) : '');
-grid.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openTask(c.dataset.k, c.dataset.o); });
+grid.addEventListener('click', e => { const c = e.target.closest('.card'); if (cardSwiped) { cardSwiped = false; return; } if (c) openTask(c.dataset.k, c.dataset.o); });
 const dayAt = e => { const d = e.target.closest('[data-date]'); return d && parse(d.dataset.date); };
 cal.addEventListener('click', e => {
   if (plan.dragging()) return;
@@ -1028,7 +1035,56 @@ $('#detList').addEventListener('click', async e => {
 $('#detAdd').onclick = () => { const k = ymd(S.det.date); close(detDlg); setTimeout(() => openForm(null, k), 170); };
 $('#goTasks').onclick = () => { const d = S.det?.date; close(detDlg); if (d) goDay(d); };
 swipe($('#calendar'), d => plan.dragging() || calShift(d));
+// Bottom bar: minimize to a thin line with an up arrow (remembered), tap or swipe up to bring it back
+const bnav = $('.bnav');
+function setNav(min) {
+  S.nmin = min; saveUI();
+  bnav.classList.toggle('mini', min); document.body.classList.toggle('nav-mini', min);
+  const b = $('#navMin'); b.setAttribute('aria-expanded', String(!min));
+  b.setAttribute('aria-label', min ? 'Show navigation bar' : 'Minimize navigation bar'); b.title = min ? 'Show' : 'Minimize';
+}
+setNav(S.nmin);
+$('#navMin').addEventListener('click', e => { e.stopPropagation(); setNav(!S.nmin); });
+bnav.addEventListener('click', e => { if (S.nmin && !e.target.closest('#navMin')) setNav(false); });
+{
+  let y0 = null;
+  bnav.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
+  bnav.addEventListener('touchend', e => {
+    if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
+    if (dy > 30 && !S.nmin) setNav(true); else if (dy < -20 && S.nmin) setNav(false);
+  }, { passive: true });
+}
+
+// Swipe right on a task card to mark it done (or not done). Friends' tasks and events can't be swiped.
+let cardSwiped = false;
+{
+  const GO = 90;
+  let c = null, x0 = 0, y0 = 0, dx = 0, lock = '';
+  grid.addEventListener('touchstart', e => {
+    const el = e.target.closest('.card[data-sw]'); c = null; if (!el || e.touches.length > 1) return;
+    c = el; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; lock = '';
+  }, { passive: true });
+  grid.addEventListener('touchmove', e => {
+    if (!c) return;
+    const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+    if (!lock) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; lock = mx > 0 && mx > Math.abs(my) * 1.3 ? 'x' : 'no'; }
+    if (lock !== 'x') return;
+    dx = Math.max(0, mx); const p = Math.min(1, dx / GO);
+    c.classList.add('swiping'); c.classList.toggle('sw-go', p >= 1);
+    c.style.setProperty('--sx', Math.min(dx, GO * 1.4) + 'px'); c.style.setProperty('--sp', p);
+  }, { passive: true });
+  const end = () => {
+    if (!c) return; const el = c, go = lock === 'x' && dx >= GO; c = null;
+    if (lock === 'x') { cardSwiped = true; setTimeout(() => (cardSwiped = false), 400); } // the panel's week swipe and the card's click ignore this gesture
+    el.classList.remove('swiping', 'sw-go'); el.style.removeProperty('--sx'); el.style.removeProperty('--sp');
+    if (go) { const o = byKey(el.dataset.k); if (o) { navigator.vibrate?.(10); askDone(o, el.dataset.o); } }
+  };
+  grid.addEventListener('touchend', end, { passive: true });
+  grid.addEventListener('touchcancel', end, { passive: true });
+}
+
 swipe($('#panel'), (d, el) => {
+  if (cardSwiped) { cardSwiped = false; return; }
   const w = $('#tgWrap'); // let the time grid scroll sideways on small screens
   if (timeGrid() && el?.closest?.('#tgWrap') && w.scrollWidth > w.clientWidth + 2) return;
   shift(d);
@@ -1078,6 +1134,7 @@ async function autoStatus(on) {
 async function updPushLbl() {
   const st = await pushState();
   $('#pushLbl').textContent = 'Notifications: ' + ({ on: 'On', local: 'While open', off: 'Off', denied: 'Blocked', 'ios-install': 'Off', unsupported: 'Not supported' })[st];
+  $('#miPush').setAttribute('aria-label', $('#pushLbl').textContent);
   return st;
 }
 function openMenu() {
@@ -1105,6 +1162,7 @@ menu.addEventListener('click', e => {
   else if (a === 'export') plan.openExport();
   else if (a === 'rec') newRecovery(true);
   else if (a === 'full') toggleFull();
+  else if (a === 'tour') tour.open();
 });
 // Full screen (hides the browser's bars). iPhone Safari only allows it for videos, so explain the Home Screen app instead.
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -1125,6 +1183,7 @@ function toggleFull() {
 function updFull() {
   const on = !!fsEl();
   $('#fullLbl').textContent = on ? 'Exit full screen' : 'Full screen';
+  $('#miFull').setAttribute('aria-label', $('#fullLbl').textContent);
   $('#miFull use').setAttribute('href', on ? '#i-shrink' : '#i-expand');
 }
 document.addEventListener('fullscreenchange', updFull); document.addEventListener('webkitfullscreenchange', updFull);
@@ -1253,13 +1312,36 @@ $('#unForm').addEventListener('submit', e => {
 });
 
 // Theme
+const THEMES = [...$$('#themeSel option')].map(o => o.value);
+// Animated themes draw into a fixed layer behind the sections (seeded, so it looks the same on every open)
+function bgfx(t) {
+  const old = $('main .bgfx'); if (old) old.outerHTML = '';
+  if (!['starry', 'sakura', 'waves'].includes(t)) return;
+  let s = 7; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  const i = (cls, st) => `<i class="${cls}" style="${st}"></i>`;
+  let h = '';
+  if (t === 'starry') {
+    for (let k = 0; k < 46; k++) h += i('star', `left:${(r() * 100).toFixed(1)}%;top:${(r() * 100).toFixed(1)}%;--s:${(1 + r() * 2.2).toFixed(1)}px;--t:${(2 + r() * 4).toFixed(1)}s;--d:-${(r() * 6).toFixed(1)}s`);
+    h += i('shoot', '');
+  } else if (t === 'sakura') {
+    for (let k = 0; k < 14; k++) h += i('petal', `left:${(r() * 100).toFixed(1)}%;--s:${(10 + r() * 9).toFixed(0)}px;--t:${(11 + r() * 9).toFixed(1)}s;--d:-${(r() * 20).toFixed(1)}s`);
+  } else {
+    const w = c => `url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 100' preserveAspectRatio='none'%3E%3Cpath fill='${c}' d='M0 50 Q100 10 200 50 T400 50 T600 50 T800 50 V100 H0Z'/%3E%3C/svg%3E&quot;)`;
+    [['%2377D6EC', 130, .35, 22], ['%2345BFDC', 100, .3, 15], ['%23A9E9F5', 70, .5, 10]].forEach(([c, ht, o, d]) => (h += i('wave', `--w:${w(c)};--h:${ht}px;--o:${o};--t:${d}s`)));
+    for (let k = 0; k < 8; k++) h += i('bub', `left:${(r() * 100).toFixed(1)}%;--s:${(6 + r() * 10).toFixed(0)}px;--t:${(8 + r() * 8).toFixed(1)}s;--d:-${(r() * 14).toFixed(1)}s`);
+  }
+  $('main').insertAdjacentHTML('afterbegin', `<div class="bgfx" aria-hidden="true">${h}</div>`);
+}
 function setTheme(t) {
+  if (!THEMES.includes(t)) t = 'default';
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('doo.theme', t); } catch {}
-  $$('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t));
+  $('#themeSel').value = t;
+  if (t === 'pixel' && !$('#pxFont')) document.head.insertAdjacentHTML('beforeend', '<link id="pxFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500&display=swap">');
+  bgfx(t);
   $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim();
 }
-$('#themeSeg').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) setTheme(b.dataset.t); });
+$('#themeSel').addEventListener('change', e => setTheme(e.target.value));
 
 // Login / sign up
 const authForm = $('#authForm'), AF = authForm.elements, authBtn = $('#authBtn'), authErr = $('#authErr');
@@ -1281,6 +1363,7 @@ async function enter(user) {
   store.init(user, cloud); social.start(user, cloud);
   greet(); renderMe(); setAuth('in'); render();
   refreshPush(); remind(); handleOpen();
+  setTimeout(() => tour.maybe(), 2500); // after the splash and the first sync, so existing users with tasks never see it
 }
 async function signOut() {
   for (const d of $$('dialog[open]')) d.close();
@@ -1414,5 +1497,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tick
 
 // Zoom lock (iOS)
 ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+
+const tour = initTour({ setSec, hasTasks: () => S.tasks.length > 0 || (S.soc?.shared.length || 0) > 0, uid: () => S.user?.uid });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
