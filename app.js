@@ -1355,7 +1355,8 @@ function setStyle(v) {
   document.documentElement.dataset.style = v;
   try { localStorage.setItem('doo.style', v); } catch {}
   $('#styleSel').value = v;
-  if (v === 'pixel' && !$('#pxFont')) document.head.insertAdjacentHTML('beforeend', '<link id="pxFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500&display=swap">');
+  const font = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Great+Vibes&family=Cormorant+Garamond:ital,wght@0,600;1,600' }[v]; // fonts load only when their style is picked
+  if (font && !$('#font-' + v)) document.head.insertAdjacentHTML('beforeend', `<link id="font-${v}" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${font}&display=swap">`);
 }
 $('#styleSel').addEventListener('change', e => setStyle(e.target.value));
 setStyle(document.documentElement.dataset.style);
