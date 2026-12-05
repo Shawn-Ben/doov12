@@ -42,7 +42,11 @@ if (matchMedia('(pointer: coarse)').matches) {
     el.classList.remove('pull'); el.classList.add('back', 'spin'); set(PULL);
     try { // fetch a new app version first, so the reload picks it up
       const reg = await navigator.serviceWorker?.getRegistration();
-      if (reg) await Promise.race([reg.update(), new Promise(r => setTimeout(r, 1500))]);
+      if (reg) {
+        await Promise.race([reg.update(), new Promise(r => setTimeout(r, 1500))]);
+        if (reg.installing || reg.waiting) // new version found: reload once it's in charge (or after 4 s)
+          await new Promise(r => { navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 4000); });
+      }
     } catch {}
     try { sessionStorage.setItem('bukas.ptr', '1'); } catch {} // skip the splash on this reload
     location.reload();

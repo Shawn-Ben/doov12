@@ -1,15 +1,17 @@
-// Bukas service worker: app shell precache + stale-while-revalidate, push notifications. Bump VERSION on each deploy.
-const VERSION = 'doo-v23';
+// Bukas service worker: versioned app shell (page + scripts served together from one cache), push notifications.
+// Bump VERSION on EVERY deploy: that is what ships the new page and scripts to installed apps.
+const VERSION = 'doo-v24';
 const SHELL = ['./', 'styles.css', 'app.js', 'store.js', 'auth.js', 'social.js', 'util.js', 'sidebar.js', 'plan.js', 'people.js', 'counters.js', 'quick.js', 'ics.js', 'push.js', 'ptr.js', 'tour.js',
   'firebase-config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
+const SHELL_PATHS = new Set(SHELL.map(u => new URL(u, self.location).pathname));
 const put = (req, res) => caches.open(VERSION).then(c => c.put(req, res));
 
 self.addEventListener('fetch', e => {
@@ -22,8 +24,12 @@ self.addEventListener('fetch', e => {
   const sdk = url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'); // versioned SDK files: cache so sign-in works offline
   if (!same && !font && !sdk) return; // leave Firebase API / other traffic alone
 
-  if (req.mode === 'navigate') { // network first for HTML so updates land quickly
-    e.respondWith(fetch(req).then(res => { if (res.ok) put('./', res.clone()); return res; }).catch(() => caches.match('./')));
+  // App shell: page and scripts from this version's cache only (no background refresh), so they always match.
+  // A new deploy arrives as a new service worker that precaches the new shell, then takes over.
+  const shell = same && (req.mode === 'navigate' || SHELL_PATHS.has(url.pathname));
+  if (shell) {
+    const key = req.mode === 'navigate' ? './' : req;
+    e.respondWith(caches.open(VERSION).then(c => c.match(key, { ignoreSearch: true })).then(hit => hit || fetch(req)).catch(() => fetch(req)));
     return;
   }
   e.respondWith(caches.match(req, { ignoreSearch: same }).then(hit => {
