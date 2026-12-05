@@ -158,14 +158,14 @@ export function initPlan(api) {
   function compare(fid) {
     if (S.cmp && S.cmp !== fid) social.watch(S.cmp, false);
     S.cmp = fid || null;
-    $('#cmpBar').hidden = !fid;
+    $('#cmpBar').hidden = !fid; $('#cmpStop').setAttribute('aria-checked', String(!!fid));
     if (!fid) { if (S.sec === 'calendar') api.render(); return; }
     if (!social.s?.inbound.get(fid)?.share) { S.cmp = null; $('#cmpBar').hidden = true; return toast(`${api.fname(fid)} isn't sharing tasks with you, so there's nothing to compare yet.`); }
     social.watch(fid, true);
     $('#cmpTxt').textContent = `Comparing with ${api.fname(fid)}`; $('#cmpWho').textContent = api.fname(fid);
     api.setSec('calendar');
   }
-  $('#cmpStop').onclick = () => compare(null);
+  $('#cmpStop').onclick = () => compare(null); // the switch in the bar turns compare off (the bar then hides)
   function cmpDays(a, b) {
     const fid = S.cmp; if (!fid || !social.s) return null;
     const me = new Set(), them = new Set();

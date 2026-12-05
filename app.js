@@ -883,6 +883,7 @@ function renderFrDlg() {
   const fid = S.fr, s = S.soc, f = s?.friends.get(fid);
   if (!f || f.status !== 'friends') return close(frDlg);
   const n = s.notes.get(fid) || {}, p = s.profiles.get(fid) || { name: 'Friend' }, inb = s.inbound.get(fid) || {};
+  $('#frCmp').setAttribute('aria-checked', String(S.cmp === fid));
   $('#frAv').innerHTML = avS(p, 'lg');
   $('#frName').textContent = p.name;
   $('#frSince').textContent = [stText(p), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
@@ -906,7 +907,13 @@ $('#frShow').addEventListener('click', e => { const b = e.target.closest('button
 $('#frMute').addEventListener('click', e => { const b = e.target.closest('button'); if (b) saveNote(S.fr, { mute: b.dataset.v === '1' }, b.dataset.v === '1' ? `Nudges from ${fname(S.fr)} are muted` : 'Nudges allowed'); });
 $('#frSet').onclick = () => { const fid = S.fr; close(frDlg); setTimeout(() => openForm(null, '', { share: [fid] }), 170); };
 $('#frNudge').onclick = () => openNudge(S.fr);
-$('#frCmp').onclick = () => { const fid = S.fr; close(frDlg); plan.compare(fid); };
+// Compare calendars: a switch. On shows both-free days on your calendar; tap again (here or in the calendar bar) to turn it off.
+$('#frCmp').onclick = () => {
+  const fid = S.fr, on = S.cmp !== fid;
+  plan.compare(on ? fid : null);
+  $('#frCmp').setAttribute('aria-checked', String(S.cmp === fid));
+  if (S.cmp === fid) close(frDlg); else toast('Compare is off');
+};
 $('#frBlock').onclick = () => people.block(S.fr);
 $('#frReport').onclick = () => people.report(S.fr);
 

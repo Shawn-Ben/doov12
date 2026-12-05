@@ -264,7 +264,7 @@
       <div class="seg cvseg" id="cvSeg" role="group" aria-label="Calendar view"><button type="button" data-cv="week">Week</button><button type="button" data-cv="month">Month</button><button type="button" data-cv="year">Year</button></div>
     </div>
     <p class="fbar" id="fBarC" hidden>Filters are on <button class="btn sm" id="fBarCClear" type="button">Clear</button></p>
-    <div class="cmpbar" id="cmpBar" hidden><span id="cmpTxt"></span><span class="cmp-lg"><i class="cl-free"></i>Both free<i class="cl-me"></i>You<i class="cl-them"></i><b id="cmpWho"></b></span><button class="btn sm" id="cmpStop" type="button">Stop</button></div>
+    <div class="cmpbar" id="cmpBar" hidden><span id="cmpTxt"></span><span class="cmp-lg"><i class="cl-free"></i>Both free<i class="cl-me"></i>You<i class="cl-them"></i><b id="cmpWho"></b></span><button class="btn sm tog" id="cmpStop" type="button" role="switch" aria-checked="true" aria-label="Show free days"><i aria-hidden="true"></i>Free days</button></div>
     <div class="cal-head" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
     <div class="cal-grid" id="calGrid"></div>
     <p class="hint cal-tip">Tip: press and hold a day, then drag it to another day to move its tasks.</p>
@@ -396,7 +396,7 @@
     <p class="lbl">Nudges from <span class="fn"></span></p>
     <div class="seg" id="frMute"><button data-v="0">Allow</button><button data-v="1">Mute</button></div>
     <p class="note" id="frNote"></p>
-    <div class="dlg-actions wrap"><button class="btn" id="frNudge">Nudge 👋</button><button class="btn" id="frFilter">Filter tasks</button><button class="btn" id="frSet">Set task</button><button class="btn" id="frCmp">Compare calendars</button></div>
+    <div class="dlg-actions wrap"><button class="btn" id="frNudge">Nudge 👋</button><button class="btn" id="frFilter">Filter tasks</button><button class="btn" id="frSet">Set task</button><button class="btn tog" id="frCmp" type="button" role="switch" aria-checked="false"><i aria-hidden="true"></i>Compare calendars</button></div>
     <div class="dlg-actions wrap"><button class="btn sm danger" id="frBlock">Block</button><button class="btn sm danger" id="frReport">Report</button></div>
   </div>
 </dialog>
@@ -505,13 +505,13 @@
     <div class="seg cd-tabs" id="cdTabs"><button type="button" data-tab="count">Counting</button><button type="button" data-tab="look">Look</button><button type="button" data-tab="fx">Effect</button><button type="button" data-tab="share">Sharing</button></div>
     <section class="cd-pane" data-pane="count">
       <div class="row" id="cdWithRow"><select class="f" id="cdWith" aria-label="Counter with"></select></div>
-      <select class="f" id="cdKind" aria-label="What you are counting"><option value="friends">🤝 Days as friends</option><option value="lovers">💞 Days as lovers</option><option value="custom">⭐ Custom…</option></select>
+      <select class="f" id="cdKind" aria-label="What you are counting"><option value="friends">🤝 Days as friends</option><option value="lovers">💞 Days as lovers</option><option value="custom">⭐ Custom…</option><option value="countdown">⏳ Countdown to a date…</option></select>
       <div class="row" id="cdCustom" hidden><input class="f ctr-emo" id="cdEmo" maxlength="8" placeholder="⭐" aria-label="Emoji"><input class="f" id="cdLbl" maxlength="30" placeholder="What are you counting? e.g. since we met"></div>
-      <p class="lbl">Counting from</p>
+      <p class="lbl" id="cdSinceLbl">Counting from</p>
       <input class="f" id="cdSince" type="date" aria-label="Counting from">
       <p class="lbl">Count style</p>
       <div class="chips" id="cdStyle"></div>
-      <label class="chk left"><input type="checkbox" id="cdMonth"><span>Celebrate monthsaries <small>(a pop-up every month on your day)</small></span></label>
+      <label class="chk left" id="cdMonthRow"><input type="checkbox" id="cdMonth"><span>Celebrate monthsaries <small>(a pop-up every month on your day)</small></span></label>
       <p class="lbl">Memories <small>(celebrated every year on their date)</small></p>
       <div class="cd-mems" id="cdMems"></div>
       <div class="row cd-memadd"><input class="f" id="cdMemDate" type="date" aria-label="Memory date"><input class="f" id="cdMemText" maxlength="40" placeholder="First date, first trip…" aria-label="What happened"><button type="button" class="btn sm" id="cdMemAdd">Add</button></div>

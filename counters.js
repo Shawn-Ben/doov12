@@ -5,7 +5,7 @@ import {
   $, $$, esc, av, avS, ymd, parse, fmt, diff, T, newId, LONG, SHORT, IMG, ctrInfo, ctrCount, monthsary, ordinal, CTR,
 } from './util.js';
 
-const KINDS = { friends: ['🤝', 'Days as friends'], lovers: ['💞', 'Days as lovers'], custom: ['⭐', 'Custom'] };
+const KINDS = { friends: ['🤝', 'Days as friends'], lovers: ['💞', 'Days as lovers'], custom: ['⭐', 'Custom'], countdown: ['⏳', 'Countdown'] };
 const STYLES = [['auto', 'Years + days'], ['days', 'Days'], ['ymd', 'Years, months, days'], ['weeks', 'Weeks'], ['live', 'Live clock']];
 const THEMES = [['auto', 'Default'], ['rose', 'Rose'], ['sunset', 'Sunset'], ['ocean', 'Ocean'], ['forest', 'Forest'], ['night', 'Night'], ['lavender', 'Lavender']];
 // Effects: n particles, m = motion, ch = characters (or a CSS shape)
@@ -85,7 +85,7 @@ export function initCounters(api) {
   const other = c => (c.owner === me() ? c.friend : c.owner);
   const prof = uid => (uid === me() ? S.user : social.s?.profiles.get(uid)) || { name: '…' };
   const list = () => (social.s?.counters || []).filter(c => api.isFriend(other(c)) || c.owner === me());
-  const kindLbl = c => (c.kind === 'custom' ? c.label || 'together' : CTR[c.kind]?.[1] || '');
+  const kindLbl = c => (c.kind === 'countdown' ? 'until ' + (c.label || 'the big day') : c.kind === 'custom' ? c.label || 'together' : CTR[c.kind]?.[1] || '');
 
   /* ---------- Card ---------- */
   function cardHTML(c, tag = 'button') {
@@ -93,9 +93,9 @@ export function initCounters(api) {
     const o = other(c), p = prof(o), shared = c.members?.length > 1;
     const ms = c.monthsary ? monthsary(c) : null;
     const avs = c.avatars === 'both' ? `<span class="ctr-avs">${avS(S.user, 'lg')}${avS(p, 'lg')}</span>` : avS(p, 'lg');
-    const lines = [`Since ${fmt(parse(c.since), LONG)}`];
+    const lines = [`${i.cd ? 'On' : 'Since'} ${fmt(parse(c.since), LONG)}`];
     if (i.next) lines.push(`Next: ${i.next}`);
-    if (ms && ms.m >= 0 && i.n >= 0) lines.push(ms.today && ms.m % 12 ? `Happy ${ordinal(ms.m)} monthsary today!` : `${ordinal(ms.m + 1)} monthsary in ${ms.inDays} day${ms.inDays === 1 ? '' : 's'}`);
+    if (ms && ms.m >= 0 && i.n >= 0 && !i.cd) lines.push(ms.today && ms.m % 12 ? `Happy ${ordinal(ms.m)} monthsary today!` : `${ordinal(ms.m + 1)} monthsary in ${ms.inDays} day${ms.inDays === 1 ? '' : 's'}`);
     const mems = [...(c.memories || [])].sort((a, b) => a.date.localeCompare(b.date)).slice(-4);
     const tl = mems.length ? `<span class="ctr-tl">${mems.map(m => `<span><i></i><b>${esc(m.text)}</b><small>${fmt(parse(m.date), { month: 'short', day: 'numeric', year: 'numeric' })}</small></span>`).join('')}</span>` : '';
     const badge = shared ? `<span class="ctr-sh">👥 ${c.owner === me() ? 'Shared with ' + esc(p.name) : 'Shared by ' + esc(p.name)}</span>` : '';
@@ -104,12 +104,14 @@ export function initCounters(api) {
     const th = THEMES.some(([v]) => v === c.theme) ? c.theme : 'auto', kd = KINDS[c.kind] ? c.kind : 'custom';
     const cls = `ctr-card th-${th} k-${kd}${ph ? ' has-ph' : ''}`;
     const attrs = tag === 'button' ? ` class="plain ${cls}" data-ctr="${esc(c.id)}" aria-label="${esc(i.text)} with ${esc(p.name)}. Customize"` : ` class="${cls}"`;
-    return `<${tag}${attrs}${ph}>${fxHTML(c)}${avs}<span class="ctr-i">${badge}<b class="ctr-n"${c.style === 'live' && i.n >= 0 ? ` data-live="${esc(c.since)}"` : ''}>${esc(ctrCount(c, c.style))}</b>`
-      + `<span class="ctr-l">${esc(i.emo)} ${i.n < 0 ? '' : esc(kindLbl(c)) + ' '}with ${esc(p.name)}</span><small>${lines.map(esc).join(' · ')}</small>${tl}</span></${tag}>`;
+    return `<${tag}${attrs}${ph}>${fxHTML(c)}${avs}<span class="ctr-i">${badge}<b class="ctr-n"${c.style === 'live' && (i.cd ? i.left > 0 : i.n >= 0) ? ` data-live="${esc(c.since)}"${i.cd ? ' data-cd' : ''}` : ''}>${esc(ctrCount(c, c.style))}</b>`
+      + `<span class="ctr-l">${esc(i.emo)} ${i.cd ? (i.left > 0 ? esc(kindLbl(c)) + ' · ' : esc(i.lbl) + ' · ') : i.n < 0 ? '' : esc(kindLbl(c)) + ' '}with ${esc(p.name)}</span><small>${lines.map(esc).join(' · ')}</small>${tl}</span></${tag}>`;
   }
   // Friends → Day counters section
   function render(fr) {
-    const cs = list().sort((a, b) => (ctrInfo(b)?.n || 0) - (ctrInfo(a)?.n || 0));
+    // Upcoming countdowns first (soonest on top), then counters (longest first)
+    const key = c => { const i = ctrInfo(c); return !i ? 1e9 : i.cd && i.left >= 0 ? -1e7 + i.left : -i.n; };
+    const cs = list().sort((a, b) => key(a) - key(b));
     $('#fCtrWrap').hidden = !fr.length;
     $('#fCtr').innerHTML = cs.map(c => cardHTML(c)).join('')
       + `<button class="plain ctr-new" id="ctrNew" type="button"><b>＋</b> New day counter</button>`;
@@ -130,7 +132,7 @@ export function initCounters(api) {
   // Live clocks tick every second
   setInterval(() => {
     if (document.hidden) return;
-    $$('[data-live]').forEach(el => { const c = { kind: 'friends', since: el.dataset.live }; el.textContent = ctrCount(c, 'live'); });
+    $$('[data-live]').forEach(el => { const c = { kind: 'cd' in el.dataset ? 'countdown' : 'friends', since: el.dataset.live }; el.textContent = ctrCount(c, 'live'); });
   }, 1000);
 
   /* ---------- Customize dialog ---------- */
@@ -162,7 +164,13 @@ export function initCounters(api) {
   function fill() {
     const act = document.activeElement;
     $('#cdWithRow').hidden = !isNew; $('#cdWith').value = D.friend;
-    $('#cdKind').value = D.kind; $('#cdCustom').hidden = D.kind !== 'custom';
+    const cd = D.kind === 'countdown';
+    $('#cdKind').value = D.kind; $('#cdCustom').hidden = D.kind !== 'custom' && !cd;
+    $('#cdLbl').placeholder = cd ? 'Counting down to? e.g. our trip' : 'What are you counting? e.g. since we met';
+    $('#cdEmo').placeholder = cd ? '⏳' : '⭐';
+    $('#cdSinceLbl').textContent = cd ? 'Counting down to' : 'Counting from';
+    $('#cdSince').setAttribute('aria-label', cd ? 'Counting down to' : 'Counting from');
+    $('#cdMonthRow').hidden = cd;
     if (act !== $('#cdLbl')) $('#cdLbl').value = D.label || '';
     if (act !== $('#cdEmo')) $('#cdEmo').value = D.emoji || '';
     if (act !== $('#cdSince')) $('#cdSince').value = D.since;
@@ -190,7 +198,10 @@ export function initCounters(api) {
   $('#cdTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
   const set = patch => { Object.assign(D, patch); fill(); };
   $('#cdWith').onchange = e => { const f = e.target.value, s = S.soc?.friends.get(f)?.since; set({ friend: f, ...(D.kind === 'friends' && s ? { since: ymd(new Date(s)) } : {}) }); };
-  $('#cdKind').onchange = e => set({ kind: e.target.value });
+  $('#cdKind').onchange = e => { // a countdown needs a future date: default to 30 days from now
+    const k = e.target.value, fut = k === 'countdown' && D.since <= ymd(T.today);
+    set({ kind: k, ...(fut ? { since: ymd(new Date(T.today.getFullYear(), T.today.getMonth(), T.today.getDate() + 30)) } : {}), ...(k === 'countdown' ? { monthsary: false } : {}) });
+  };
   $('#cdLbl').oninput = e => set({ label: e.target.value.slice(0, 30) });
   $('#cdEmo').oninput = e => set({ emoji: firstChar(e.target.value.trim()) });
   $('#cdSince').onchange = e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) set({ since: e.target.value }); };
@@ -256,6 +267,10 @@ export function initCounters(api) {
   let popNow = null;
   function events(c) {
     const i = ctrInfo(c), out = [];
+    if (i?.cd) { // countdown day: one pop-up
+      if (i.left === 0) out.push({ k: 'cd', emo: i.emo, title: `${i.lbl} is today! 🎉`, text: `The countdown with ${prof(other(c)).name} is over. Enjoy it!` });
+      return out;
+    }
     if (!i || i.n <= 0) return out;
     const nm = prof(other(c)).name;
     if (i.milestone) out.push({ k: 'm', emo: i.emo, title: i.anniv ? `${i.y}-year anniversary! 🎉` : `${i.n.toLocaleString('en-US')} days ${kindLbl(c)}! 🎉`, text: `Today it's ${i.anniv ? `${i.y} year${i.y > 1 ? 's' : ''}` : `${i.n.toLocaleString('en-US')} days`} ${kindLbl(c)} with ${nm}.` });

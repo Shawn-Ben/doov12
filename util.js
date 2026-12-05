@@ -158,6 +158,13 @@ export const markable = t => (typeof t?.markable === 'boolean' ? t.markable : !(
 export const CTR = { friends: ['🤝', 'as friends'], lovers: ['💞', 'as lovers'] };
 export function ctrInfo(c, today = T.today) {
   if (!c?.kind || !/^\d{4}-\d{2}-\d{2}$/.test(c.since || '')) return null;
+  if (c.kind === 'countdown') { // counting down to a date (stored in "since"); n < 0 before it, like a counter that hasn't started
+    const a = parse(c.since), left = diff(a, today), emo = c.emoji || '⏳', lbl = c.label || 'the big day', d = k => `${k} day${k === 1 ? '' : 's'}`;
+    let y = 0, rem = left; if (left >= 365) { y = a.getFullYear() - today.getFullYear(); if (new Date(today.getFullYear() + y, today.getMonth(), today.getDate()) > a) y--; rem = diff(a, new Date(today.getFullYear() + y, today.getMonth(), today.getDate())); }
+    const count = left > 0 ? (y ? `${y} year${y > 1 ? 's' : ''}${rem ? ', ' + d(rem) : ''}` : d(left)) : left === 0 ? 'Today!' : `${d(-left)} ago`;
+    return { cd: true, left, n: -left, y, rem, emo, lbl, anniv: false, milestone: left === 0, count, next: '',
+      text: left > 0 ? `${emo} ${count} until ${lbl}` : left === 0 ? `${emo} ${lbl} is today!` : `${emo} ${lbl} was ${count}` };
+  }
   const a = parse(c.since), n = diff(today, a);
   const [emo, lbl] = c.kind === 'custom' ? [c.emoji || '⭐', c.label || 'together'] : CTR[c.kind] || ['⭐', ''];
   let y = today.getFullYear() - a.getFullYear(), ann = new Date(a.getFullYear() + y, a.getMonth(), a.getDate());
@@ -184,6 +191,15 @@ const p2 = n => String(n).padStart(2, '0');
 // style: 'auto' (years + days), 'days', 'ymd', 'weeks', 'live' (ticks every second)
 export function ctrCount(c, style = 'auto', now = new Date()) {
   const today = mid(now), i = ctrInfo(c, today); if (!i) return '';
+  if (i.cd) { // countdown: same styles, counting the time left
+    const a = parse(c.since), n = i.left;
+    if (n <= 0 || style === 'auto' || !style) return i.count;
+    if (style === 'days') return pl(n, 'day');
+    if (style === 'weeks') { const w = Math.floor(n / 7), r = n % 7; return w ? pl(w, 'week') + (r ? ', ' + pl(r, 'day') : '') : pl(r, 'day'); }
+    if (style === 'ymd') { const m = monthsBetween(today, a), y = Math.floor(m / 12), mo = m % 12, r = diff(a, addM(today, m)); return [y && pl(y, 'year'), mo && pl(mo, 'month'), (r || (!y && !mo)) && pl(r, 'day')].filter(Boolean).join(', '); }
+    if (style === 'live') { const s = Math.max(0, Math.floor((a - now) / 1000)); return `${Math.floor(s / 86400).toLocaleString('en-US')}d ${p2(Math.floor(s / 3600) % 24)}h ${p2(Math.floor(s / 60) % 60)}m ${p2(s % 60)}s`; }
+    return i.count;
+  }
   if (i.n < 0 || style === 'auto' || !style) return i.count;
   const a = parse(c.since), n = i.n;
   if (style === 'days') return pl(n, 'day');

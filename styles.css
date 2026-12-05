@@ -1043,3 +1043,10 @@ body.nav-mini .toast{bottom:calc(64px + env(safe-area-inset-bottom))}
 :root[data-style=fancy] :is(.card,.dcard,.ctr-card){border-radius:18px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 55%,transparent),0 4px 14px rgba(0,0,0,.12)!important}
 :root[data-style=fancy] .card .ct{font-size:1.08em}
 :root[data-style=fancy] :is(.menu,.dlg-body,.auth,.bnav){border-color:var(--gold)}
+/* On/off switch inside a button (Compare calendars, Free days) */
+.tog{display:inline-flex;align-items:center;gap:10px}
+.tog i{flex:none;position:relative;width:38px;height:22px;border-radius:11px;background:color-mix(in srgb,currentColor 25%,transparent);transition:background .2s}
+.tog i::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s var(--ease)}
+.tog[aria-checked=true] i{background:#3EC46D}
+.tog[aria-checked=true] i::after{transform:translateX(16px)}
+.btn.sm.tog i{width:32px;height:18px}.btn.sm.tog i::after{width:12px;height:12px}.btn.sm.tog[aria-checked=true] i::after{transform:translateX(14px)}
