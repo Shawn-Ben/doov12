@@ -70,15 +70,15 @@ export function initFolders(api) {
     if (secs.length) {
       const known = new Set(secs.map(s => s.id)), other = ts.filter(x => !known.has(x.t.fsec));
       body = secs.map(s => { const rows = ts.filter(x => x.t.fsec === s.id);
-        return `<div class="pf-sec"><div class="pf-sh"><b>${esc(s.name)}</b><small>${rows.length}</small><button class="ic" data-sadd="${esc(s.id)}" aria-label="Add a task to ${esc(s.name)}">＋</button><button class="ic" data-sed="${esc(s.id)}" aria-label="Rename or delete ${esc(s.name)}">✎</button></div>`
+        return `<div class="pf-sec" data-sid="${esc(s.id)}"><div class="pf-sh"><b>${esc(s.name)}</b><small>${rows.length}</small><button class="ic" data-sadd="${esc(s.id)}" aria-label="Add a task to ${esc(s.name)}">＋</button><button class="ic" data-sed="${esc(s.id)}" aria-label="Rename or delete ${esc(s.name)}">✎</button></div>`
           + (rows.map(row).join('') || '<p class="pf-none">Nothing here yet.</p>') + '</div>'; }).join('')
-        + (other.length ? `<div class="pf-sec"><div class="pf-sh"><b>No section</b><small>${other.length}</small></div>${other.map(row).join('')}</div>` : '');
+        + `<div class="pf-sec pf-nosec" data-sid=""><div class="pf-sh"><b>No section</b><small>${other.length}</small></div>${other.map(row).join('') || '<p class="pf-none">Drag a task here to take it out of its section.</p>'}</div>`;
     } else body = ts.map(row).join('') || '<p class="empty">No tasks here yet. Add one, or move a task here from its editor.</p>';
     view.innerHTML = `<div class="pf-top"><button class="ic" id="pfBack" aria-label="Back to folders">&lsaquo;</button>
       <h2 class="pf-name">${esc(f.name)}</h2>${typeB(f)}<button class="ic${pinned ? ' on' : ''}" id="pfPin" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin folder' : 'Pin folder to the top'}" title="${pinned ? 'Unpin' : 'Pin to top'}">📌</button><button class="ic" id="pfEdit" aria-label="Edit folder">✎</button></div>
       <div class="pf-hero" aria-hidden="true"></div>
       <p class="pf-sub">${todo} to do · ${ts.length} task${ts.length === 1 ? '' : 's'}${mem.length ? ' · shared with ' + mem.map(m => esc(fname(m))).join(', ') : ''}${archs().includes(f.id) ? ' · archived' : ''}</p>${sched}
-      <div class="pf-tasks">${body}</div>
+      ${secs.length && ts.length ? '<p class="pf-dnd">Tip: hold and drag a task onto a section to move it.</p>' : ''}<div class="pf-tasks">${body}</div>
       <div class="pf-acts"><button class="btn" id="pfAdd" type="button">＋ Add task</button><button class="btn" id="pfSecAdd" type="button">＋ Add section</button></div>`;
     api.bgfx(f.theme, $('.pf-hero', view), true);
   }
@@ -104,7 +104,54 @@ export function initFolders(api) {
     $$('.pf-fx', view).forEach(el => api.bgfx(el.dataset.th, el, true));
   }
 
+  // ---------- Drag a task onto a section (mouse: drag; touch: hold, then drag) ----------
+  let drag = null, eatClick = false;
+  const endDrag = () => {
+    if (!drag) return; clearTimeout(drag.timer);
+    drag.ghost?.remove(); drag.row.classList.remove('dragging'); $$('.pf-sec.drop', view).forEach(s => s.classList.remove('drop'));
+    document.body.classList.remove('pf-dragging'); drag = null;
+  };
+  const arm = () => {
+    const r = drag.row.getBoundingClientRect(), g = drag.row.cloneNode(true);
+    g.className += ' pf-ghost'; g.style.width = r.width + 'px'; g.removeAttribute('data-k');
+    document.body.appendChild(g); drag.ghost = g; drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
+    drag.row.classList.add('dragging'); document.body.classList.add('pf-dragging'); drag.on = true;
+    navigator.vibrate?.(15); place(drag.x, drag.y);
+  };
+  const place = (x, y) => {
+    drag.ghost.style.transform = `translate(${x - drag.dx}px,${y - drag.dy}px)`;
+    const over = document.elementFromPoint(x, y)?.closest('.pf-sec');
+    $$('.pf-sec', view).forEach(s => s.classList.toggle('drop', s === over && s.dataset.sid !== drag.from));
+    drag.over = over; const b = innerHeight - y; if (b < 70) scrollBy(0, 12); else if (y < 90) scrollBy(0, -12);
+  };
+  view.addEventListener('pointerdown', e => {
+    const row = e.target.closest('.pf-row'); if (!row || e.button > 0 || !$('.pf-sec', view)) return;
+    const o = api.byKey(row.dataset.k); if (!o || o.src === 'fr') return;
+    drag = { row, o, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', from: row.closest('.pf-sec')?.dataset.sid ?? '' };
+    if (drag.touch) drag.timer = setTimeout(() => drag && arm(), 350);
+  });
+  addEventListener('pointermove', e => {
+    if (!drag) return;
+    const moved = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+    if (!drag.on) { if (drag.touch) { if (moved > 8) endDrag(); return; } if (moved < 6) return; arm(); }
+    place(e.clientX, e.clientY);
+  });
+  // While dragging on a phone, the page must not scroll under the finger
+  addEventListener('touchmove', e => { if (drag?.on) e.preventDefault(); }, { passive: false });
+  addEventListener('pointerup', async () => {
+    if (!drag) return;
+    const { on, over, from, o } = drag; endDrag();
+    if (!on) return;
+    eatClick = true; setTimeout(() => (eatClick = false), 50);
+    if (!over || over.dataset.sid === from) return;
+    const to = over.dataset.sid, name = (byId(open)?.sections || []).find(s => s.id === to)?.name;
+    if (await api.saveTask(o, { fsec: to })) { toast(to ? `Moved to ${name}` : 'Taken out of its section'); render(); }
+  });
+  addEventListener('pointercancel', endDrag);
+  view.addEventListener('contextmenu', e => { if (drag) e.preventDefault(); });
+
   view.addEventListener('click', e => {
+    if (eatClick) { eatClick = false; return; }
     const c = e.target.closest('[data-fd]'); if (c) { open = c.dataset.fd; render(); scrollTo(0, 0); return; }
     if (e.target.closest('#pfNew')) return edit(null);
     if (e.target.closest('#pfArchT')) { showArch = !showArch; return render(); }

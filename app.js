@@ -804,6 +804,11 @@ function renderYou() {
   const u = S.user; if (!u) return;
   const bd = bdayIn(u.bday);
   $('#youAv').innerHTML = avS(u, 'lg');
+  // Card color: any app color theme (animated ones animate here); friends see the color on your row
+  const th = THEMES.includes(u.card) ? u.card : '';
+  $('#fYou').className = 'frow you' + (th ? ' fth-' + th : '');
+  if ($('#youTh').value !== th) $('#youTh').value = th;
+  if ($('#fYou').dataset.fx !== th) { $('#fYou').dataset.fx = th; bgfx(th, $('#fYou'), true); }
   $('#youName').innerHTML = `${esc(u.name)} <small class="you-t">(you)</small>`;
   $('#youSub').textContent = [stText(u), classNow(u.sched), bd !== null ? `🎂 in ${bd} day${bd === 1 ? '' : 's'}` : '', QUIET.includes(u.status) ? 'Nudges are held until you change your status' : ''].filter(Boolean).join(' · ') || 'Set a status so friends know what you are up to';
   syncStatus($('#youSt'));
@@ -881,7 +886,7 @@ function renderFriends() {
   people.renderFriendsExtras();
   if (S.fr && frDlg.open) renderFrDlg();
 }
-const frow = (p, sub, btns, raw) => `<div class="frow">${avS(p)}<div class="fi"><b>${esc(p.name)}</b><small>${raw ? sub : esc(sub)}</small></div><div class="fa">${btns}</div></div>`;
+const frow = (p, sub, btns, raw) => `<div class="frow${THEMES.includes(p.card) ? ' fth-' + p.card : ''}">${avS(p)}<div class="fi"><b>${esc(p.name)}</b><small>${raw ? sub : esc(sub)}</small></div><div class="fa">${btns}</div></div>`;
 
 let qT, qN = 0;
 async function search(q) {
@@ -1404,6 +1409,8 @@ function setTheme(t) {
   $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim();
 }
 $('#themeSel').addEventListener('change', e => setTheme(e.target.value));
+$('#youTh').innerHTML = '<option value="">Card color: default</option>' + [...$$('#themeSel optgroup')].map(g => `<optgroup label="${esc(g.label)}">${[...g.children].map(o => `<option value="${o.value}">${esc(o.textContent)}</option>`).join('')}</optgroup>`).join('');
+$('#youTh').addEventListener('change', e => api.patchMe({ card: e.target.value }).then(() => toast('Card color saved'), oops));
 // Style: the app's look (Original, Clean, Pixelated), picked separately from the color theme
 function setStyle(v) {
   if (!STYLES.includes(v)) v = 'original';

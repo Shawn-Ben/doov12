@@ -1315,3 +1315,25 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .fd-tog span{flex:1}
 .fd-tog i{order:2}
 .dcard.cls{border-left:6px solid #7C8CF8}
+/* Drag tasks onto folder sections */
+.pf-row{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pf-row.dragging{opacity:.35}
+.pf-ghost{position:fixed;left:0;top:0;z-index:90;pointer-events:none;opacity:.95;box-shadow:0 14px 30px rgba(0,0,0,.3)!important;transform-origin:0 0}
+body.pf-dragging{cursor:grabbing;user-select:none}
+.pf-sec{border-radius:14px;transition:background .15s,outline-color .15s;outline:2px dashed transparent;outline-offset:4px}
+.pf-sec.drop{background:color-mix(in srgb,var(--ink) 8%,transparent);outline-color:color-mix(in srgb,var(--ink) 45%,transparent)}
+.pf-dnd{margin:0;font-size:.85em;color:var(--muted)}
+/* Your friend card: pick a color theme */
+.frow.you{position:relative;overflow:hidden;isolation:isolate}
+.frow.you > :not(.bgfx){position:relative;z-index:1}
+.frow[class*=fth-]{background:var(--hi-g);color:var(--hi-ink)}
+.frow[class*=fth-] small{color:inherit;opacity:.85}
+.you-th{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:.9em}
+.you-th .f{height:auto;padding:6px 10px;font-size:14px;width:auto;max-width:200px}
+/* Love: date from a day counter */
+.lv-ctrs{display:flex;flex-direction:column;gap:6px}
+.lv-ctrs .lbl{margin:4px 0 0}
+.lv-ctr{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:10px;width:100%;padding:8px 12px;border:1.5px solid transparent;border-radius:12px;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;font:inherit;text-align:left;cursor:pointer;box-shadow:none!important}
+.lv-ctr span{grid-row:span 2;font-size:22px}
+.lv-ctr small{opacity:.75}
+.lv-ctr[aria-pressed=true]{border-color:#F06292;background:color-mix(in srgb,#F06292 18%,transparent)}

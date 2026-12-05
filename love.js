@@ -176,13 +176,27 @@ export function initLove(api) {
 
   // ---------- One dialog for everything: items, folders, custom cards, the day you got together ----------
   const lid = () => newId().replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
-  const showOnly = ids => ['#lvName', '#lvEmoji', '#lvUrl', '#lvMv', '#lvFolder', '#lvDateRow', '#lvNote', '#lvPhotoRow'].forEach(s => ($(s).hidden = !ids.includes(s)));
+  const showOnly = ids => ['#lvName', '#lvEmoji', '#lvUrl', '#lvMv', '#lvFolder', '#lvDateRow', '#lvNote', '#lvPhotoRow', '#lvCtrs'].forEach(s => ($(s).hidden = !ids.includes(s)));
+  $('#lvCtrs').addEventListener('click', e => {
+    const b = e.target.closest('[data-since]'); if (!b) return;
+    $('#lvDate').value = b.dataset.since; $$('#lvCtrs [data-since]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  });
+  $('#lvDate').addEventListener('input', () => $$('#lvCtrs [data-since]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.since === $('#lvDate').value))));
   function edit(mode, x = null, sec = '') {
     $('#lvErr').textContent = ''; $('#lvDel').hidden = !x; $('#lvDateLbl').textContent = 'Date';
     if (mode === 'meta') {
       ed = { id: 'meta', kind: 'meta', title: '', since: x?.since || '', by: me(), at: x?.at || Date.now() };
       $('#lvTitle').textContent = 'The day you got together'; showOnly(['#lvDateRow']);
       $('#lvDateLbl').textContent = 'We got together on'; $('#lvDate').value = ed.since; $('#lvDate').max = ymd(T.today);
+      // Or take the date from one of your day counters (counters with your partner first)
+      const pid = partner(active() || { members: [] }), other = c => (c.owner === me() ? c.friend : c.owner);
+      const cs = (social.s?.counters || []).filter(c => c.kind !== 'countdown' && /^\d{4}-\d{2}-\d{2}$/.test(c.since || '') && c.since <= ymd(T.today))
+        .sort((a, b) => (other(b) === pid) - (other(a) === pid) || a.since.localeCompare(b.since));
+      $('#lvCtrs').hidden = !cs.length;
+      $('#lvCtrs').innerHTML = cs.length ? '<p class="lbl">Or use a day counter</p>' + cs.map(c => {
+        const what = c.kind === 'custom' ? c.label || 'Custom' : c.kind === 'lovers' ? 'Days as lovers' : 'Days as friends';
+        return `<button type="button" class="lv-ctr" data-since="${esc(c.since)}" aria-pressed="${c.since === ed.since}"><span>${esc(c.emoji || (c.kind === 'lovers' ? '💞' : c.kind === 'friends' ? '🤝' : '⭐'))}</span><b>${esc(what)}</b><small>with ${esc(fname(other(c)) || '…')} · since ${esc(fmt(parse(c.since), { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
+      }).join('') : '';
       $('#lvDel').hidden = true; return show(dlg);
     }
     $('#lvDate').removeAttribute('max');

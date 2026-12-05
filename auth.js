@@ -35,6 +35,7 @@ const MSG = {
 const fbErr = e => new Error(MSG[e?.code] || e?.message || 'Something went wrong.');
 const clean = p => p && ({ uid: p.uid, name: p.name, photo: p.photo || '', color: p.color || pick(p.name),
   status: STATUS[p.status] ? p.status : '', statusText: String(p.statusText || '').slice(0, 30), statusEmoji: String(p.statusEmoji || '').slice(0, 16), bday: /^\d{2}-\d{2}$/.test(p.bday || '') ? p.bday : '',
+  card: /^[a-z]{1,20}$/.test(p.card || '') ? p.card : '',
   sched: Array.isArray(p.sched) ? p.sched.filter(c => c && Array.isArray(c.d) && /^\d\d:\d\d$/.test(c.f) && /^\d\d:\d\d$/.test(c.t)).slice(0, 20).map(c => ({ n: String(c.n || 'Class').slice(0, 40), d: c.d.filter(d => d >= 0 && d < 7), f: c.f, t: c.t })) : [] });
 
 // Profile + registry for a signed-in account
