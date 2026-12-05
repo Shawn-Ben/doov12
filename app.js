@@ -7,6 +7,8 @@ import { initPeople } from './people.js';
 import { initCounters } from './counters.js';
 import './ptr.js';
 import { initTour } from './tour.js';
+import { initFolders } from './folders.js';
+import { initLove } from './love.js';
 import { pushState, enablePush, disablePush, refreshPush, notify, localNote } from './push.js';
 import {
   $, $$, TYPES, EVENTS, EVC, STATUS, STEMO, stText, MONTHS, DOW, PRI, PNAME, HEX, IMG, LONG, LONGW, SHORT,
@@ -23,6 +25,7 @@ const RELS = ['Friend', 'Sibling', 'Parent', 'Boyfriend', 'Girlfriend', 'Relativ
 const NUDGES = ['Did you finish it? 👀', 'You got this! 💪', "Let's study together 📚", "Don't forget the deadline ⏰", 'Good luck! 🍀'];
 const QUIET = ['dnd', 'sleeping']; // statuses that hold nudges and pop-ups
 const PAGE = 12, DPAGE = 6, FPAGE = 8, MAXF = 7, ARCH_DAYS = 7;
+let folders = null, love = null; // Portfolio + Love pages (set up after the api exists)
 const F0 = { types: [], pri: [], from: '', to: '', state: 'all', src: [] };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -30,13 +33,13 @@ const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 // State
 const ui = load('doo.ui', {});
 const S = {
-  sec: ['calendar', 'friends'].includes(ui.sec) ? ui.sec : 'tasks', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
+  sec: ['calendar', 'friends', 'portfolio', 'love'].includes(ui.sec) ? ui.sec : 'tasks', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
   sort: ui.sort === 'asc' ? 'asc' : 'desc', tview: !!ui.tview, wk: 0, dd: T.today,
-  nmin: !!ui.nmin, cview: ['week', 'year'].includes(ui.cview) ? ui.cview : 'month', cw: weekOf(T.today)[0],
+  nmin: !!ui.nmin, hmin: !!ui.hmin, cview: ['week', 'year'].includes(ui.cview) ? ui.cview : 'month', cw: weekOf(T.today)[0],
   y: T.today.getFullYear(), m: T.today.getMonth(), yy: T.today.getFullYear(), cy: T.today.getFullYear(), cm: T.today.getMonth(),
   page: 1, fpage: 1, tasks: [], soc: null, edit: null, det: null, user: null, fr: null, flt: { ...F0, ...load('doo.flt', {}) },
 };
-const saveUI = () => keep('doo.ui', { sec: S.sec, range: S.range, sort: S.sort, tview: S.tview, cview: S.cview, nmin: S.nmin });
+const saveUI = () => keep('doo.ui', { sec: S.sec, range: S.range, sort: S.sort, tview: S.tview, cview: S.cview, nmin: S.nmin, hmin: S.hmin });
 
 const grid = $('#grid'), cal = $('#calGrid'), form = $('#itemForm'), F = form.elements;
 const itemDlg = $('#itemDlg'), detDlg = $('#detDlg'), frDlg = $('#frDlg'), fltDlg = $('#fltDlg'), picDlg = $('#picDlg'), pwDlg = $('#pwDlg'), unDlg = $('#unDlg');
@@ -132,7 +135,8 @@ const waitFor = (fn, ms = 4000) => new Promise(res => { const t0 = Date.now(); (
 function setSec(sec) {
   S.sec = sec; saveUI();
   $$('.sec').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === sec));
-  for (const s of ['tasks', 'calendar', 'friends']) $('#' + s).hidden = sec !== s;
+  for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love']) $('#' + s).hidden = sec !== s;
+  if (sec !== 'portfolio') folders?.reset();
   scrollTo(0, 0);
   render();
 }
@@ -195,7 +199,9 @@ function syncPicks() {
 function render() {
   const on = fOn();
   $('#fDot').hidden = !on; $('#fBar').hidden = !on; $('#fBarC').hidden = !on;
-  S.sec === 'tasks' ? renderTasks() : S.sec === 'calendar' ? renderCal() : renderFriends();
+  if (S.sec === 'tasks') renderTasks(); else if (S.sec === 'calendar') renderCal(); else if (S.sec === 'friends') renderFriends();
+  else if (S.sec === 'portfolio') folders?.render(); else love?.render();
+  if (S.sec !== 'love') love?.render(); // keeps the partner's page listener in step even when the page is closed
   sb.render();
 }
 
@@ -395,9 +401,9 @@ function dcard({ o, d, done }) {
       + '</div>'
     : `<button class="btn wide" data-copy="${esc(k)}">Copy to my tasks</button>`;
   return `<article class="dcard${done ? ' is-done' : ''}">${top}${origin}
-<h3>${esc(t.name)}${done ? ' <span class="tag ok in"><svg><use href="#i-check"/></svg>Done</span>' : ''}</h3>${prog}<p>Type: ${chip}</p><p>Location: ${esc(t.location) || '—'}</p>
-<p>Due Date: ${d ? fmt(d, LONG) : 'None'}${t.time ? ' · ' + fmtTime(t.time) : ''}${t.dur ? ' · ' + durText(t.dur) : ''}</p><p>Repeat: ${repLabel(t)}</p>
-<p>Priority: ${PNAME[prio(t, d)]}${t.priority ? '' : ' (auto)'}${t.escalate && PRI[t.priority] > 1 ? ' · turns High 1 day before due' : ''}</p>${mk ? '' : '<p class="ev-note">📅 Event · nothing to mark as done</p>'}
+<h3>${esc(t.name)}${done ? ' <span class="tag ok in"><svg><use href="#i-check"/></svg>Done</span>' : ''}</h3>${folders?.badge(t) || ''}${prog}<p>Type: ${chip}</p><p>Location: ${esc(t.location) || '—'}</p>
+<p>Deadline: ${d ? fmt(d, LONG) : 'None'}${t.time ? ' · ' + fmtTime(t.time) : ''}${t.dur ? ' · ' + durText(t.dur) : ''}</p><p>Repeat: ${repLabel(t)}</p>
+<p>Priority: ${PNAME[prio(t, d)]}${t.priority ? '' : ' (auto)'}${t.escalate && PRI[t.priority] > 1 ? ' · turns High 1 day before the deadline' : ''}</p>${mk ? '' : '<p class="ev-note">📅 Event · nothing to mark as done</p>'}
 ${t.focus ? `<p>Focused: ${mins(t.focus)} ⏱</p>` : ''}
 ${subs ? `<p>Subtasks: ${(t.subs || []).filter(s => s.done).length}/${t.subs.length}</p><ul class="subl">${subs}</ul>` : ''}
 <p>Notes:${notes.length ? '' : ' —'}</p>${notes.length ? `<ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
@@ -619,11 +625,29 @@ function openForm(o = null, date = '', opts = {}) {
   $$('#dayPick [data-dw]').forEach(b => b.setAttribute('aria-pressed', String((v.days || []).includes(+b.dataset.dw))));
   setDue(t ? t.due || '' : v.due || date); setTime(v.time || ''); setUntil(v.until || '');
   shareSel = new Set(t ? others(t) : opts.share || []); renderShare(t);
+  F.folder.innerHTML = folders.options(v.folder || ''); F.folder.value = folders.byId(v.folder) ? v.folder : '';
   subEd = (v.subs || []).map(s => ({ ...s })); renderSubEd();
   fileEd = { keep: [...(v.files || [])], add: [] }; renderFiles();
   $$('.f', form).forEach(el => el.classList.remove('bad'));
-  syncType(); syncRepeat(); show(itemDlg);
+  syncType(); syncRepeat();
+  // Extra fields stay folded unless something in them is already filled in (or a share/folder was preset)
+  setMore(moreCount() > 0 && !!(t || opts.share?.length || opts.preset?.folder));
+  show(itemDlg);
 }
+// "More options": location, duration, folder, sharing, subtasks, notes, links, files
+const moreCount = () => [F.folder.value, F.location.value.trim(), F.dur.value, !F.markable.checked, shareSel.size, subEd.length, F.notes.value.trim(), F.links.value.trim(), fileEd.keep.length + fileEd.add.length].filter(Boolean).length;
+function setMore(open) {
+  $('#moreBox').hidden = !open; $('#moreT').setAttribute('aria-expanded', String(open));
+  const n = moreCount(); $('#moreN').textContent = !open && n ? `${n} filled` : '';
+}
+$('#moreT').onclick = () => setMore($('#moreBox').hidden);
+// Picking a shared folder offers its members as the task's share list
+F.folder.addEventListener('change', () => {
+  const f = folders.byId(F.folder.value), add = (f?.members || []).filter(m => m !== S.user?.uid && isFriend(m) && !shareSel.has(m));
+  if (!add.length || !social.on) return;
+  add.slice(0, Math.max(0, MAXF - shareSel.size)).forEach(m => shareSel.add(m)); renderShare(S.edit?.t);
+  toast(`Shared with the folder's members: ${add.map(fname).join(', ')}`);
+});
 const REP_OK = ['never', 'daily', 'weekly', 'monthly', 'yearly', 'days', 'custom'];
 // Build a full task from fields (quick add, birthday shortcut, imports)
 function newTask(f) {
@@ -679,7 +703,7 @@ form.addEventListener('submit', async e => {
     priority: F.priority.value, escalate: PRI[F.priority.value] > 1 && F.escalate.checked, event, eventName, eventColor, markable: F.markable.checked,
     notes: F.notes.value.trim(), subs: subEd.filter(s => s.text.trim()).map(s => ({ id: s.id, text: s.text.trim().slice(0, 120), done: !!s.done, who: s.who || '' })),
     links: [...new Set(F.links.value.split(/\s*\n\s*/).map(safeUrl).filter(Boolean))].slice(0, 10),
-    files: [...fileEd.keep, ...fileEd.add.map(({ data, ...m }) => m)], focus: prev?.focus || 0,
+    files: [...fileEd.keep, ...fileEd.add.map(({ data, ...m }) => m)], focus: prev?.focus || 0, folder: folders.byId(F.folder.value) ? F.folder.value : '',
     created: prev?.created || now, updated: now,
     done: !!prev?.done, doneOn: prev?.doneOn || [], doneFrom: prev?.doneFrom || '', doneTs: prev?.doneTs || 0, archived: !!prev?.archived,
   };
@@ -1051,6 +1075,15 @@ function setNav(min) {
   b.setAttribute('aria-label', min ? 'Show navigation bar' : 'Minimize navigation bar'); b.title = min ? 'Show' : 'Minimize';
 }
 setNav(S.nmin);
+const hdr = $('.hdr');
+function setHdr(min) {
+  S.hmin = min; saveUI();
+  hdr.classList.toggle('mini', min); document.body.classList.toggle('hdr-mini', min);
+  const b = $('#hdrMin'); b.setAttribute('aria-expanded', String(!min));
+  b.setAttribute('aria-label', min ? 'Show top bar' : 'Minimize top bar'); b.title = min ? 'Show' : 'Minimize';
+}
+setHdr(S.hmin);
+$('#hdrMin').addEventListener('click', e => { e.stopPropagation(); setHdr(!S.hmin); });
 $('#navMin').addEventListener('click', e => { e.stopPropagation(); setNav(!S.nmin); });
 bnav.addEventListener('click', e => { if (S.nmin && !e.target.closest('#navMin')) setNav(false); });
 {
@@ -1322,8 +1355,8 @@ $('#unForm').addEventListener('submit', e => {
 const THEMES = [...$$('#themeSel option')].map(o => o.value), STYLES = [...$$('#styleSel option')].map(o => o.value);
 const ANIM = ['starry', 'sakura', 'waves', 'bamboo', 'christmas', 'hearts', 'kisses', 'sunny', 'rainy', 'moody'];
 // Animated themes draw into a fixed layer behind the sections (seeded, so it looks the same on every open)
-function bgfx(t) {
-  const old = $('main .bgfx'); if (old) old.outerHTML = '';
+function bgfx(t, host = $('main'), small = false) {
+  const old = host.querySelector(':scope > .bgfx'); if (old) old.outerHTML = '';
   if (!ANIM.includes(t)) return;
   let s = 7; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
   const i = (cls, st, txt = '') => `<i class="${cls}" style="${st}">${txt}</i>`, P = n => (r() * n).toFixed(1);
@@ -1345,7 +1378,7 @@ function bgfx(t) {
   if (t === 'sunny') { h += i('sun', ''); for (let k = 0; k < 9; k++) h += i('mote', `left:${P(100)}%;top:${P(100)}%;--s:${(3 + r() * 4).toFixed(1)}px;--t:${(5 + r() * 5).toFixed(1)}s;--d:-${P(8)}s`); }
   if (t === 'rainy') for (let k = 0; k < 36; k++) h += i('rain', `left:${(r() * 130).toFixed(1)}%;--t:${(.7 + r() * .6).toFixed(2)}s;--d:-${P(2)}s`);
   if (t === 'moody') for (let k = 0; k < 5; k++) h += i('fog', `left:${(r() * 80 - 10).toFixed(1)}%;top:${(10 + r() * 75).toFixed(1)}%;--w:${(240 + r() * 220).toFixed(0)}px;--t:${(18 + r() * 14).toFixed(1)}s;--d:-${P(20)}s`);
-  $('main').insertAdjacentHTML('afterbegin', `<div class="bgfx" aria-hidden="true">${h}</div>`);
+  host.insertAdjacentHTML('afterbegin', `<div class="bgfx${small ? ' in' : ''}" aria-hidden="true">${h}</div>`);
 }
 function setTheme(t) {
   if (!THEMES.includes(t)) t = 'default';
@@ -1392,7 +1425,7 @@ async function enter(user) {
 }
 async function signOut() {
   for (const d of $$('dialog[open]')) d.close();
-  sb.close(); plan.compare(null); store.reset(); social.stop();
+  sb.close(); plan.compare(null); store.reset(); social.stop(); love.stop(); folders.reset();
   try { await auth.logout(); } catch (e) { console.warn(e); }
   S.user = null; inNow = null; authForm.reset(); setMode('login'); setAuth('out'); toast('Signed out');
 }
@@ -1481,7 +1514,7 @@ function logFocus(min, id) {
 // Feature modules
 const api = {
   S, pool, archived, keyOf, byKey, byId, items, fPass, fSpan, setFilters, openTask, openDay, askDone, goDay, signOut, toast, oops, render, setSec,
-  saveTask, setArchived, delTask, openForm, newTask, fname, isFriend, circles, show, close, busy, logFocus, autoStatus, notify, others, renderTasks,
+  saveTask, setArchived, delTask, openForm, newTask, fname, isFriend, circles, show, close, busy, logFocus, autoStatus, notify, others, renderTasks, bgfx,
   setShow: (fid, show) => saveNote(fid, { show }, show ? `Showing ${fname(fid)}'s tasks` : `${fname(fid)}'s tasks hidden`),
   quiet: () => QUIET.includes(S.user?.status),
   openSession: () => people.openSession(),
@@ -1492,6 +1525,8 @@ api.sb = sb;
 const plan = initPlan(api);
 const people = initPeople(api);
 const counters = initCounters(api);
+folders = initFolders(api);
+love = initLove(api);
 
 // Boot
 setTheme(document.documentElement.dataset.theme || 'default');
@@ -1508,6 +1543,8 @@ social.subscribe(st => {
   if (st?.me && S.user) { S.user = { ...S.user, ...st.me }; renderMe(); greet(); }
   const n = st ? [...st.friends.values()].filter(f => f.status === 'incoming').length : 0;
   $('#reqN').hidden = !n; $('#reqN').textContent = n;
+  const lv = st ? (st.love || []).filter(p => p.by !== S.user?.uid && !p.ok?.[S.user?.uid]).length : 0; // partner invites waiting
+  $('#lvN').hidden = !lv; $('#lvN').textContent = lv;
   renderNav();
   render(); if (S.det && detDlg.open) renderDet();
   people.onSocial(); counters.onSocial();

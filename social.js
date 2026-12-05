@@ -13,6 +13,9 @@
 //   reports/{id}                from, about, reason, text, at
 //   counters/{id}               owner, friend, members[] (owner only, or both = shared), kind, since, label, emoji, style,
 //                               monthsary, memories[], theme, photo, avatars, effect, fxEmoji, updated, by
+//   folders/{id}                owner, members[] (owner only, or shared with friends), name, theme, at, updated
+//   love/{pairId}               members[2], by, ok{uid: true}, at   (pairId = the two uids sorted, joined by _)
+//   love/{pairId}/items/{id}    kind, title, date, note, rating, status, url, photo, by, at
 import { cleanProfile } from './auth.js';
 import { descId } from './util.js';
 
@@ -21,7 +24,7 @@ let F, db, me, st = null, queued = false;
 const watched = new Set(); // friends whose tasks are loaded for calendar compare
 const blank = () => ({
   friends: new Map(), notes: new Map(), profiles: new Map(), inbound: new Map(), ftasks: new Map(), shared: [], nudges: [], me: null,
-  acts: new Map(), sessions: [], blocked: new Set(), counters: [], ctrReady: false,
+  acts: new Map(), sessions: [], blocked: new Set(), counters: [], ctrReady: false, folders: [], love: [],
 });
 const emit = () => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f(st)); }); };
 const ref = (...p) => F.doc(db, ...p);
@@ -44,11 +47,13 @@ const byCat = (c, q) => (c.includes('*') ? q : F.query(q, F.where('cat', 'in', c
 // Keep listeners in step with friends, sharing, Set-task and session members
 function sync() {
   if (!st) return;
-  const keep = new Set(['f', 'n', 's', 'me', 'z', 'ss', 'b', 'ct', 'a:' + me]);
+  const keep = new Set(['f', 'n', 's', 'me', 'z', 'ss', 'b', 'ct', 'fd', 'lv', 'a:' + me]);
   const people = new Set();
   st.shared.forEach(t => (t.members || []).forEach(m => people.add(m)));
   st.sessions.forEach(x => (x.members || []).forEach(m => people.add(m)));
   st.counters.forEach(x => [x.owner, x.friend].forEach(m => m && people.add(m)));
+  st.folders.forEach(x => (x.members || []).forEach(m => people.add(m)));
+  st.love.forEach(x => (x.members || []).forEach(m => people.add(m)));
   people.forEach(m => { if (m !== me) { keep.add('p:' + m); prof(m); } });
   for (const [fid, f] of st.friends) {
     keep.add('p:' + fid); prof(fid);
@@ -88,6 +93,8 @@ export const social = {
     listen('z', col('users', me, 'nudges'), s => { st.nudges = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at); emit(); });
     listen('b', col('users', me, 'blocked'), s => { st.blocked = new Set(s.docs.map(d => d.id)); emit(); });
     listen('ct', F.query(col('counters'), F.where('members', 'array-contains', me)), s => { st.counters = s.docs.map(d => ({ ...d.data(), id: d.id })); st.ctrReady = true; sync(); });
+    listen('fd', F.query(col('folders'), F.where('members', 'array-contains', me)), s => { st.folders = s.docs.map(d => ({ ...d.data(), id: d.id })); sync(); });
+    listen('lv', F.query(col('love'), F.where('members', 'array-contains', me)), s => { st.love = s.docs.map(d => ({ ...d.data(), id: d.id })); sync(); });
     listen('a:' + me, F.query(col('users', me, 'activity'), F.limit(15)), s => { st.acts.set(me, s.docs.map(d => ({ id: d.id, owner: me, ...d.data() }))); emit(); });
   },
   stop(silent) { L.forEach(u => u()); L.clear(); st = null; watched.clear(); if (!silent) emit(); },
@@ -168,6 +175,19 @@ export const social = {
   putCounter: c => { const { id, ...rest } = c; return F.setDoc(ref('counters', id), { ...rest, updated: Date.now(), by: me }); },
   delCounter: id => F.deleteDoc(ref('counters', id)),
   leaveCounter: c => F.updateDoc(ref('counters', c.id), { members: [c.owner], updated: Date.now(), by: me }),
+
+  // Portfolio folders (private, or shared with friends: all members edit, the owner shares and deletes)
+  putFolder: f => { const { id, ...rest } = f; return F.setDoc(ref('folders', id), { ...rest, updated: Date.now() }); },
+  delFolder: id => F.deleteDoc(ref('folders', id)),
+  leaveFolder: f => F.updateDoc(ref('folders', f.id), { members: F.arrayRemove(me), updated: Date.now() }),
+
+  // Love page: one per pair, active once both accepted
+  askLove: fid => { const id = [me, fid].sort().join('_'); return F.setDoc(ref('love', id), { members: [me, fid].sort(), by: me, ok: { [me]: true }, at: Date.now() }); },
+  acceptLove: id => F.updateDoc(ref('love', id), { ['ok.' + me]: true }),
+  endLove: id => F.deleteDoc(ref('love', id)),
+  loveItems: (id, cb) => F.onSnapshot(col('love', id, 'items'), s => cb(s.docs.map(d => ({ ...d.data(), id: d.id }))), warn),
+  putLoveItem: (lid, x) => { const { id, ...rest } = x; return F.setDoc(ref('love', lid, 'items', id), rest); },
+  delLoveItem: (lid, id) => F.deleteDoc(ref('love', lid, 'items', id)),
 
   // Calendar subscription token
   feed: async () => (await F.getDoc(ref('users', me, 'meta', 'feed'))).data()?.token || '',

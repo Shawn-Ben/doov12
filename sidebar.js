@@ -36,6 +36,8 @@ export function initSidebar(api) {
   // Section order (drag & drop)
   const body = $('.sp-body'), order = load('doo.spo', []);
   order.forEach(k => { const s = body.querySelector(`.sps[data-s="${k}"]`); if (s) body.appendChild(s); });
+  // Sections added after the order was saved go back under Upcoming deadlines
+  if (order.length && !order.includes('cd')) body.querySelector('.sps[data-s="up"]')?.after(body.querySelector('.sps[data-s="cd"]'));
   const saveOrder = () => keep('doo.spo', $$('.sps', body).map(s => s.dataset.s));
   const slide = (el, dy) => { el.style.transition = 'none'; el.style.transform = `translateY(${dy}px)`; requestAnimationFrame(() => { el.style.transition = 'transform .2s var(--ease)'; el.style.transform = ''; }); };
   const visible = el => el && !el.hidden;
@@ -185,6 +187,34 @@ export function initSidebar(api) {
       : '<p class="hint left">Nothing overdue 👍</p>';
   }
 
+  // Countdowns: the user's own events / days / activities (kept in prefs, so they follow the account)
+  const cds = () => (store.prefs.cds || []).filter(c => /^\d{4}-\d{2}-\d{2}$/.test(c.date));
+  function renderCd() {
+    const list = cds().map(c => ({ ...c, n: diff(parse(c.date), T.today) }))
+      .sort((a, b) => (a.n < 0) - (b.n < 0) || (a.n < 0 ? b.n - a.n : a.n - b.n));
+    $('#spCd').innerHTML = list.length ? list.map(c => `<div class="cd-row${c.n < 0 ? ' past' : c.n === 0 ? ' now' : ''}"><span class="cd-e" aria-hidden="true">${esc(c.emoji || '⏳')}</span>`
+      + `<span class="cd-t"><b>${esc(c.name)}</b><small>${esc(fmt(parse(c.date), { weekday: 'short', month: 'short', day: 'numeric', year: parse(c.date).getFullYear() === T.today.getFullYear() ? undefined : 'numeric' }))}</small></span>`
+      + `<b class="cd-n">${c.n > 0 ? `${c.n.toLocaleString('en-US')}<small>day${c.n === 1 ? '' : 's'} left</small>` : c.n === 0 ? 'Today! 🎉' : `<small>${(-c.n).toLocaleString('en-US')} day${c.n === -1 ? '' : 's'} ago</small>`}</b>`
+      + `<button class="ic x" type="button" data-cdx="${esc(c.id)}" aria-label="Delete countdown ${esc(c.name)}">&times;</button></div>`).join('')
+      : '<p class="hint left">Count down to anything: a trip, an exam, a concert…</p>';
+  }
+  if (!$('#cdAddD').value) $('#cdAddD').value = ymd(addD(T.today, 7));
+  $('#cdAddF').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('#cdAddN').value.trim().slice(0, 40), date = $('#cdAddD').value;
+    if (!name) return $('#cdAddN').focus();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return $('#cdAddD').focus();
+    const emoji = [...$('#cdAddE').value.trim()].slice(0, 2).join('') || '⏳';
+    store.setPrefs({ cds: [...(store.prefs.cds || []), { id: Date.now().toString(36), name, emoji, date }].slice(-30) });
+    $('#cdAddN').value = ''; $('#cdAddE').value = ''; $('#cdAddD').value = ymd(addD(T.today, 7));
+    api.toast(`Counting down to ${name}`);
+  });
+  $('#spCd').addEventListener('click', e => {
+    const b = e.target.closest('[data-cdx]'); if (!b) return;
+    const c = cds().find(x => x.id === b.dataset.cdx); if (!c || !confirm(`Delete the countdown to "${c.name}"?`)) return;
+    store.setPrefs({ cds: (store.prefs.cds || []).filter(x => x.id !== c.id) });
+  });
+
   // Friends quick list
   $('#spFr').addEventListener('click', e => { const b = e.target.closest('[data-fid]'); if (b) api.setShow(b.dataset.fid, b.getAttribute('aria-pressed') !== 'true'); });
   function renderFriends() {
@@ -307,7 +337,7 @@ export function initSidebar(api) {
 
   function render() {
     if (!isOpen() && sp.hidden) return;
-    renderSearch(); renderProgress(); renderStats(); renderMini(); renderFilters(); renderDue(); renderArch(); renderFriends(); renderTimerExtras(); drawTimer();
+    renderSearch(); renderProgress(); renderStats(); renderMini(); renderFilters(); renderDue(); renderCd(); renderArch(); renderFriends(); renderTimerExtras(); drawTimer();
   }
   return { render, open, close, isOpen: () => !sp.hidden, joinSession, session: () => (tm.sid && tm.running ? tm : null) };
 }

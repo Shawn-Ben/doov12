@@ -155,6 +155,48 @@ service cloud.firestore {
         && (resource.data.by == me() || resource.data.endAt < request.time.toMillis());
     }
 
+    // Portfolio folders: private (members = [owner]) or shared with friends. Members edit; only the owner
+    // changes who's in it or deletes it; other members can leave.
+    match /folders/{id} {
+      function okFolder(d) {
+        return d.owner is string && d.members is list && d.owner in d.members
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 40
+          && (!('theme' in d) || (d.theme is string && d.theme.size() <= 20));
+      }
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn() && request.resource.data.owner == me() && okFolder(request.resource.data)
+        && (request.resource.data.members == [me()] || okMembers(request.resource.data.members));
+      allow update: if signedIn() && me() in resource.data.members && okFolder(request.resource.data)
+        && request.resource.data.owner == resource.data.owner && (
+          request.resource.data.members == resource.data.members
+          || (resource.data.owner == me() && (request.resource.data.members == [me()] || okMembers(request.resource.data.members)))
+          || (request.resource.data.members == resource.data.members.removeAll([me()])
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updated'])));
+      allow delete: if signedIn() && resource.data.owner == me();
+    }
+
+    // Love page: one per pair of friends (id = both uids sorted). The asker creates it; the partner can only accept.
+    function lpath(id) { return /databases/$(database)/documents/love/$(id); }
+    function inLove(id) { return exists(lpath(id)) && me() in get(lpath(id)).data.members; }
+    match /love/{id} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn() && request.resource.data.by == me() && request.resource.data.members.size() == 2
+        && okMembers(request.resource.data.members) && request.resource.data.ok.keys().hasOnly([me()])
+        && id == request.resource.data.members[0] + '_' + request.resource.data.members[1];
+      allow update: if signedIn() && me() in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok'])
+        && request.resource.data.ok.diff(resource.data.ok).affectedKeys().hasOnly([me()]);
+      allow delete: if signedIn() && me() in resource.data.members;
+
+      match /items/{iid} {
+        allow read, delete: if signedIn() && inLove(id);
+        allow create, update: if signedIn() && inLove(id)
+          && request.resource.data.kind in ['movie', 'date', 'idea', 'link']
+          && request.resource.data.title is string && request.resource.data.title.size() <= 120
+          && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() < 400000));
+      }
+    }
+
     // Day counters about a friend: private (members = [owner]) or shared (members = [owner, friend]).
     // Shared counters can be edited by both; only the owner shares or deletes; the friend can leave.
     match /counters/{id} {
