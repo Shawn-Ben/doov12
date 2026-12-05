@@ -892,3 +892,11 @@ button.ctr-card:hover{filter:brightness(1.04)}button.ctr-card:active{transform:s
 #splash .loop{opacity:0}
 #splash.looping .intro{opacity:0}#splash.looping .loop{opacity:1} /* same framing: swap instantly */
 #splash.out{opacity:0;pointer-events:none}
+/* Pull to refresh (ptr.js) */
+#ptr{--d:0px;--p:0;position:fixed;left:50%;top:calc(env(safe-area-inset-top) - 44px);z-index:9000;width:40px;height:40px;margin-left:-20px;border-radius:50%;display:grid;place-items:center;background:var(--toast);color:var(--toast-ink);box-shadow:0 4px 14px rgba(0,0,0,.28);pointer-events:none;opacity:var(--p);transform:translateY(var(--d)) scale(calc(.6 + var(--p) * .4))}
+#ptr.back{transition:transform .25s var(--ease),opacity .25s}
+#ptr svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;transform:rotate(calc(var(--d) * 3));opacity:.55;transition:opacity .15s}
+#ptr circle{fill:currentColor}
+#ptr.go svg,#ptr.spin svg{opacity:1}
+#ptr.spin svg{animation:ptrSpin .8s linear infinite}
+@keyframes ptrSpin{to{transform:rotate(360deg)}}

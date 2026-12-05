@@ -5,6 +5,7 @@ import { initSidebar } from './sidebar.js';
 import { initPlan } from './plan.js';
 import { initPeople } from './people.js';
 import { initCounters } from './counters.js';
+import './ptr.js';
 import { pushState, enablePush, disablePush, refreshPush, notify, localNote } from './push.js';
 import {
   $, $$, TYPES, EVENTS, EVC, STATUS, STEMO, stText, MONTHS, DOW, PRI, PNAME, HEX, IMG, LONG, LONGW, SHORT,

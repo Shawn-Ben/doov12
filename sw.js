@@ -1,6 +1,6 @@
 // Bukas service worker: app shell precache + stale-while-revalidate, push notifications. Bump VERSION on each deploy.
-const VERSION = 'doo-v21';
-const SHELL = ['./', 'styles.css', 'app.js', 'store.js', 'auth.js', 'social.js', 'util.js', 'sidebar.js', 'plan.js', 'people.js', 'counters.js', 'quick.js', 'ics.js', 'push.js',
+const VERSION = 'doo-v22';
+const SHELL = ['./', 'styles.css', 'app.js', 'store.js', 'auth.js', 'social.js', 'util.js', 'sidebar.js', 'plan.js', 'people.js', 'counters.js', 'quick.js', 'ics.js', 'push.js', 'ptr.js',
   'firebase-config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

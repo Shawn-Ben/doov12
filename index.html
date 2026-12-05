@@ -49,7 +49,8 @@
     new MutationObserver(function () { if (ready()) hide(); }).observe(document.body, { attributes: true, attributeFilter: ['data-auth'] });
     setTimeout(hide, 15000); // safety net
   }
-  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { s.remove(); return; }
+  var ptr = false; try { ptr = sessionStorage.getItem('bukas.ptr'); sessionStorage.removeItem('bukas.ptr'); } catch (e) {}
+  if (ptr || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { s.remove(); return; } // pull-to-refresh reload: no splash
   intro.addEventListener('timeupdate', function () { // still loading halfway through: fetch the loop now
     if (intro.currentTime > 0.8 && !ready() && loop.preload !== 'auto') { loop.preload = 'auto'; loop.load(); }
   });
