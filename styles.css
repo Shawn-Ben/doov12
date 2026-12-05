@@ -1254,3 +1254,17 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .sps-t>.spx{flex:none}.sps-t>:is(.sps-h,.sbox){flex:1;min-width:0}
 #tmMode{gap:6px;padding:4px 0}#tmMode button{font-size:15px;padding:.55em .2em}
 @media (max-width:560px){.pf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}.pf-card{height:150px}.pf-front{inset:40px 0 0;padding:12px}.pf-paper{height:56px}}
+/* Love folders: vertical list with pages */
+.lv-fl{display:flex;flex-direction:column;gap:6px}
+.lv-frow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:inherit;font:inherit;text-align:left;cursor:pointer;box-shadow:none!important}
+.lv-frow b{flex:1;min-width:0;overflow-wrap:anywhere}
+.lv-frow small{opacity:.65;font-size:.82em;white-space:nowrap}
+.lv-frow i{font-style:normal;font-size:1.3em;opacity:.6}
+.lv-frow:hover{background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.lv-fic{position:relative;flex:none;width:24px;height:17px;margin-top:4px;border-radius:2px 4px 4px 4px;background:#F06292}
+.lv-fic::before{content:'';position:absolute;left:0;top:-4px;width:11px;height:5px;border-radius:3px 3px 0 0;background:inherit}
+.lv-fhead{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:color-mix(in srgb,#F06292 16%,transparent)}
+.lv-fhead b{flex:1;min-width:0;overflow-wrap:anywhere}
+.lv-pg{display:flex;align-items:center;justify-content:center;gap:12px;font-size:.9em}
+.lv-pg .ic[disabled]{opacity:.35}
+.lv-fnew{align-self:flex-start;padding:6px 12px;border:1.5px dashed color-mix(in srgb,var(--ink) 40%,transparent);border-radius:10px;background:none;color:inherit;font:inherit;font-size:.88em;cursor:pointer;box-shadow:none!important}

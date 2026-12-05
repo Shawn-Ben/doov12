@@ -20,7 +20,9 @@ export function initLove(api) {
   const fsel = { movie: '', date: '', idea: '', link: '' }; // open folder in each card ('' = all)
   // Folders are items too (kind 'folder', sec = the card they belong to); other items point at one with "folder"
   const folders = k => items.filter(x => x.kind === 'folder' && x.sec === k).sort((a, b) => a.at - b.at);
-  const inF = (k, x) => !fsel[k] || x.folder === fsel[k];
+  const fpage = { movie: 0, date: 0, idea: 0, link: 0 }, FPER = 4; // folder list pages
+  // Inside a folder: its items. Outside: only items that aren't in a folder (folders are listed above them).
+  const inF = (k, x) => (fsel[k] ? x.folder === fsel[k] : !x.folder || !folders(k).some(f => f.id === x.folder));
 
   const pairs = () => social.s?.love || [];
   const active = () => pairs().find(p => p.members.every(m => p.ok?.[m]));
@@ -48,13 +50,20 @@ export function initLove(api) {
     const movies = by('movie').filter(x => (x.status || 'seen') === mvTab).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.at - a.at);
     const dates = by('date').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const ideas = by('idea').sort((a, b) => a.at - b.at), links = by('link').sort((a, b) => a.at - b.at);
-    const fRow = k => `<div class="lv-fds" role="group" aria-label="Folders"><button type="button" class="lv-fd${fsel[k] ? '' : ' on'}" data-fsel="" data-sec="${k}">All</button>`
-      + folders(k).map(f => { const on = fsel[k] === f.id, n = items.filter(x => x.folder === f.id).length;
-        return `<button type="button" class="lv-fd${on ? ' on' : ''}" data-fsel="${esc(f.id)}" data-sec="${k}"${on ? ' title="Tap again to rename or delete"' : ''}>${esc(f.title)} <small>${n}</small>${on ? '<i aria-hidden="true">✎</i>' : ''}</button>`; }).join('')
-      + `<button type="button" class="lv-fd new" data-fnew="${k}" aria-label="New folder">＋ Folder</button></div>`;
+    // Folders: a vertical list with pages; tapping one opens it (back arrow + name + edit)
+    const fRow = k => {
+      const fs = folders(k), open = fsel[k] && fs.find(f => f.id === fsel[k]);
+      if (open) return `<div class="lv-fhead"><button type="button" class="ic" data-fsel="" data-sec="${k}" aria-label="Back to all folders">&lsaquo;</button><span class="lv-fic" aria-hidden="true"></span><b>${esc(open.title)}</b><button type="button" class="ic" data-fed="${esc(open.id)}" aria-label="Rename or delete ${esc(open.title)}">✎</button></div>`;
+      const pages = Math.max(1, Math.ceil(fs.length / FPER)); fpage[k] = Math.min(fpage[k], pages - 1);
+      const shown = fs.slice(fpage[k] * FPER, fpage[k] * FPER + FPER);
+      return `<div class="lv-fl">${shown.map(f => { const n = items.filter(x => x.folder === f.id).length;
+          return `<button type="button" class="lv-frow" data-fsel="${esc(f.id)}" data-sec="${k}"><span class="lv-fic" aria-hidden="true"></span><b>${esc(f.title)}</b><small>${n} item${n === 1 ? '' : 's'}</small><i aria-hidden="true">&rsaquo;</i></button>`; }).join('')}
+        ${pages > 1 ? `<div class="lv-pg"><button type="button" class="ic" data-fpg="${k}" data-d="-1" aria-label="Previous folders"${fpage[k] ? '' : ' disabled'}>&lsaquo;</button><span>${fpage[k] + 1} / ${pages}</span><button type="button" class="ic" data-fpg="${k}" data-d="1" aria-label="More folders"${fpage[k] < pages - 1 ? '' : ' disabled'}>&rsaquo;</button></div>` : ''}
+        <button type="button" class="lv-fnew" data-fnew="${k}">＋ New folder</button></div>`;
+    };
     const card = (k, body, extra = '') => `<section class="lv-card" data-kind="${k}"><div class="lv-ct"><h3>${KIND[k].i} ${KIND[k].t}</h3><button class="ic lv-add" data-add="${k}" aria-label="${KIND[k].add}">＋</button></div>${extra}${fRow(k)}${body}</section>`;
     const none0 = t => `<p class="lv-none">${t}</p>`;
-    const none = t => none0(t); const noneIn = (k, t) => none0(fsel[k] ? 'This folder is empty. Tap ＋ to add here.' : t);
+    const none = t => none0(t); const noneIn = (k, t) => (fsel[k] ? none0('This folder is empty. Tap ＋ to add here.') : folders(k).length ? '' : none0(t));
     view.innerHTML = `<div class="lv-head">${HEARTS}<h2>You &amp; ${esc(pt.name)}</h2><span class="lv-avs">${avS(S.user)}${avS(pt)}</span></div>
       <div class="lv-grid">
       ${card('movie', movies.length ? `<ul class="lv-list">${movies.map(x => `<li><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b><small>${mvTab === 'seen' ? (x.rating ? '❤️'.repeat(x.rating) + ' · ' : '') + (x.date ? fmt(parse(x.date), { month: 'short', day: 'numeric', year: 'numeric' }) : '') : 'Want to watch'}</small></button></li>`).join('')}</ul>` : noneIn('movie', mvTab === 'seen' ? 'Nothing logged yet. Movie night? 🍿' : 'Add movies you both want to see.'),
@@ -100,7 +109,9 @@ export function initLove(api) {
     }
     const mv = t.closest('[data-mv]'); if (mv) { mvTab = mv.dataset.mv; return render(); }
     const fs = t.closest('[data-fsel]');
-    if (fs) { const k = fs.dataset.sec, id = fs.dataset.fsel; if (id && fsel[k] === id) return edit('folder', items.find(x => x.id === id), k); fsel[k] = id; pick = null; return render(); }
+    if (fs) { fsel[fs.dataset.sec] = fs.dataset.fsel; pick = null; return render(); }
+    const fe = t.closest('[data-fed]'); if (fe) { const f = items.find(x => x.id === fe.dataset.fed); if (f) edit('folder', f); return; }
+    const pg = t.closest('[data-fpg]'); if (pg) { fpage[pg.dataset.fpg] += +pg.dataset.d; return render(); }
     const fn = t.closest('[data-fnew]'); if (fn) return edit('folder', null, fn.dataset.fnew);
     const add = t.closest('[data-add]'); if (add) return edit(add.dataset.add);
     const it = t.closest('[data-it]'); if (it) return edit(null, items.find(x => x.id === it.dataset.it));
