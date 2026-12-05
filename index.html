@@ -359,6 +359,7 @@
     <button type="button" class="more-t" id="moreT" aria-expanded="false" aria-controls="moreBox"><span>More options</span><small id="moreN"></small><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
     <div class="more-b" id="moreBox" hidden>
       <select class="f" name="folder" id="fFolder" aria-label="Folder"><option value="">Folder: None</option></select>
+      <select class="f" name="fsec" id="fSec" aria-label="Section in the folder" hidden></select>
       <input class="f" name="location" placeholder="Location" maxlength="80">
       <select class="f" name="dur" aria-label="How long"><option value="">Duration: none</option></select>
       <label class="chk" id="mkRow"><input type="checkbox" name="markable" checked><span>Can be marked as done <small>(turn off for birthdays, holidays and other events)</small></span></label>
@@ -403,12 +404,29 @@
 <dialog class="dlg small2" id="fdDlg">
   <form class="dlg-body" id="fdForm" autocomplete="off" novalidate>
     <div class="dlg-top"><h2 id="fdTitle">New folder</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
-    <input class="f" id="fdName" placeholder="Folder name (e.g. Thesis, Trip to Baguio)" maxlength="40" aria-label="Folder name">
+    <input class="f" id="fdName" placeholder="Folder name (e.g. DSA, Thesis, Capstone)" maxlength="40" aria-label="Folder name">
+    <div class="row"><select class="f" id="fdType" aria-label="Type of folder"></select><input class="f" id="fdTypeC" placeholder="Custom type (e.g. Org, Club)" maxlength="20" aria-label="Custom type" hidden></div>
+    <div class="fd-sched" id="fdSched" hidden>
+      <p class="lbl">Class schedule</p>
+      <div id="fdSlots"></div>
+      <button type="button" class="btn sm" id="fdSlotAdd">＋ Add class time</button>
+      <button type="button" class="tog fd-tog" role="switch" id="fdProf" aria-checked="false"><i aria-hidden="true"></i><span>Show my current / next class on my profile card</span></button>
+      <button type="button" class="tog fd-tog" role="switch" id="fdCal" aria-checked="false"><i aria-hidden="true"></i><span>Show class times on my calendar</span></button>
+    </div>
     <label class="lbl" for="fdTheme">Color</label>
     <select class="f" id="fdTheme"></select>
     <div id="fdShareRow" hidden><p class="lbl">Share with friends <small>(they can see, add and edit its tasks)</small></p><div class="chips" id="fdShare"></div></div>
     <p class="err" id="fdErr" role="alert"></p>
-    <div class="dlg-actions"><button type="button" class="btn danger" id="fdDel" hidden>Delete folder</button><button type="submit" class="btn">Save</button></div>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="fdDel" hidden>Delete</button><button type="button" class="btn" id="fdArch" hidden>Archive</button><button type="submit" class="btn">Save</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="fsDlg">
+  <form class="dlg-body" id="fsForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="fsTitle">New section</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <input class="f" id="fsName" placeholder="Section name (e.g. Midterms, Chapter 1, To review)" maxlength="30" aria-label="Section name">
+    <p class="err" id="fsErr" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="fsDel" hidden>Delete</button><button type="submit" class="btn">Save</button></div>
   </form>
 </dialog>
 
@@ -416,13 +434,14 @@
   <form class="dlg-body" id="lvForm" autocomplete="off" novalidate>
     <div class="dlg-top"><h2 id="lvTitle">Add</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <input class="f" id="lvName" maxlength="120" aria-label="Name">
+    <input class="f" id="lvEmoji" placeholder="Emoji (optional), e.g. 🍜" maxlength="8" aria-label="Emoji" hidden>
     <input class="f" id="lvUrl" type="url" placeholder="https://docs.google.com/…" maxlength="500" aria-label="Link" hidden>
     <div id="lvMv" hidden>
       <div class="seg" id="lvStatus"><button type="button" data-v="seen">Watched</button><button type="button" data-v="want">Want to watch</button></div>
       <div class="lv-rate" id="lvRate" role="group" aria-label="Rating"><button type="button" class="plain" data-v="1" aria-label="1 heart">♥</button><button type="button" class="plain" data-v="2" aria-label="2 hearts">♥</button><button type="button" class="plain" data-v="3" aria-label="3 hearts">♥</button><button type="button" class="plain" data-v="4" aria-label="4 hearts">♥</button><button type="button" class="plain" data-v="5" aria-label="5 hearts">♥</button></div>
     </div>
     <select class="f" id="lvFolder" aria-label="Folder" hidden></select>
-    <label class="lv-date" id="lvDateRow"><span class="lbl">Date</span><input class="f" id="lvDate" type="date"></label>
+    <label class="lv-date" id="lvDateRow"><span class="lbl" id="lvDateLbl">Date</span><input class="f" id="lvDate" type="date"></label>
     <textarea class="f" id="lvNote" placeholder="A little note (optional)" maxlength="200" hidden></textarea>
     <div class="lv-photo" id="lvPhotoRow" hidden>
       <div id="lvPhotoPrev"></div>

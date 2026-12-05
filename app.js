@@ -14,7 +14,7 @@ import {
   $, $$, TYPES, EVENTS, EVC, STATUS, STEMO, stText, MONTHS, DOW, PRI, PNAME, HEX, IMG, LONG, LONGW, SHORT,
   esc, low, mid, parse, ymd, addD, diff, fmt, fmtTime, newId, weekOf, T, repeats, occs, doneAt, pick, prio,
   tone, evColor, label, catOf, catsFrom, dueText, av, avS, bdayIn, asMine, doneState, safeUrl, hostOf, DURS, durText, markable,
- ask} from './util.js';
+ ask, classNow } from './util.js';
 
 // Constants
 const PLURAL = { Activity: 'activities', Homework: 'homework', Quiz: 'quizzes', Study: 'study sessions', Defence: 'defences', Personal: 'personal tasks' };
@@ -61,6 +61,8 @@ function pool(withArch = false) {
   return out;
 }
 const archived = () => pool(true).filter(o => o.src !== 'fr' && o.t.archived);
+// The calendar also shows class times from Course folders (only when the folder has "Show on my calendar" on)
+const calPool = () => [...pool().filter(fPass), ...(folders?.classes() || [])];
 const keyOf = o => `${o.src}:${o.fid || ''}:${o.t.id}`;
 const byKey = k => pool(true).find(o => keyOf(o) === k);
 const byId = id => pool(true).find(o => o.t.id === id);
@@ -261,7 +263,7 @@ function renderTasks(dir) {
 // Items per day that aren't done (after filters): { ty: {label: n}, p: [_, high, incoming, none], ev, list: [{ o, p }] }
 function dayMap(a, b) {
   const [a2, b2] = fSpan(a, b), map = {};
-  for (const o of pool().filter(fPass)) for (const d of occs(o.t, a2, b2, 400)) {
+  for (const o of calPool()) for (const d of occs(o.t, a2, b2, 400)) {
     const t = o.t;
     if (markable(t) && doneAt(t, d)) continue;
     const p = d < T.today && repeats(t) ? 3 : prio(t, d);
@@ -343,7 +345,7 @@ function renderDet() {
   const D = S.det; if (!D) return;
   let list;
   if (D.date) {
-    list = pool().filter(fPass).filter(o => occs(o.t, D.date, D.date, 1).length)
+    list = calPool().filter(o => occs(o.t, D.date, D.date, 1).length)
       .map(o => ({ o, d: D.date, done: markable(o.t) && doneAt(o.t, D.date) })).sort((x, y) => x.done - y.done);
   } else {
     const o = byKey(D.k); list = o ? [{ o, d: D.occ ? parse(D.occ) : o.t.due ? pick(o.t, T.today, addD(T.today, 800)).d : null }] : [];
@@ -371,6 +373,11 @@ const repLabel = t => {
 const mins = m => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim() : m + ' min');
 const fsize = n => (n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
 function dcard({ o, d, done }) {
+  if (o.src === 'cls') { // a class time from a Course folder: read only
+    const f = folders.byId(o.fd);
+    return `<article class="dcard cls"><h3>📚 ${esc(o.t.name)}</h3>${folders.badge({ folder: o.fd })}<p>Class: ${fmtTime(o.t.time)} – ${fmtTime(o.t.clsTo)}</p>`
+      + `<p class="ev-note">From your ${esc(f?.type || 'Course')} folder · change it in Portfolio</p><button class="btn sm" data-fopen="${esc(o.fd)}">Open folder</button></article>`;
+  }
   const t = o.t, k = keyOf(o), occ = d ? ymd(d) : '', mine = o.src !== 'fr', me = S.user?.uid;
   const notes = String(t.notes || '').split('\n').map(s => s.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
   const tn = tone(t);
@@ -625,7 +632,7 @@ function openForm(o = null, date = '', opts = {}) {
   $$('#dayPick [data-dw]').forEach(b => b.setAttribute('aria-pressed', String((v.days || []).includes(+b.dataset.dw))));
   setDue(t ? t.due || '' : v.due || date); setTime(v.time || ''); setUntil(v.until || '');
   shareSel = new Set(t ? others(t) : opts.share || []); renderShare(t);
-  F.folder.innerHTML = folders.options(v.folder || ''); F.folder.value = folders.byId(v.folder) ? v.folder : '';
+  F.folder.innerHTML = folders.options(v.folder || ''); F.folder.value = folders.byId(v.folder) ? v.folder : ''; syncSec(v.fsec || '');
   subEd = (v.subs || []).map(s => ({ ...s })); renderSubEd();
   fileEd = { keep: [...(v.files || [])], add: [] }; renderFiles();
   $$('.f', form).forEach(el => el.classList.remove('bad'));
@@ -641,8 +648,15 @@ function setMore(open) {
   const n = moreCount(); $('#moreN').textContent = !open && n ? `${n} filled` : '';
 }
 $('#moreT').onclick = () => setMore($('#moreBox').hidden);
+// Sections of the picked folder
+function syncSec(cur) {
+  const ss = folders.sections(F.folder.value); F.fsec.hidden = !ss.length;
+  F.fsec.innerHTML = '<option value="">Section: None</option>' + ss.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  F.fsec.value = ss.some(s => s.id === cur) ? cur : '';
+}
 // Picking a shared folder offers its members as the task's share list
 F.folder.addEventListener('change', () => {
+  syncSec('');
   const f = folders.byId(F.folder.value), add = (f?.members || []).filter(m => m !== S.user?.uid && isFriend(m) && !shareSel.has(m));
   if (!add.length || !social.on) return;
   add.slice(0, Math.max(0, MAXF - shareSel.size)).forEach(m => shareSel.add(m)); renderShare(S.edit?.t);
@@ -703,7 +717,7 @@ form.addEventListener('submit', async e => {
     priority: F.priority.value, escalate: PRI[F.priority.value] > 1 && F.escalate.checked, event, eventName, eventColor, markable: F.markable.checked,
     notes: F.notes.value.trim(), subs: subEd.filter(s => s.text.trim()).map(s => ({ id: s.id, text: s.text.trim().slice(0, 120), done: !!s.done, who: s.who || '' })),
     links: [...new Set(F.links.value.split(/\s*\n\s*/).map(safeUrl).filter(Boolean))].slice(0, 10),
-    files: [...fileEd.keep, ...fileEd.add.map(({ data, ...m }) => m)], focus: prev?.focus || 0, folder: folders.byId(F.folder.value) ? F.folder.value : '',
+    files: [...fileEd.keep, ...fileEd.add.map(({ data, ...m }) => m)], focus: prev?.focus || 0, folder: folders.byId(F.folder.value) ? F.folder.value : '', fsec: folders.sections(F.folder.value).some(s => s.id === F.fsec.value) ? F.fsec.value : '',
     created: prev?.created || now, updated: now,
     done: !!prev?.done, doneOn: prev?.doneOn || [], doneFrom: prev?.doneFrom || '', doneTs: prev?.doneTs || 0, archived: !!prev?.archived,
   };
@@ -791,7 +805,7 @@ function renderYou() {
   const bd = bdayIn(u.bday);
   $('#youAv').innerHTML = avS(u, 'lg');
   $('#youName').innerHTML = `${esc(u.name)} <small class="you-t">(you)</small>`;
-  $('#youSub').textContent = [stText(u), bd !== null ? `🎂 in ${bd} day${bd === 1 ? '' : 's'}` : '', QUIET.includes(u.status) ? 'Nudges are held until you change your status' : ''].filter(Boolean).join(' · ') || 'Set a status so friends know what you are up to';
+  $('#youSub').textContent = [stText(u), classNow(u.sched), bd !== null ? `🎂 in ${bd} day${bd === 1 ? '' : 's'}` : '', QUIET.includes(u.status) ? 'Nudges are held until you change your status' : ''].filter(Boolean).join(' · ') || 'Set a status so friends know what you are up to';
   syncStatus($('#youSt'));
 }
 
@@ -859,7 +873,7 @@ function renderFriends() {
   const pages = Math.max(1, Math.ceil(fr.length / FPAGE)); S.fpage = Math.min(S.fpage, pages);
   $('#fList').innerHTML = fr.slice((S.fpage - 1) * FPAGE, S.fpage * FPAGE).map(r => {
     const n = s.notes.get(r.fid) || {};
-    const sub = [relOf(n), stText(r.p), n.pin ? '📌 In bar' : '', n.mute ? '🔕 Muted' : '', r.f.share ? 'You share' : 'Not sharing', n.show ? 'Showing theirs' : 'Theirs hidden'].filter(Boolean).map(esc).join(' · ');
+    const sub = [relOf(n), stText(r.p), classNow(r.p.sched), n.pin ? '📌 In bar' : '', n.mute ? '🔕 Muted' : '', r.f.share ? 'You share' : 'Not sharing', n.show ? 'Showing theirs' : 'Theirs hidden'].filter(Boolean).map(esc).join(' · ');
     return frow(r.p, sub, `<button class="btn sm danger" data-rem="${r.fid}" data-q="remove">Remove</button><button class="ic gear2" data-set="${r.fid}" aria-label="Settings for ${esc(r.p.name)}" title="Settings"><svg><use href="#i-gear"/></svg></button>`, true);
   }).join('');
   $('#fEmpty').hidden = fr.length > 0;
@@ -910,7 +924,7 @@ function renderFrDlg() {
   $('#frCmp').setAttribute('aria-checked', String(S.cmp === fid));
   $('#frAv').innerHTML = avS(p, 'lg');
   $('#frName').textContent = p.name;
-  $('#frSince').textContent = [stText(p), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
+  $('#frSince').textContent = [stText(p), classNow(p.sched), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
   counters.renderFor(fid);
   $$('#frDlg .fn').forEach(x => (x.textContent = p.name));
   const rel = RELS.includes(n.rel) || n.rel === 'Custom' ? n.rel : 'Friend';
@@ -1063,6 +1077,7 @@ $('#detList').addEventListener('click', async e => {
     S.det.keepScroll = true; saveTask(o, { subs });
   }
 });
+$('#detList').addEventListener('click', e => { const b = e.target.closest('[data-fopen]'); if (!b) return; close(detDlg); setSec('portfolio'); folders.openId(b.dataset.fopen); });
 $('#detAdd').onclick = () => { const k = ymd(S.det.date); close(detDlg); setTimeout(() => openForm(null, k), 170); };
 $('#goTasks').onclick = () => { const d = S.det?.date; close(detDlg); if (d) goDay(d); };
 swipe($('#calendar'), d => plan.dragging() || calShift(d));
@@ -1517,6 +1532,7 @@ const api = {
   saveTask, setArchived, delTask, openForm, newTask, fname, isFriend, circles, show, close, busy, logFocus, autoStatus, notify, others, renderTasks, bgfx,
   setShow: (fid, show) => saveNote(fid, { show }, show ? `Showing ${fname(fid)}'s tasks` : `${fname(fid)}'s tasks hidden`),
   quiet: () => QUIET.includes(S.user?.status),
+  patchMe: p => auth.patch(p).then(u => { S.user = { ...S.user, ...u }; renderMe(); if (S.sec === 'friends') renderFriends(); }),
   openSession: () => people.openSession(),
   openNudge: fid => openNudge(fid),
 };
@@ -1553,7 +1569,7 @@ social.subscribe(st => {
 setMode('login');
 auth.restore().then(u => (u ? enter(u) : setAuth('out'))).catch(e => { console.warn('[Doo]', e); setAuth('out'); });
 
-const tick = () => { const t = mid(new Date()); if (+t !== +T.today) { if (+S.dd === +T.today) S.dd = t; T.today = t; greet(); render(); } remind(); };
+const tick = () => { const t = mid(new Date()); if (+t !== +T.today) { if (+S.dd === +T.today) S.dd = t; T.today = t; greet(); render(); } else if (S.sec === 'friends') renderFriends(); remind(); };
 setInterval(tick, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 

@@ -240,3 +240,18 @@ export function ask(text, { ok, no = 'Cancel', danger, title = '' } = {}) {
     d.showModal(); n.focus();
   });
 }
+
+// Course schedule → "📚 In DSA until 9:00 AM" during class, else "📚 Next: DSA · Tue 8:00 AM" (within a week)
+const DAYS3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export function classNow(sched, now = new Date()) {
+  if (!Array.isArray(sched) || !sched.length) return '';
+  const m = s => +String(s).slice(0, 2) * 60 + +String(s).slice(3, 5), cur = now.getHours() * 60 + now.getMinutes(), dow = now.getDay();
+  for (const c of sched) if (c.d?.includes(dow) && m(c.f) <= cur && cur < m(c.t)) return `📚 In ${c.n} until ${fmtTime(c.t)}`;
+  let best = null;
+  for (let k = 0; k < 7; k++) for (const c of sched) {
+    const d = (dow + k) % 7; if (!c.d?.includes(d) || (k === 0 && m(c.f) <= cur)) continue;
+    const at = k * 1440 + m(c.f); if (!best || at < best.at) best = { at, c, k, d };
+  }
+  if (!best) return '';
+  return `📚 Next: ${best.c.n} · ${best.k === 0 ? 'today' : best.k === 1 ? 'tomorrow' : DAYS3[best.d]} ${fmtTime(best.c.f)}`;
+}

@@ -1268,3 +1268,50 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .lv-pg{display:flex;align-items:center;justify-content:center;gap:12px;font-size:.9em}
 .lv-pg .ic[disabled]{opacity:.35}
 .lv-fnew{align-self:flex-start;padding:6px 12px;border:1.5px dashed color-mix(in srgb,var(--ink) 40%,transparent);border-radius:10px;background:none;color:inherit;font:inherit;font-size:.88em;cursor:pointer;box-shadow:none!important}
+/* Love: days together, add buttons, bucket list, custom cards */
+.lv-days{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:4px 8px;width:100%;padding:14px 16px;border:0;border-radius:18px;background:linear-gradient(135deg,#FFE3EE,#FFC2D6);color:#7A1F45;font:inherit;text-align:center;cursor:pointer;box-shadow:0 4px 0 rgba(122,31,69,.18)!important}
+.lv-days b{font-size:1.6em;line-height:1}
+.lv-days small{flex-basis:100%;opacity:.85}
+.lv-days.set{font-size:.95em}
+.lv-addb{width:100%;margin-top:auto;padding:10px;border:1.5px dashed color-mix(in srgb,var(--ink) 35%,transparent);border-radius:12px;background:none;color:inherit;font:inherit;font-size:.92em;cursor:pointer;box-shadow:none!important}
+.lv-addb:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.lv-card{min-height:0}
+.lv-cedit{margin-left:auto}
+.lv-newcard{align-self:center;padding:10px 18px;border:2px dashed color-mix(in srgb,var(--ink) 40%,transparent);border-radius:14px;background:none;color:var(--ink);font:inherit;cursor:pointer;box-shadow:none!important}
+.lv-pick{position:relative}
+.lv-pickx{position:absolute;top:4px;right:4px;width:28px;height:28px;font-size:18px;color:inherit}
+.lv-chk{display:flex;align-items:center;gap:8px}
+.lv-chk .lv-it{flex:1}
+.lv-box{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid color-mix(in srgb,var(--ink) 45%,transparent);display:grid;place-items:center}
+.lv-box i{width:12px;height:7px;border-left:3px solid #fff;border-bottom:3px solid #fff;transform:rotate(-45deg) translate(1px,-1px);opacity:0}
+.lv-chk.on .lv-box{background:#F06292;border-color:#F06292}.lv-chk.on .lv-box i{opacity:1}
+.lv-chk.on b{text-decoration:line-through;opacity:.65}
+/* Portfolio: type badge, sections, pin, archive, class schedule */
+.pf-type{display:inline-block;align-self:flex-start;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.25);color:inherit;font-size:.72em;letter-spacing:.3px;position:relative}
+.pf-top .pf-type{background:var(--hi-g);color:var(--hi-ink);font-size:.8em;flex:none}
+.pf-pin{position:absolute;top:8px;right:10px;font-style:normal;font-size:16px}
+.pf-top #pfPin{opacity:.45}.pf-top #pfPin.on{opacity:1}
+.pf-card.arch{opacity:.6}
+.pf-archt{display:flex;align-items:center;gap:6px;margin:6px 0;padding:6px 4px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;box-shadow:none!important}
+.pf-archt svg{width:20px;height:20px;fill:currentColor;transition:transform .2s}
+.pf-archt[aria-expanded=true] svg{transform:rotate(180deg)}
+.pf-sched{margin:0;font-size:.92em;color:var(--muted);line-height:1.5}
+.pf-sec{display:flex;flex-direction:column;gap:8px}
+.pf-sec + .pf-sec{margin-top:10px}
+.pf-sh{display:flex;align-items:center;gap:8px;padding:2px 2px 0;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 15%,transparent)}
+.pf-sh b{flex:1;min-width:0;overflow-wrap:anywhere}
+.pf-sh small{color:var(--muted)}
+.pf-sh .ic{width:32px;height:32px}
+.pf-none{margin:0 0 4px;color:var(--muted);font-size:.9em}
+.pf-acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.fd-sched{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent)}
+.fd-sched .lbl{margin:0}
+.fd-slot{display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px dashed color-mix(in srgb,currentColor 20%,transparent)}
+.fd-slot .chips.days{display:flex;flex-wrap:wrap;gap:5px}
+.fd-slot .chips.days .chip{padding:.35em .6em;font-size:14px}
+.fd-time{display:flex;align-items:center;gap:8px}
+.fd-time .f{flex:1;min-width:0}
+.fd-tog{width:100%;justify-content:space-between;text-align:left;padding:8px 2px;background:none;border:0;color:inherit;font:inherit;box-shadow:none!important}
+.fd-tog span{flex:1}
+.fd-tog i{order:2}
+.dcard.cls{border-left:6px solid #7C8CF8}

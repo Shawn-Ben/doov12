@@ -1,38 +1,60 @@
-// Portfolio: folders that collect tasks. A folder is a label on normal tasks (task.folder = folder id),
+// Portfolio: folders that collect tasks. A folder is a label on normal tasks (task.folder = folder id, task.fsec = its section),
 // so folder tasks still show in Tasks and Calendar. Stored in folders/{id} (members = owner, or shared with friends);
 // without sync they live in this device's prefs.
+//   folder: owner, members[], name, theme, type, sched[{d:[0-6], f:'HH:MM', t:'HH:MM'}], prof, cal, sections[{id, name}], at, updated
+// Pinned and archived folders are personal, so they live in my prefs (fpin, farch), not on the shared folder.
 import { social } from './social.js';
 import { store } from './store.js';
-import { $, $$, esc, newId, fmtTime, addD, ymd, T, pick, prio, markable, PNAME, tone, label, dueText, diff, avS , ask} from './util.js';
+import { $, $$, esc, newId, fmtTime, addD, ymd, T, pick, prio, markable, PNAME, tone, label, dueText, diff, avS, ask, DOW } from './util.js';
+
+const TYPES = ['Project', 'Course', 'Thesis'];
+const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const mm = s => +String(s).slice(0, 2) * 60 + +String(s).slice(3, 5);
+// "Tue & Thu · 8:00 AM – 9:00 AM"
+export const slotText = s => `${(s.d || []).slice().sort().map(d => DAYN[d]).join(' & ')} · ${fmtTime(s.f)} – ${fmtTime(s.t)}`;
 
 export function initFolders(api) {
   const { S, toast, oops, show, close, busy, fname } = api;
   const me = () => S.user?.uid;
-  const view = $('#portfolio'), dlg = $('#fdDlg');
-  let open = null, D = null; // open folder id, folder being edited
+  const view = $('#portfolio'), dlg = $('#fdDlg'), sdlg = $('#fsDlg');
+  let open = null, D = null, showArch = false, SE = null; // open folder id, folder being edited, archived list open, section being edited
 
   // ---------- Data ----------
-  const list = () => (social.on ? social.s?.folders || [] : store.prefs.folders || []).slice().sort((a, b) => (a.at || 0) - (b.at || 0));
-  const byId = id => list().find(f => f.id === id) || null;
+  const all = () => (social.on ? social.s?.folders || [] : store.prefs.folders || []);
+  const pins = () => store.prefs.fpin || [], archs = () => store.prefs.farch || [];
+  const list = () => all().slice().sort((a, b) => pins().includes(b.id) - pins().includes(a.id) || (a.at || 0) - (b.at || 0));
+  const byId = id => all().find(f => f.id === id) || null;
   async function put(f) {
-    if (social.on) return social.putFolder(f);
-    store.setPrefs({ folders: [...(store.prefs.folders || []).filter(x => x.id !== f.id), f] });
+    if (social.on) await social.putFolder(f);
+    else store.setPrefs({ folders: [...(store.prefs.folders || []).filter(x => x.id !== f.id), f] });
+    setTimeout(publish, 400);
   }
   async function del(f) {
     if (social.on) { if (f.owner === me()) await social.delFolder(f.id); else await social.leaveFolder(f); }
     else store.setPrefs({ folders: (store.prefs.folders || []).filter(x => x.id !== f.id) });
     // My own tasks keep existing, just without the folder
-    for (const o of api.pool(true)) if (o.src === 'own' && o.t.folder === f.id) store.put({ ...o.t, folder: '', updated: Date.now() });
+    for (const o of api.pool(true)) if (o.src === 'own' && o.t.folder === f.id) store.put({ ...o.t, folder: '', fsec: '', updated: Date.now() });
+    store.setPrefs({ fpin: pins().filter(x => x !== f.id), farch: archs().filter(x => x !== f.id) });
+    setTimeout(publish, 400);
   }
   const tasksIn = id => api.pool().filter(o => o.t.folder === id).map(o => {
     const k = pick(o.t, addD(T.today, -60), addD(T.today, 3650));
     return { ...o, d: k.d, done: markable(o.t) && k.done, n: k.d ? diff(k.d, T.today) : null, p: prio(o.t, k.d) };
   }).sort((a, b) => a.done - b.done || a.p - b.p || (a.d && b.d ? a.d - b.d : !a.d - !b.d) || a.t.name.localeCompare(b.t.name));
+  const isCourse = f => f?.type === 'Course' && Array.isArray(f.sched) && f.sched.length > 0;
+
+  // Course schedules I chose to show go on my profile, so friends see "In DSA until 9:00 AM" / "Next: DSA · Tue 8:00 AM"
+  function publish() {
+    if (!S.user) return;
+    const sched = all().filter(f => isCourse(f) && f.prof).flatMap(f => f.sched.map(s => ({ n: f.name.slice(0, 40), d: s.d, f: s.f, t: s.t }))).slice(0, 20);
+    if (JSON.stringify(sched) !== JSON.stringify(S.user.sched || [])) api.patchMe({ sched }).catch(e => console.warn('[Bukas] schedule', e));
+  }
 
   // ---------- Theme of a folder: any app color theme (animated ones animate on the folder) ----------
   const THEMES = () => [...$$('#themeSel option')].map(o => [o.value, o.textContent, o.parentElement.label]);
   const thOk = t => THEMES().some(([v]) => v === t);
   const thCls = f => (f?.theme && f.theme !== 'app' && thOk(f.theme) ? ` fth-${f.theme}` : '');
+  const typeB = f => (f?.type ? `<span class="pf-type">${esc(f.type)}</span>` : '');
 
   // ---------- Render ----------
   function render() {
@@ -41,14 +63,23 @@ export function initFolders(api) {
     if (open && !f) open = null;
     view.className = 'view pf' + (f ? thCls(f) : '');
     if (!f) return renderList();
-    const ts = tasksIn(f.id), todo = ts.filter(x => !x.done && markable(x.t)).length;
-    const mem = (f.members || []).filter(m => m !== me());
+    const ts = tasksIn(f.id), todo = ts.filter(x => !x.done && markable(x.t)).length, pinned = pins().includes(f.id);
+    const mem = (f.members || []).filter(m => m !== me()), secs = f.sections || [];
+    const sched = isCourse(f) ? `<p class="pf-sched">🕒 ${f.sched.map(slotText).map(esc).join('<br>🕒 ')}</p>` : '';
+    let body;
+    if (secs.length) {
+      const known = new Set(secs.map(s => s.id)), other = ts.filter(x => !known.has(x.t.fsec));
+      body = secs.map(s => { const rows = ts.filter(x => x.t.fsec === s.id);
+        return `<div class="pf-sec"><div class="pf-sh"><b>${esc(s.name)}</b><small>${rows.length}</small><button class="ic" data-sadd="${esc(s.id)}" aria-label="Add a task to ${esc(s.name)}">＋</button><button class="ic" data-sed="${esc(s.id)}" aria-label="Rename or delete ${esc(s.name)}">✎</button></div>`
+          + (rows.map(row).join('') || '<p class="pf-none">Nothing here yet.</p>') + '</div>'; }).join('')
+        + (other.length ? `<div class="pf-sec"><div class="pf-sh"><b>No section</b><small>${other.length}</small></div>${other.map(row).join('')}</div>` : '');
+    } else body = ts.map(row).join('') || '<p class="empty">No tasks here yet. Add one, or move a task here from its editor.</p>';
     view.innerHTML = `<div class="pf-top"><button class="ic" id="pfBack" aria-label="Back to folders">&lsaquo;</button>
-      <h2 class="pf-name">${esc(f.name)}</h2><button class="ic" id="pfEdit" aria-label="Edit folder">✎</button></div>
+      <h2 class="pf-name">${esc(f.name)}</h2>${typeB(f)}<button class="ic${pinned ? ' on' : ''}" id="pfPin" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin folder' : 'Pin folder to the top'}" title="${pinned ? 'Unpin' : 'Pin to top'}">📌</button><button class="ic" id="pfEdit" aria-label="Edit folder">✎</button></div>
       <div class="pf-hero" aria-hidden="true"></div>
-      <p class="pf-sub">${todo} to do · ${ts.length} task${ts.length === 1 ? '' : 's'}${mem.length ? ' · shared with ' + mem.map(m => esc(fname(m))).join(', ') : ''}</p>
-      <div class="pf-tasks">${ts.map(row).join('') || '<p class="empty">No tasks here yet. Add one, or move a task here from its editor.</p>'}</div>
-      <button class="add pf-add" id="pfAdd" aria-label="Add a task to this folder">+</button>`;
+      <p class="pf-sub">${todo} to do · ${ts.length} task${ts.length === 1 ? '' : 's'}${mem.length ? ' · shared with ' + mem.map(m => esc(fname(m))).join(', ') : ''}${archs().includes(f.id) ? ' · archived' : ''}</p>${sched}
+      <div class="pf-tasks">${body}</div>
+      <div class="pf-acts"><button class="btn" id="pfAdd" type="button">＋ Add task</button><button class="btn" id="pfSecAdd" type="button">＋ Add section</button></div>`;
     api.bgfx(f.theme, $('.pf-hero', view), true);
   }
   function row(x) {
@@ -58,42 +89,98 @@ export function initFolders(api) {
       + `<span class="pf-dot" aria-hidden="true"></span><span class="pf-t"><b>${esc(t.name)}</b><small>${esc(label(t))} · ${x.done ? 'Done' : due}${x.p < 3 && !x.done ? ' · ' + PNAME[x.p] : ''}</small></span>`
       + (who ? avS(who) : '') + '</button>';
   }
+  function fcard(f) {
+    const ts = tasksIn(f.id), todo = ts.filter(x => !x.done && markable(x.t)).length, sh = (f.members || []).length > 1, pin = pins().includes(f.id);
+    // A folder: back panel with a tab, a sheet of paper peeking out, and the front flap with the name
+    return `<button class="plain pf-card${thCls(f)}${archs().includes(f.id) ? ' arch' : ''}" data-fd="${esc(f.id)}" aria-label="Open folder ${esc(f.name)}"><span class="pf-back" aria-hidden="true"></span><span class="pf-paper" aria-hidden="true"></span>`
+      + `<span class="pf-front"><span class="pf-fx" aria-hidden="true" data-th="${esc(f.theme || '')}"></span>${pin ? '<i class="pf-pin" aria-label="Pinned">📌</i>' : ''}${typeB(f)}<b>${esc(f.name)}</b><small>${todo ? todo + ' to do' : ts.length ? 'All done ✓' : 'Empty'}${sh ? ' · 👥 Shared' : ''}</small></span></button>`;
+  }
   function renderList() {
-    const fs = list();
+    const fs = list(), live = fs.filter(f => !archs().includes(f.id)), arch = fs.filter(f => archs().includes(f.id));
     view.innerHTML = `<div class="pf-top"><h2 class="pf-name">Portfolio</h2></div>
-      <div class="pf-grid">${fs.map(f => {
-        const ts = tasksIn(f.id), todo = ts.filter(x => !x.done && markable(x.t)).length, sh = (f.members || []).length > 1;
-        // A folder: back panel with a tab, a sheet of paper peeking out, and the front flap with the name
-        return `<button class="plain pf-card${thCls(f)}" data-fd="${esc(f.id)}" aria-label="Open folder ${esc(f.name)}"><span class="pf-back" aria-hidden="true"></span><span class="pf-paper" aria-hidden="true"></span>`
-          + `<span class="pf-front"><span class="pf-fx" aria-hidden="true" data-th="${esc(f.theme || '')}"></span><b>${esc(f.name)}</b><small>${todo ? todo + ' to do' : ts.length ? 'All done ✓' : 'Empty'}${sh ? ' · 👥 Shared' : ''}</small></span></button>`;
-      }).join('')}<button class="plain pf-card pf-new" id="pfNew" type="button"><span class="pf-front"><b>＋</b>New folder</span></button></div>
-      ${fs.length ? '' : '<p class="hint">Folders collect tasks: a class, a project, a trip… Tasks in folders still show in Tasks and Calendar.</p>'}`;
+      <div class="pf-grid">${live.map(fcard).join('')}<button class="plain pf-card pf-new" id="pfNew" type="button"><span class="pf-front"><b>＋</b>New folder</span></button></div>
+      ${fs.length ? '' : '<p class="hint">Folders collect tasks: a class, a project, your thesis… Tasks in folders still show in Tasks and Calendar.</p>'}
+      ${arch.length ? `<button class="pf-archt" id="pfArchT" type="button" aria-expanded="${showArch}">🗄 Archived (${arch.length}) <svg aria-hidden="true"><use href="#i-chev"/></svg></button>${showArch ? `<div class="pf-grid">${arch.map(fcard).join('')}</div>` : ''}` : ''}`;
     $$('.pf-fx', view).forEach(el => api.bgfx(el.dataset.th, el, true));
   }
 
   view.addEventListener('click', e => {
     const c = e.target.closest('[data-fd]'); if (c) { open = c.dataset.fd; render(); scrollTo(0, 0); return; }
     if (e.target.closest('#pfNew')) return edit(null);
+    if (e.target.closest('#pfArchT')) { showArch = !showArch; return render(); }
     if (e.target.closest('#pfBack')) { open = null; render(); return; }
     if (e.target.closest('#pfEdit')) return edit(byId(open));
+    if (e.target.closest('#pfPin')) { const on = !pins().includes(open); store.setPrefs({ fpin: on ? [...pins(), open] : pins().filter(x => x !== open) }); toast(on ? 'Pinned to the top 📌' : 'Unpinned'); return render(); }
     if (e.target.closest('#pfAdd')) return api.openForm(null, '', { preset: { folder: open } });
+    if (e.target.closest('#pfSecAdd')) return editSec(null);
+    const sa = e.target.closest('[data-sadd]'); if (sa) return api.openForm(null, '', { preset: { folder: open, fsec: sa.dataset.sadd } });
+    const se = e.target.closest('[data-sed]'); if (se) return editSec((byId(open)?.sections || []).find(s => s.id === se.dataset.sed));
     const r = e.target.closest('.pf-row'); if (!r) return;
     const o = api.byKey(r.dataset.k); if (!o) return;
     o.src === 'fr' ? api.openTask(r.dataset.k, r.dataset.o) : api.openForm(o);
   });
 
+  // ---------- Sections inside a folder ----------
+  function editSec(s) {
+    SE = s ? { ...s } : { id: newId().replace(/[^A-Za-z0-9]/g, '').slice(0, 12), name: '' };
+    $('#fsTitle').textContent = s ? 'Edit section' : 'New section'; $('#fsName').value = SE.name; $('#fsDel').hidden = !s; $('#fsErr').textContent = '';
+    show(sdlg); setTimeout(() => $('#fsName').focus(), 50);
+  }
+  $('#fsForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = byId(open), name = $('#fsName').value.trim().slice(0, 30); if (!f) return close(sdlg);
+    if (!name) { $('#fsErr').textContent = 'Give the section a name.'; return $('#fsName').focus(); }
+    const secs = f.sections || [], had = secs.some(x => x.id === SE.id);
+    if (!had && secs.length >= 20) { $('#fsErr').textContent = 'A folder can have up to 20 sections.'; return; }
+    busy(e.submitter || $('#fsForm [type=submit]'), async () => {
+      try { await put({ ...f, sections: had ? secs.map(x => (x.id === SE.id ? { ...x, name } : x)) : [...secs, { id: SE.id, name }], updated: Date.now() }); } catch (x) { console.warn(x); return oops(); }
+      close(sdlg); render();
+    });
+  });
+  $('#fsDel').onclick = async () => {
+    const f = byId(open); if (!f || !SE) return;
+    if (!(await ask(`Delete the section "${SE.name}"? Its tasks stay in the folder.`))) return;
+    try {
+      await put({ ...f, sections: (f.sections || []).filter(x => x.id !== SE.id), updated: Date.now() });
+      for (const o of api.pool(true)) if (o.src === 'own' && o.t.folder === f.id && o.t.fsec === SE.id) store.put({ ...o.t, fsec: '', updated: Date.now() });
+    } catch (x) { console.warn(x); return oops(); }
+    close(sdlg); render();
+  };
+
   // ---------- New / edit folder ----------
   $('#fdTheme').innerHTML = '<option value="app">Same as the app</option>' + [...new Set(THEMES().map(x => x[2]))].map(g =>
     `<optgroup label="${esc(g)}">${THEMES().filter(x => x[2] === g).map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</optgroup>`).join('');
   const friends = () => [...(social.s?.friends || [])].filter(([, f]) => f.status === 'friends').map(([fid]) => fid).sort((a, b) => fname(a).localeCompare(fname(b)));
+  const myTypes = () => (store.prefs.ftypes || []).filter(t => !TYPES.includes(t));
+  function typeOpts(cur) {
+    const extra = cur && !TYPES.includes(cur) && !myTypes().includes(cur) ? [cur] : [];
+    $('#fdType').innerHTML = '<option value="">Type: none</option>' + [...TYPES, ...myTypes(), ...extra].map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('') + '<option value="__c">＋ Custom…</option>';
+    $('#fdType').value = cur || ''; syncType();
+  }
+  function syncType() { $('#fdTypeC').hidden = $('#fdType').value !== '__c'; $('#fdSched').hidden = $('#fdType').value !== 'Course'; }
+  $('#fdType').onchange = () => { syncType(); if ($('#fdType').value === '__c') $('#fdTypeC').focus(); if ($('#fdType').value === 'Course' && !$('#fdSlots').children.length) addSlot(); };
+  const slotHTML = s => `<div class="fd-slot"><div class="chips days" role="group" aria-label="Days">${DOW.map((l, d) => `<button type="button" class="chip" data-d="${d}" aria-pressed="${(s.d || []).includes(d)}" aria-label="${DAYN[d]}">${l}</button>`).join('')}</div>`
+    + `<div class="fd-time"><input class="f" type="time" data-f value="${esc(s.f || '08:00')}" aria-label="Starts"><span>to</span><input class="f" type="time" data-t value="${esc(s.t || '09:00')}" aria-label="Ends"><button type="button" class="ic x" data-rm aria-label="Remove this class time">&times;</button></div></div>`;
+  const addSlot = (s = {}) => $('#fdSlots').insertAdjacentHTML('beforeend', slotHTML(s));
+  $('#fdSlotAdd').onclick = () => { if ($('#fdSlots').children.length < 6) addSlot(); };
+  $('#fdSlots').addEventListener('click', e => {
+    const d = e.target.closest('[data-d]'); if (d) return d.setAttribute('aria-pressed', String(d.getAttribute('aria-pressed') !== 'true'));
+    const rm = e.target.closest('[data-rm]'); if (rm) rm.closest('.fd-slot').outerHTML = '';
+  });
+  $$('#fdProf, #fdCal').forEach(b => (b.onclick = () => b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true'))));
   function edit(f) {
-    D = f ? { ...f, members: [...(f.members || [me()])] } : { id: newId().replace(/[^A-Za-z0-9]/g, '').slice(0, 20), owner: me(), members: [me()], name: '', theme: 'app', at: Date.now() };
+    D = f ? { ...f, members: [...(f.members || [me()])] } : { id: newId().replace(/[^A-Za-z0-9]/g, '').slice(0, 20), owner: me(), members: [me()], name: '', theme: 'app', type: '', sched: [], prof: false, cal: false, sections: [], at: Date.now() };
     const mine = D.owner === me();
     $('#fdTitle').textContent = f ? 'Edit folder' : 'New folder';
     $('#fdName').value = D.name; $('#fdTheme').value = thOk(D.theme) ? D.theme : 'app';
+    typeOpts(D.type || ''); $('#fdTypeC').value = '';
+    $('#fdSlots').innerHTML = ''; (D.sched || []).forEach(addSlot);
+    $('#fdProf').setAttribute('aria-checked', String(!!D.prof)); $('#fdCal').setAttribute('aria-checked', String(!!D.cal));
+    $('#fdProf').hidden = !social.on;
     $('#fdShareRow').hidden = !social.on || !mine;
     $('#fdShare').innerHTML = friends().map(fid => `<button type="button" class="chip pchip" data-fid="${esc(fid)}" aria-pressed="${D.members.includes(fid)}">${avS(social.s.profiles.get(fid), 'mini')}${esc(fname(fid))}</button>`).join('') || '<p class="hint left">Add friends to share folders.</p>';
-    $('#fdDel').hidden = !f; $('#fdDel').textContent = !f || mine ? 'Delete folder' : 'Leave folder';
+    $('#fdDel').hidden = !f; $('#fdDel').textContent = !f || mine ? 'Delete' : 'Leave';
+    $('#fdArch').hidden = !f; $('#fdArch').textContent = f && archs().includes(f.id) ? 'Unarchive' : 'Archive';
     $('#fdErr').textContent = '';
     show(dlg); if (!f) setTimeout(() => $('#fdName').focus(), 50);
   }
@@ -106,14 +193,33 @@ export function initFolders(api) {
   });
   $('#fdForm').addEventListener('submit', e => {
     e.preventDefault();
+    const err = (m, el) => { $('#fdErr').textContent = m; el?.focus(); };
     const name = $('#fdName').value.trim().slice(0, 40);
-    if (!name) { $('#fdErr').textContent = 'Give the folder a name.'; return $('#fdName').focus(); }
-    const f = { ...D, name, theme: $('#fdTheme').value, updated: Date.now() };
+    if (!name) return err('Give the folder a name.', $('#fdName'));
+    let type = $('#fdType').value;
+    if (type === '__c') { type = $('#fdTypeC').value.trim().slice(0, 20); if (!type) return err('Name your custom type.', $('#fdTypeC')); }
+    const sched = [];
+    if (type === 'Course') for (const el of $$('.fd-slot', $('#fdSlots'))) {
+      const d = $$('[data-d][aria-pressed=true]', el).map(b => +b.dataset.d), f = $('[data-f]', el).value, t = $('[data-t]', el).value;
+      if (!d.length && !f) continue;
+      if (!d.length) return err('Pick the days for each class time.');
+      if (!/^\d\d:\d\d$/.test(f) || !/^\d\d:\d\d$/.test(t) || mm(t) <= mm(f)) return err('Each class needs a start time before its end time.', $('[data-t]', el));
+      sched.push({ d, f, t });
+    }
+    // Custom types are saved for next time
+    if (type && !TYPES.includes(type) && !myTypes().includes(type)) store.setPrefs({ ftypes: [...myTypes(), type].slice(-12) });
+    const f = { ...D, name, theme: $('#fdTheme').value, type, sched, prof: type === 'Course' && $('#fdProf').getAttribute('aria-checked') === 'true', cal: type === 'Course' && $('#fdCal').getAttribute('aria-checked') === 'true', updated: Date.now() };
     busy(e.submitter || $('#fdForm [type=submit]'), async () => {
+      const isNew = !byId(f.id);
       try { await put(f); } catch (x) { console.warn(x); return oops(); }
-      close(dlg); toast(D.at && byId(f.id) ? 'Folder saved' : 'Folder created'); open = open || null; render();
+      close(dlg); toast(isNew ? 'Folder created' : 'Folder saved'); render(); api.render();
     });
   });
+  $('#fdArch').onclick = () => {
+    const id = D?.id; if (!id) return;
+    const on = !archs().includes(id); store.setPrefs({ farch: on ? [...archs(), id] : archs().filter(x => x !== id) });
+    close(dlg); if (on) open = null; render(); toast(on ? 'Folder archived 🗄' : 'Folder is back');
+  };
   $('#fdDel').onclick = async () => {
     const f = byId(D.id); if (!f) return close(dlg);
     const mine = f.owner === me();
@@ -122,11 +228,22 @@ export function initFolders(api) {
     close(dlg); open = null; render(); toast(mine ? 'Folder deleted' : 'You left the folder');
   };
 
+  // Class times as calendar events (only for Course folders with "Show on my calendar" turned on)
+  const classes = () => all().filter(f => isCourse(f) && f.cal).flatMap(f => f.sched.map((s, i) => ({ src: 'cls', fd: f.id, t: {
+    id: `cls-${f.id}-${i}`, name: f.name, type: 'Class', due: '2000-01-02', time: s.f, dur: Math.max(0, mm(s.t) - mm(s.f)), repeat: 'days', days: s.d, every: null, until: '',
+    markable: false, event: 'custom', eventName: 'Class', eventColor: '#7C8CF8', priority: 'none', notes: '', subs: [], links: [], files: [], cls: f.id, clsTo: s.t } })));
+
   return {
-    render, list, byId,
+    render, list, byId, classes, publish,
     reset() { open = null; },
-    // Folder picker for the task editor
-    options: cur => '<option value="">Folder: None</option>' + list().map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>📁 ${esc(f.name)}${(f.members || []).length > 1 ? ' 👥' : ''}</option>`).join(''),
-    badge(t) { const f = t?.folder && byId(t.folder); return f ? `<span class="fbadge${thCls(f)}">📁 ${esc(f.name)}</span>` : ''; },
+    openId(id) { if (byId(id)) { open = id; render(); } },
+    // Folder + section pickers for the task editor
+    options: cur => '<option value="">Folder: None</option>' + list().filter(f => !archs().includes(f.id) || f.id === cur).map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>📁 ${esc(f.name)}${(f.members || []).length > 1 ? ' 👥' : ''}</option>`).join(''),
+    sections: id => byId(id)?.sections || [],
+    badge(t) {
+      const f = t?.folder && byId(t.folder); if (!f) return '';
+      const s = (f.sections || []).find(x => x.id === t.fsec);
+      return `<span class="fbadge${thCls(f)}">📁 ${esc(f.name)}${s ? ' · ' + esc(s.name) : ''}</span>`;
+    },
   };
 }
