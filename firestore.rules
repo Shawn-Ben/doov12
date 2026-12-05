@@ -191,7 +191,7 @@ service cloud.firestore {
       match /items/{iid} {
         allow read, delete: if signedIn() && inLove(id);
         allow create, update: if signedIn() && inLove(id)
-          && request.resource.data.kind in ['movie', 'date', 'idea', 'link']
+          && request.resource.data.kind in ['movie', 'date', 'idea', 'link', 'folder']
           && request.resource.data.title is string && request.resource.data.title.size() <= 120
           && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() < 400000));
       }

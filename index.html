@@ -217,7 +217,8 @@
     <section class="sps" data-s="timer">
       <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Focus timer<svg><use href="#i-chev"/></svg></button></div>
       <div class="sps-b">
-        <div class="seg" id="tmMode"><button data-m="focus">Focus</button><button data-m="short">Break</button><button data-m="long">Long</button></div>
+        <div class="seg" id="tmMode"><button data-m="focus">Focus</button><button data-m="short">Break</button><button data-m="long">Long</button><button data-m="custom">Custom</button></div>
+        <label class="tm-cust" id="tmCust" hidden><span>Minutes</span><input class="f" id="tmCustN" type="number" min="1" max="240" inputmode="numeric" aria-label="Custom timer minutes"><span class="tm-q" id="tmQuick"><button type="button" class="chip" data-q="10">10</button><button type="button" class="chip" data-q="45">45</button><button type="button" class="chip" data-q="60">60</button><button type="button" class="chip" data-q="90">90</button></span></label>
         <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle id="tmArc" cx="60" cy="60" r="52"/></svg><b id="tmTime">25:00</b><small id="tmLbl">Focus</small></div>
         <div class="tm-who" id="tmWho" hidden></div>
         <select class="f tmtask" id="tmTask" aria-label="What are you focusing on?"></select>
@@ -235,7 +236,7 @@
       <div class="sps-b"><p class="hint left">Tap a friend to show or hide their tasks.</p><div class="qf" id="spFr"></div></div>
     </section>
   </div>
-  <div class="sp-foot"><button class="btn danger wide" id="spOut"><svg><use href="#i-out"/></svg>Sign out</button></div>
+  <div class="sp-foot"><button class="btn wide" id="spAddW" type="button">＋ Add or remove widgets</button><button class="btn danger wide" id="spOut"><svg><use href="#i-out"/></svg>Sign out</button></div>
 </aside>
 
 <main>
@@ -392,6 +393,13 @@
   </div>
 </dialog>
 
+<dialog class="dlg small2" id="wDlg">
+  <div class="dlg-body">
+    <div class="dlg-top"><div><h2>Sidebar widgets</h2><p class="sub">Turn on only what you use.</p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="w-list" id="wList"></div>
+  </div>
+</dialog>
+
 <dialog class="dlg small2" id="fdDlg">
   <form class="dlg-body" id="fdForm" autocomplete="off" novalidate>
     <div class="dlg-top"><h2 id="fdTitle">New folder</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
@@ -413,6 +421,7 @@
       <div class="seg" id="lvStatus"><button type="button" data-v="seen">Watched</button><button type="button" data-v="want">Want to watch</button></div>
       <div class="lv-rate" id="lvRate" role="group" aria-label="Rating"><button type="button" class="plain" data-v="1" aria-label="1 heart">♥</button><button type="button" class="plain" data-v="2" aria-label="2 hearts">♥</button><button type="button" class="plain" data-v="3" aria-label="3 hearts">♥</button><button type="button" class="plain" data-v="4" aria-label="4 hearts">♥</button><button type="button" class="plain" data-v="5" aria-label="5 hearts">♥</button></div>
     </div>
+    <select class="f" id="lvFolder" aria-label="Folder" hidden></select>
     <label class="lv-date" id="lvDateRow"><span class="lbl">Date</span><input class="f" id="lvDate" type="date"></label>
     <textarea class="f" id="lvNote" placeholder="A little note (optional)" maxlength="200" hidden></textarea>
     <div class="lv-photo" id="lvPhotoRow" hidden>

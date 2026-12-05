@@ -17,6 +17,10 @@ export function initLove(api) {
   const me = () => S.user?.uid;
   const view = $('#love'), dlg = $('#lvDlg');
   let items = [], unsub = null, pairOn = '', ed = null, mvTab = 'seen', pick = null;
+  const fsel = { movie: '', date: '', idea: '', link: '' }; // open folder in each card ('' = all)
+  // Folders are items too (kind 'folder', sec = the card they belong to); other items point at one with "folder"
+  const folders = k => items.filter(x => x.kind === 'folder' && x.sec === k).sort((a, b) => a.at - b.at);
+  const inF = (k, x) => !fsel[k] || x.folder === fsel[k];
 
   const pairs = () => social.s?.love || [];
   const active = () => pairs().find(p => p.members.every(m => p.ok?.[m]));
@@ -39,21 +43,27 @@ export function initLove(api) {
     const p = active();
     if (!p) return renderSetup();
     const pt = social.s.profiles.get(partner(p)) || { name: '…' };
-    const by = k => items.filter(x => x.kind === k);
+    for (const k in fsel) if (fsel[k] && !folders(k).some(f => f.id === fsel[k])) fsel[k] = '';
+    const by = k => items.filter(x => x.kind === k && inF(k, x));
     const movies = by('movie').filter(x => (x.status || 'seen') === mvTab).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.at - a.at);
     const dates = by('date').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const ideas = by('idea').sort((a, b) => a.at - b.at), links = by('link').sort((a, b) => a.at - b.at);
-    const card = (k, body, extra = '') => `<section class="lv-card" data-kind="${k}"><div class="lv-ct"><h3>${KIND[k].i} ${KIND[k].t}</h3><button class="ic lv-add" data-add="${k}" aria-label="${KIND[k].add}">＋</button></div>${extra}${body}</section>`;
-    const none = t => `<p class="lv-none">${t}</p>`;
+    const fRow = k => `<div class="lv-fds" role="group" aria-label="Folders"><button type="button" class="lv-fd${fsel[k] ? '' : ' on'}" data-fsel="" data-sec="${k}">All</button>`
+      + folders(k).map(f => { const on = fsel[k] === f.id, n = items.filter(x => x.folder === f.id).length;
+        return `<button type="button" class="lv-fd${on ? ' on' : ''}" data-fsel="${esc(f.id)}" data-sec="${k}"${on ? ' title="Tap again to rename or delete"' : ''}>${esc(f.title)} <small>${n}</small>${on ? '<i aria-hidden="true">✎</i>' : ''}</button>`; }).join('')
+      + `<button type="button" class="lv-fd new" data-fnew="${k}" aria-label="New folder">＋ Folder</button></div>`;
+    const card = (k, body, extra = '') => `<section class="lv-card" data-kind="${k}"><div class="lv-ct"><h3>${KIND[k].i} ${KIND[k].t}</h3><button class="ic lv-add" data-add="${k}" aria-label="${KIND[k].add}">＋</button></div>${extra}${fRow(k)}${body}</section>`;
+    const none0 = t => `<p class="lv-none">${t}</p>`;
+    const none = t => none0(t); const noneIn = (k, t) => none0(fsel[k] ? 'This folder is empty. Tap ＋ to add here.' : t);
     view.innerHTML = `<div class="lv-head">${HEARTS}<h2>You &amp; ${esc(pt.name)}</h2><span class="lv-avs">${avS(S.user)}${avS(pt)}</span></div>
       <div class="lv-grid">
-      ${card('movie', movies.length ? `<ul class="lv-list">${movies.map(x => `<li><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b><small>${mvTab === 'seen' ? (x.rating ? '❤️'.repeat(x.rating) + ' · ' : '') + (x.date ? fmt(parse(x.date), { month: 'short', day: 'numeric', year: 'numeric' }) : '') : 'Want to watch'}</small></button></li>`).join('')}</ul>` : none(mvTab === 'seen' ? 'Nothing logged yet. Movie night? 🍿' : 'Add movies you both want to see.'),
+      ${card('movie', movies.length ? `<ul class="lv-list">${movies.map(x => `<li><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b><small>${mvTab === 'seen' ? (x.rating ? '❤️'.repeat(x.rating) + ' · ' : '') + (x.date ? fmt(parse(x.date), { month: 'short', day: 'numeric', year: 'numeric' }) : '') : 'Want to watch'}</small></button></li>`).join('')}</ul>` : noneIn('movie', mvTab === 'seen' ? 'Nothing logged yet. Movie night? 🍿' : 'Add movies you both want to see.'),
         `<div class="chips sm lv-tabs"><button type="button" class="chip" data-mv="seen" aria-pressed="${mvTab === 'seen'}">Watched</button><button type="button" class="chip" data-mv="want" aria-pressed="${mvTab === 'want'}">Want to watch</button></div>`)}
-      ${card('date', dates.length ? `<ul class="lv-tl">${dates.map(x => `<li><button class="plain lv-it" data-it="${esc(x.id)}">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : '<i></i>'}<span><b>${esc(x.title)}</b><small>${x.date ? fmt(parse(x.date), LONG) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></span></button></li>`).join('')}</ul>` : none('Log your dates here: where you went and a photo.'))}
+      ${card('date', dates.length ? `<ul class="lv-tl">${dates.map(x => `<li><button class="plain lv-it" data-it="${esc(x.id)}">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : '<i></i>'}<span><b>${esc(x.title)}</b><small>${x.date ? fmt(parse(x.date), LONG) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></span></button></li>`).join('')}</ul>` : noneIn('date', 'Log your dates here: where you went and a photo.'))}
       ${card('idea', (pick && ideas.some(x => x.id === pick) ? `<div class="lv-pick"><small>Tonight's idea</small><b>${esc(ideas.find(x => x.id === pick).title)}</b><div><button type="button" class="btn sm ok" id="lvDid">We did it! 💕</button><button type="button" class="btn sm" id="lvAgain">Another</button></div></div>` : '')
-        + (ideas.length ? `<ul class="lv-list">${ideas.map(x => `<li><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b></button></li>`).join('')}</ul>` : none('Drop date ideas in the jar, then let it pick one.'))
+        + (ideas.length ? `<ul class="lv-list">${ideas.map(x => `<li><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b></button></li>`).join('')}</ul>` : noneIn('idea', 'Drop date ideas in the jar, then let it pick one.'))
         + (ideas.length > 1 ? '<button type="button" class="btn sm wide" id="lvSurprise">🎲 Surprise me</button>' : ''))}
-      ${card('link', links.length ? `<ul class="lv-list">${links.map(x => `<li class="lv-link"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.title || hostOf(x.url))}</b><small>${esc(hostOf(x.url))}</small></a><button class="ic" data-it="${esc(x.id)}" aria-label="Edit ${esc(x.title || 'link')}">✎</button></li>`).join('')}</ul>` : none('Keep your shared Google Docs, playlists and lists here.'))}
+      ${card('link', links.length ? `<ul class="lv-list">${links.map(x => `<li class="lv-link"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.title || hostOf(x.url))}</b><small>${esc(hostOf(x.url))}</small></a><button class="ic" data-it="${esc(x.id)}" aria-label="Edit ${esc(x.title || 'link')}">✎</button></li>`).join('')}</ul>` : noneIn('link', 'Keep your shared Google Docs, playlists and lists here.'))}
       </div>
       <p class="lv-foot"><button class="plain lv-x" id="lvEnd" type="button">Remove partner</button></p>`;
   }
@@ -89,10 +99,13 @@ export function initLove(api) {
       return;
     }
     const mv = t.closest('[data-mv]'); if (mv) { mvTab = mv.dataset.mv; return render(); }
+    const fs = t.closest('[data-fsel]');
+    if (fs) { const k = fs.dataset.sec, id = fs.dataset.fsel; if (id && fsel[k] === id) return edit('folder', items.find(x => x.id === id), k); fsel[k] = id; pick = null; return render(); }
+    const fn = t.closest('[data-fnew]'); if (fn) return edit('folder', null, fn.dataset.fnew);
     const add = t.closest('[data-add]'); if (add) return edit(add.dataset.add);
     const it = t.closest('[data-it]'); if (it) return edit(null, items.find(x => x.id === it.dataset.it));
     if (t.closest('#lvSurprise') || t.closest('#lvAgain')) {
-      const ideas = items.filter(x => x.kind === 'idea' && x.id !== pick);
+      const ideas = items.filter(x => x.kind === 'idea' && inF('idea', x) && x.id !== pick);
       pick = ideas.length ? ideas[Math.floor(Math.random() * ideas.length)].id : pick; return render();
     }
     if (t.closest('#lvDid')) { // the idea becomes a date
@@ -103,9 +116,21 @@ export function initLove(api) {
 
   // ---------- Add / edit an item (one simple dialog) ----------
   const lid = () => newId().replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
-  function edit(kind, x = null) {
+  function edit(kind, x = null, sec = '') {
     const k = x?.kind || kind;
-    ed = x ? { ...x } : { id: lid(), kind: k, title: '', date: k === 'date' || k === 'movie' ? ymd(T.today) : '', note: '', rating: 0, status: k === 'movie' ? mvTab : '', url: '', photo: '', by: me(), at: Date.now() };
+    if (k === 'folder') { // a folder: just a name
+      ed = x ? { ...x } : { id: lid(), kind: 'folder', sec, title: '', by: me(), at: Date.now() };
+      $('#lvTitle').textContent = x ? 'Edit folder' : `New folder · ${KIND[ed.sec].t}`;
+      $('#lvName').value = ed.title; $('#lvName').placeholder = { movie: 'e.g. Horror, Anime, Rom-coms', date: 'e.g. 2025, 2026, Anniversaries', idea: 'e.g. Rainy day, Cheap dates', link: 'e.g. Trips, School' }[ed.sec];
+      ['#lvDateRow', '#lvNote', '#lvUrl', '#lvMv', '#lvPhotoRow', '#lvFolder'].forEach(s => ($(s).hidden = true));
+      $('#lvDel').hidden = !x; $('#lvDel').textContent = 'Delete folder'; $('#lvErr').textContent = '';
+      show(dlg); setTimeout(() => $('#lvName').focus(), 50); return;
+    }
+    $('#lvDel').textContent = 'Delete';
+    ed = x ? { ...x } : { id: lid(), kind: k, title: '', date: k === 'date' || k === 'movie' ? ymd(T.today) : '', note: '', rating: 0, status: k === 'movie' ? mvTab : '', url: '', photo: '', folder: fsel[k] || '', by: me(), at: Date.now() };
+    const fl = folders(k); $('#lvFolder').hidden = !fl.length;
+    $('#lvFolder').innerHTML = '<option value="">Folder: None</option>' + fl.map(f => `<option value="${esc(f.id)}">📁 ${esc(f.title)}</option>`).join('');
+    $('#lvFolder').value = fl.some(f => f.id === ed.folder) ? ed.folder : '';
     $('#lvTitle').textContent = (x ? 'Edit · ' : '') + KIND[k].t.replace('Date ideas jar', 'Date idea').replace('Movies watched', 'Movie or show').replace('Our dates', 'Date').replace('Docs & links', 'Link');
     $('#lvName').value = ed.title || ''; $('#lvName').placeholder = { movie: 'Title', date: 'Where did you go?', idea: 'e.g. Picnic at the park', link: 'Name (e.g. Our trip plan)' }[k];
     $('#lvDate').value = ed.date || ''; $('#lvDateRow').hidden = !(k === 'movie' || k === 'date');
@@ -136,11 +161,20 @@ export function initLove(api) {
   $('#lvForm').addEventListener('submit', e => {
     e.preventDefault();
     const p = active(); if (!p) return close(dlg);
+    if (ed.kind === 'folder') {
+      const name = $('#lvName').value.trim().slice(0, 40);
+      if (!name) { $('#lvErr').textContent = 'Give the folder a name.'; return $('#lvName').focus(); }
+      const f = { kind: 'folder', id: ed.id, sec: ed.sec, title: name, by: ed.by || me(), at: ed.at || Date.now() };
+      return busy(e.submitter || $('#lvForm [type=submit]'), async () => {
+        try { await social.putLoveItem(p.id, f); } catch (y) { console.warn(y); return oops(); }
+        fsel[f.sec] = f.id; close(dlg); render();
+      });
+    }
     const title = $('#lvName').value.trim().slice(0, 120), url = ed.kind === 'link' ? safeUrl($('#lvUrl').value.trim()) : '';
     if (!title && ed.kind !== 'link') { $('#lvErr').textContent = 'Add a name first.'; return $('#lvName').focus(); }
     if (ed.kind === 'link' && !url) { $('#lvErr').textContent = 'Links must start with http:// or https://'; return $('#lvUrl').focus(); }
     const d = /^\d{4}-\d{2}-\d{2}$/.test($('#lvDate').value) ? $('#lvDate').value : '';
-    const x = { ...ed, title, url, date: d, note: $('#lvNote').value.trim().slice(0, 200), status: ed.kind === 'movie' ? ed.status || 'seen' : '' };
+    const x = { ...ed, title, url, date: d, note: $('#lvNote').value.trim().slice(0, 200), status: ed.kind === 'movie' ? ed.status || 'seen' : '', folder: folders(ed.kind).some(f => f.id === $('#lvFolder').value) ? $('#lvFolder').value : '' };
     busy(e.submitter || $('#lvForm [type=submit]'), async () => {
       try { await social.putLoveItem(p.id, x); } catch (y) { console.warn(y); return oops(); }
       close(dlg);
@@ -148,6 +182,11 @@ export function initLove(api) {
   });
   $('#lvDel').onclick = async () => {
     const p = active(); if (!p || !ed) return;
+    if (ed.kind === 'folder') { // the folder goes; what was in it stays, just outside any folder
+      if (!(await ask(`Delete the folder "${ed.title}"? What's inside stays, just outside the folder.`))) return;
+      try { for (const x of items.filter(i => i.folder === ed.id)) await social.putLoveItem(p.id, { ...x, folder: '' }); await social.delLoveItem(p.id, ed.id); fsel[ed.sec] = ''; close(dlg); render(); } catch (x) { console.warn(x); oops(); }
+      return;
+    }
     if (!(await ask(`Delete "${ed.title || 'this'}"?`))) return;
     try { await social.delLoveItem(p.id, ed.id); close(dlg); } catch (x) { console.warn(x); oops(); }
   };

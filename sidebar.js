@@ -86,6 +86,27 @@ export function initSidebar(api) {
     if (sib) { swap(el, sib, e.key === 'ArrowUp'); slide(el, 0); saveOrder(); g.focus(); }
   });
 
+  // Widgets: the user picks which sections show (most people use only a few)
+  const WIDGETS = { search: ['🔎', 'Search', 'Find any task'], today: ['✅', "Today's progress", 'How much of today is done'], stats: ['📊', 'This week', 'Your week at a glance'],
+    cal: ['📅', 'Calendar', 'A small month calendar'], filter: ['🧹', 'Filter tasks', 'Show only some types or people'], up: ['⏰', 'Upcoming deadlines', 'The next 5 deadlines'],
+    cd: ['⏳', 'Countdowns', 'Days left until your events'], late: ['⚠️', 'Overdue', 'Tasks past their deadline'], timer: ['⏱', 'Focus timer', 'Pomodoro or a custom timer'],
+    arch: ['🗄', 'Archive', 'Done tasks after 7 days'], friends: ['👥', 'Friends', "Show or hide friends' tasks"] };
+  let wOn = load('doo.spw', null);
+  if (!Array.isArray(wOn)) wOn = ['search', 'up', 'cd', 'timer'];
+  function applyW() {
+    $$('.sps', body).forEach(s => s.classList.toggle('off', !wOn.includes(s.dataset.s)));
+    $('#wList').innerHTML = Object.entries(WIDGETS).map(([k, [i, t, d]]) => `<button type="button" class="w-row tog" role="switch" data-w="${k}" aria-checked="${wOn.includes(k)}"><span class="w-i" aria-hidden="true">${i}</span><span class="w-t"><b>${esc(t)}</b><small>${esc(d)}</small></span><i aria-hidden="true"></i></button>`).join('');
+    body.classList.toggle('w-empty', !wOn.length);
+  }
+  const setW = (k, on) => { wOn = on ? [...new Set([...wOn, k])] : wOn.filter(x => x !== k); keep('doo.spw', wOn); applyW(); if (on) render(); };
+  // a small × on each widget to remove it
+  $$('.sps', body).forEach(s => s.querySelector('.sps-t').insertAdjacentHTML('beforeend', `<button class="plain spx" type="button" data-wx="${s.dataset.s}" aria-label="Remove the ${esc(WIDGETS[s.dataset.s]?.[1] || '')} widget" title="Remove widget">&times;</button>`));
+  body.insertAdjacentHTML('afterbegin', '<p class="hint w-hint">No widgets yet. Tap “Add or remove widgets” below.</p>');
+  body.addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) setW(x.dataset.wx, false); });
+  $('#wList').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) setW(b.dataset.w, b.getAttribute('aria-checked') !== 'true'); });
+  $('#spAddW').onclick = () => { applyW(); api.show($('#wDlg')); };
+  applyW();
+
   // Collapsible sections
   const fold = load('doo.sps', {});
   $$('.sps').forEach(s => {
@@ -227,7 +248,11 @@ export function initSidebar(api) {
   }
 
   // Focus timer (solo, or a shared session with friends)
-  const MODES = { focus: [25, 'Focus · 25 min'], short: [5, 'Break · 5 min'], long: [15, 'Long break · 15 min'] }, C = 2 * Math.PI * 52;
+  const MODES = { focus: [25, 'Focus · 25 min'], short: [5, 'Break · 5 min'], long: [15, 'Long break · 15 min'], custom: [45, ''] }, C = 2 * Math.PI * 52;
+  // Custom timer: any length from 1 to 240 minutes (remembered); it counts as focus time
+  const setCust = n => { n = Math.min(240, Math.max(1, Math.round(+n) || 45)); MODES.custom = [n, `Custom · ${n} min`]; keep('doo.tmc', n); return n; };
+  setCust(load('doo.tmc', 45));
+  const isFocus = m => m === 'focus' || m === 'custom';
   let tm = load('doo.timer', null);
   if (!tm || !MODES[tm.mode]) tm = { mode: 'focus', left: 1500e3, endAt: 0, running: false };
   let iv = null;
@@ -237,7 +262,7 @@ export function initSidebar(api) {
   const fresh = (mode = 'focus') => ({ mode, left: MODES[mode][0] * 60e3, endAt: 0, running: false, task: tm.task || '' });
   // Log focus minutes not yet counted (focus mode only)
   function logElapsed(all) {
-    if (tm.mode !== 'focus') return;
+    if (!isFocus(tm.mode)) return;
     const spent = all ? total() : total() - leftNow(), m = Math.floor((spent - (tm.logged || 0)) / 60e3);
     if (m >= 1) { tm.logged = (tm.logged || 0) + m * 60e3; api.logFocus(m, tm.task); }
   }
@@ -250,6 +275,8 @@ export function initSidebar(api) {
     $('#tmGo').textContent = tm.sid ? (tm.host ? 'End for all' : 'Leave') : tm.running ? 'Pause' : l < total() ? 'Resume' : 'Start';
     $('#tmReset').hidden = !!tm.sid; $('#tmMode').hidden = !!tm.sid; $('#tmFriends').hidden = !social.on || !!tm.sid || tm.running;
     $$('#tmMode [data-m]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === tm.mode)));
+    $('#tmCust').hidden = tm.mode !== 'custom' || !!tm.sid || tm.running; if (document.activeElement !== $('#tmCustN')) $('#tmCustN').value = MODES.custom[0];
+    $$('#tmQuick [data-q]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.q === MODES.custom[0])));
     const chip = $('#tChip'); chip.hidden = !tm.running; chip.textContent = (tm.sid ? '📚 ' : '⏱ ') + mmss(l);
     // Who is in the session
     const x = sesDoc(), who = x ? Object.keys(x.joined || {}).filter(u => x.joined[u]) : [];
@@ -264,10 +291,10 @@ export function initSidebar(api) {
     const was = tm.mode, sid = tm.sid, host = tm.host;
     logElapsed(true);
     if (sid && host) social.endSession(sid).catch(() => {});
-    tm = fresh(was === 'focus' ? 'short' : 'focus'); run();
+    tm = fresh(isFocus(was) ? 'short' : 'focus'); run();
     api.autoStatus(false);
     beep(); navigator.vibrate?.([200, 100, 200]);
-    api.toast(was === 'focus' ? (sid ? 'Session done! Nice work together 🎉' : 'Focus done! Take a 5-minute break ☕') : 'Break over. Back to focus 💪');
+    api.toast(isFocus(was) ? (sid ? 'Session done! Nice work together 🎉' : 'Focus done! Take a 5-minute break ☕') : 'Break over. Back to focus 💪');
   }
   function beep() {
     try {
@@ -284,11 +311,14 @@ export function initSidebar(api) {
       tm = fresh(); run(); api.autoStatus(false); api.toast(host ? 'Session ended' : 'You left the session'); return;
     }
     if (tm.running) { tm.left = leftNow(); tm.running = false; logElapsed(); api.autoStatus(false); }
-    else { tm.endAt = Date.now() + (tm.left > 0 ? tm.left : total()); tm.running = true; if (tm.mode === 'focus') api.autoStatus(true); }
+    else { tm.endAt = Date.now() + (tm.left > 0 ? tm.left : total()); tm.running = true; if (isFocus(tm.mode)) api.autoStatus(true); }
     run();
   };
   $('#tmReset').onclick = () => { logElapsed(); tm = fresh(tm.mode); run(); api.autoStatus(false); };
   $('#tmMode').addEventListener('click', async e => { const b = e.target.closest('[data-m]'); if (!b || tm.running && !(await ask('Stop the running timer?'))) return; logElapsed(); tm = fresh(b.dataset.m); run(); api.autoStatus(false); });
+  const custTo = n => { if (tm.running) return; setCust(n); tm = fresh('custom'); run(); };
+  $('#tmCustN').addEventListener('change', e => custTo(e.target.value));
+  $('#tmQuick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) { e.preventDefault(); custTo(b.dataset.q); } });
   $('#tmTask').addEventListener('change', e => { tm.task = e.target.value; keep('doo.timer', tm); });
   $('#tmFriends').onclick = () => { close(); setTimeout(() => api.openSession(), 200); };
   function joinSession({ id, endAt, min, host }) {
