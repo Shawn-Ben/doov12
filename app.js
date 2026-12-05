@@ -1312,24 +1312,32 @@ $('#unForm').addEventListener('submit', e => {
 });
 
 // Theme
-const THEMES = [...$$('#themeSel option')].map(o => o.value);
+const THEMES = [...$$('#themeSel option')].map(o => o.value), STYLES = [...$$('#styleSel option')].map(o => o.value);
+const ANIM = ['starry', 'sakura', 'waves', 'bamboo', 'christmas', 'hearts', 'kisses', 'sunny', 'rainy', 'moody'];
 // Animated themes draw into a fixed layer behind the sections (seeded, so it looks the same on every open)
 function bgfx(t) {
   const old = $('main .bgfx'); if (old) old.outerHTML = '';
-  if (!['starry', 'sakura', 'waves'].includes(t)) return;
+  if (!ANIM.includes(t)) return;
   let s = 7; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-  const i = (cls, st) => `<i class="${cls}" style="${st}"></i>`;
+  const i = (cls, st, txt = '') => `<i class="${cls}" style="${st}">${txt}</i>`, P = n => (r() * n).toFixed(1);
   let h = '';
   if (t === 'starry') {
     for (let k = 0; k < 46; k++) h += i('star', `left:${(r() * 100).toFixed(1)}%;top:${(r() * 100).toFixed(1)}%;--s:${(1 + r() * 2.2).toFixed(1)}px;--t:${(2 + r() * 4).toFixed(1)}s;--d:-${(r() * 6).toFixed(1)}s`);
     h += i('shoot', '');
   } else if (t === 'sakura') {
     for (let k = 0; k < 14; k++) h += i('petal', `left:${(r() * 100).toFixed(1)}%;--s:${(10 + r() * 9).toFixed(0)}px;--t:${(11 + r() * 9).toFixed(1)}s;--d:-${(r() * 20).toFixed(1)}s`);
-  } else {
+  } else if (t === 'waves') {
     const w = c => `url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 100' preserveAspectRatio='none'%3E%3Cpath fill='${c}' d='M0 50 Q100 10 200 50 T400 50 T600 50 T800 50 V100 H0Z'/%3E%3C/svg%3E&quot;)`;
     [['%2377D6EC', 130, .35, 22], ['%2345BFDC', 100, .3, 15], ['%23A9E9F5', 70, .5, 10]].forEach(([c, ht, o, d]) => (h += i('wave', `--w:${w(c)};--h:${ht}px;--o:${o};--t:${d}s`)));
     for (let k = 0; k < 8; k++) h += i('bub', `left:${(r() * 100).toFixed(1)}%;--s:${(6 + r() * 10).toFixed(0)}px;--t:${(8 + r() * 8).toFixed(1)}s;--d:-${(r() * 14).toFixed(1)}s`);
   }
+  if (t === 'bamboo') [[2, 88], [9, 70], [84, 92], [93, 74]].forEach(([x, hh], k) => (h += i('bam', `left:${x}%;--h:${hh}vh;--t:${(4 + k * .7).toFixed(1)}s;--d:-${k * 1.3}s;--l1:${18 + k * 6}%;--l2:${44 + k * 5}%`)));
+  if (t === 'christmas') for (let k = 0; k < 28; k++) h += i('flake', `left:${P(100)}%;--s:${(3 + r() * 5).toFixed(1)}px;--t:${(9 + r() * 9).toFixed(1)}s;--d:-${P(18)}s`);
+  if (t === 'hearts') for (let k = 0; k < 10; k++) h += i('heart', `left:${P(100)}%;--s:${(14 + r() * 14).toFixed(0)}px;--t:${(9 + r() * 7).toFixed(1)}s;--d:-${P(16)}s`, ['💗', '💖', '💕', '❤️'][k % 4]);
+  if (t === 'kisses') for (let k = 0; k < 7; k++) h += i('kiss', `left:${P(90)}%;top:${(10 + r() * 80).toFixed(1)}%;--s:${(18 + r() * 16).toFixed(0)}px;--t:${(6 + r() * 5).toFixed(1)}s;--d:-${P(10)}s`, '💋');
+  if (t === 'sunny') { h += i('sun', ''); for (let k = 0; k < 9; k++) h += i('mote', `left:${P(100)}%;top:${P(100)}%;--s:${(3 + r() * 4).toFixed(1)}px;--t:${(5 + r() * 5).toFixed(1)}s;--d:-${P(8)}s`); }
+  if (t === 'rainy') for (let k = 0; k < 36; k++) h += i('rain', `left:${(r() * 130).toFixed(1)}%;--t:${(.7 + r() * .6).toFixed(2)}s;--d:-${P(2)}s`);
+  if (t === 'moody') for (let k = 0; k < 5; k++) h += i('fog', `left:${(r() * 80 - 10).toFixed(1)}%;top:${(10 + r() * 75).toFixed(1)}%;--w:${(240 + r() * 220).toFixed(0)}px;--t:${(18 + r() * 14).toFixed(1)}s;--d:-${P(20)}s`);
   $('main').insertAdjacentHTML('afterbegin', `<div class="bgfx" aria-hidden="true">${h}</div>`);
 }
 function setTheme(t) {
@@ -1337,11 +1345,20 @@ function setTheme(t) {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('doo.theme', t); } catch {}
   $('#themeSel').value = t;
-  if (t === 'pixel' && !$('#pxFont')) document.head.insertAdjacentHTML('beforeend', '<link id="pxFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500&display=swap">');
   bgfx(t);
   $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim();
 }
 $('#themeSel').addEventListener('change', e => setTheme(e.target.value));
+// Style: the app's look (Original, Clean, Pixelated), picked separately from the color theme
+function setStyle(v) {
+  if (!STYLES.includes(v)) v = 'original';
+  document.documentElement.dataset.style = v;
+  try { localStorage.setItem('doo.style', v); } catch {}
+  $('#styleSel').value = v;
+  if (v === 'pixel' && !$('#pxFont')) document.head.insertAdjacentHTML('beforeend', '<link id="pxFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500&display=swap">');
+}
+$('#styleSel').addEventListener('change', e => setStyle(e.target.value));
+setStyle(document.documentElement.dataset.style);
 
 // Login / sign up
 const authForm = $('#authForm'), AF = authForm.elements, authBtn = $('#authBtn'), authErr = $('#authErr');
