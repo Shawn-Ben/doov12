@@ -5,7 +5,6 @@ import { initSidebar } from './sidebar.js';
 import { initPlan } from './plan.js';
 import { initPeople } from './people.js';
 import { initCounters } from './counters.js';
-import './ptr.js';
 import { initTour } from './tour.js';
 import { initFolders } from './folders.js';
 import { initLove } from './love.js';
@@ -1151,7 +1150,15 @@ bnav.addEventListener('click', e => { if (S.nmin && !e.target.closest('#navMin')
 // Reload button beside the profile picture: fetch any new version first, then reload (no need to pull down)
 $('#rlBtn').onclick = async () => {
   const b = $('#rlBtn'); b.classList.add('spin'); b.disabled = true;
-  try { const r = await navigator.serviceWorker?.getRegistration(); await Promise.race([r?.update(), new Promise(z => setTimeout(z, 2500))]); } catch {}
+  try {
+    const r = await navigator.serviceWorker?.getRegistration();
+    if (r) {
+      await Promise.race([r.update(), new Promise(z => setTimeout(z, 1500))]);
+      if (r.installing || r.waiting) // a new version was found: reload once it is in charge (or after 4 s)
+        await new Promise(z => { navigator.serviceWorker.addEventListener('controllerchange', z, { once: true }); setTimeout(z, 4000); });
+    }
+  } catch {}
+  try { sessionStorage.setItem('bukas.ptr', '1'); } catch {} // skip the splash on this reload
   location.reload();
 };
 

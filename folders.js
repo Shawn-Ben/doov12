@@ -90,10 +90,21 @@ export function initFolders(api) {
       + (who ? avS(who) : '') + '</button>';
   }
   function fcard(f) {
-    const ts = tasksIn(f.id), todo = ts.filter(x => !x.done && markable(x.t)).length, sh = (f.members || []).length > 1, pin = pins().includes(f.id);
-    // A folder: back panel with a tab, a sheet of paper peeking out, and the front flap with the name
-    return `<button class="plain pf-card${thCls(f)}${archs().includes(f.id) ? ' arch' : ''}" data-fd="${esc(f.id)}" aria-label="Open folder ${esc(f.name)}"><span class="pf-back" aria-hidden="true"></span><span class="pf-paper" aria-hidden="true"></span>`
-      + `<span class="pf-front"><span class="pf-fx" aria-hidden="true" data-th="${esc(f.theme || '')}"></span>${pin ? '<i class="pf-pin" aria-label="Pinned">📌</i>' : ''}${typeB(f)}<b>${esc(f.name)}</b><small>${todo ? todo + ' to do' : ts.length ? 'All done ✓' : 'Empty'}${sh ? ' · 👥 Shared' : ''}</small></span></button>`;
+    const ts = tasksIn(f.id), n = ts.length, done = ts.filter(x => x.done).length, todo = ts.filter(x => !x.done && markable(x.t)).length;
+    const sh = (f.members || []).length > 1, pin = pins().includes(f.id), next = ts.find(x => !x.done && x.d);
+    const name = esc(f.name), items = `${n} item${n === 1 ? '' : 's'}`;
+    // A 3D folder: back cover with a tab, a memo of its tasks that slides up on hover, and the front flap that tilts open.
+    // The whole card opens the folder; the ⋮ button on the flap opens quick actions.
+    const memo = ts.slice(0, 4).map(x => `<span class="pf-todo${x.done ? ' on' : ''}"><i></i><span>${esc(x.t.name)}</span></span>`).join('') || '<span class="pf-todo none"><span>Nothing here yet</span></span>';
+    return `<div class="pf-card${thCls(f)}${archs().includes(f.id) ? ' arch' : ''}">`
+      + `<button class="plain pf-open" type="button" data-fd="${esc(f.id)}" aria-label="Open folder ${name}, ${items}${todo ? ', ' + todo + ' to do' : ''}"></button>`
+      + '<span class="pf-glow" aria-hidden="true"></span><span class="pf-back" aria-hidden="true"></span>'
+      + `<span class="pf-paper" aria-hidden="true"><span class="pf-memo-h"><span>${next ? 'Next: ' + esc(dueText(next.d, next.n)) : 'No deadlines'}</span>${todo ? `<i>${todo} to do</i>` : ''}</span>`
+      + `<span class="pf-memo"><b>Tasks <small>(${done}/${n})</small></b>${memo}</span>${f.type ? `<span class="pf-tag">#${esc(f.type.replace(/\s+/g, ''))}</span>` : ''}</span>`
+      + `<span class="pf-front"><span class="pf-fx" aria-hidden="true" data-th="${esc(f.theme || '')}"></span><span class="pf-hl" aria-hidden="true"></span>`
+      + `<span class="pf-fh" aria-hidden="true"><span class="pf-ft"><b>${name}${pin ? ' <i class="pf-pin">📌</i>' : ''}</b><small>${f.type ? esc(f.type) : 'Folder'}${sh ? ' · 👥 Shared' : ''}</small></span></span>`
+      + `<button class="plain pf-dots" type="button" data-fm="${esc(f.id)}" aria-label="Quick actions for ${name}" aria-haspopup="menu" title="More"><svg aria-hidden="true"><use href="#i-dots"/></svg></button>`
+      + `<span class="pf-ff" aria-hidden="true"><b class="pf-count">${items}</b><small>${todo ? todo + ' to do' : n ? 'All done ✓' : 'Empty'}</small></span></span></div>`;
   }
   function renderList() {
     const fs = list(), live = fs.filter(f => !archs().includes(f.id)), arch = fs.filter(f => archs().includes(f.id));
@@ -152,6 +163,7 @@ export function initFolders(api) {
 
   view.addEventListener('click', e => {
     if (eatClick) { eatClick = false; return; }
+    const m = e.target.closest('[data-fm]'); if (m) return fmenu(m);
     const c = e.target.closest('[data-fd]'); if (c) { open = c.dataset.fd; render(); scrollTo(0, 0); return; }
     if (e.target.closest('#pfNew')) return edit(null);
     if (e.target.closest('#pfArchT')) { showArch = !showArch; return render(); }
@@ -166,6 +178,57 @@ export function initFolders(api) {
     const o = api.byKey(r.dataset.k); if (!o) return;
     o.src === 'fr' ? api.openTask(r.dataset.k, r.dataset.o) : api.openForm(o);
   });
+
+  // ---------- Quick actions (⋮ on a folder card): a small card, never a browser pop-up ----------
+  const fm = document.createElement('div');
+  fm.className = 'menu pf-menu'; fm.id = 'pfMenu'; fm.setAttribute('role', 'menu'); fm.hidden = true;
+  document.body.append(fm);
+  let fmFor = null, fmBtn = null;
+  const fmClose = (focus) => { if (fm.hidden) return; fm.hidden = true; fmBtn?.setAttribute('aria-expanded', 'false'); if (focus) fmBtn?.focus(); fmFor = fmBtn = null; };
+  function fmenu(btn) {
+    const f = byId(btn.dataset.fm); if (!f) return;
+    if (fmFor === f.id) return fmClose();
+    fmClose(); fmFor = f.id; fmBtn = btn; btn.setAttribute('aria-expanded', 'true');
+    const pin = pins().includes(f.id), arch = archs().includes(f.id), mine = f.owner === me() || !social.on;
+    const it = (a, icon, text, cls = '') => `<button class="plain mi${cls}" type="button" role="menuitem" data-fa="${a}">${icon}<span>${text}</span></button>`;
+    fm.innerHTML = `<p class="pf-menu-t">${esc(f.name)}</p>`
+      + it('open', '📂', 'Open') + it('add', '＋', 'Add a task')
+      + it('design', '🎨', 'Change design') + it('edit', '✎', 'Rename and details')
+      + it('pin', '📌', pin ? 'Unpin' : 'Pin to the top') + it('arch', '🗄', arch ? 'Unarchive' : 'Archive')
+      + it('del', '🗑', mine ? 'Delete' : 'Leave', ' danger');
+    fm.hidden = false;
+    const r = btn.getBoundingClientRect(), w = fm.offsetWidth, h = fm.offsetHeight;
+    fm.style.left = Math.max(10, Math.min(r.right - w, innerWidth - w - 10)) + 'px';
+    fm.style.top = (r.bottom + 6 + h > innerHeight - 10 ? Math.max(10, r.top - h - 6) : r.bottom + 6) + 'px';
+    fm.querySelector('.mi')?.focus({ preventScroll: true });
+  }
+  fm.addEventListener('click', async e => {
+    const b = e.target.closest('[data-fa]'), f = byId(fmFor); if (!b || !f) return;
+    const a = b.dataset.fa; fmClose();
+    if (a === 'open') { open = f.id; render(); scrollTo(0, 0); }
+    else if (a === 'add') api.openForm(null, '', { preset: { folder: f.id } });
+    else if (a === 'design') { edit(f); setTimeout(() => $('#fdTheme').focus(), 60); }
+    else if (a === 'edit') edit(f);
+    else if (a === 'pin') { const on = !pins().includes(f.id); store.setPrefs({ fpin: on ? [...pins(), f.id] : pins().filter(x => x !== f.id) }); toast(on ? 'Pinned to the top 📌' : 'Unpinned'); render(); }
+    else if (a === 'arch') { const on = !archs().includes(f.id); store.setPrefs({ farch: on ? [...archs(), f.id] : archs().filter(x => x !== f.id) }); toast(on ? 'Folder archived 🗄' : 'Folder is back'); render(); }
+    else if (a === 'del') {
+      const mine = f.owner === me() || !social.on;
+      if (!(await ask(mine ? `Delete "${f.name}"? Its tasks stay in Tasks and Calendar, just without the folder.` : `Leave "${f.name}"?`))) return;
+      try { await del(f); } catch (x) { console.warn(x); return oops(); }
+      render(); toast(mine ? 'Folder deleted' : 'You left the folder');
+    }
+  });
+  addEventListener('pointerdown', e => { if (!fm.hidden && !fm.contains(e.target) && !e.target.closest('[data-fm]')) fmClose(); }, true);
+  addEventListener('keydown', e => {
+    if (fm.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); fmClose(true); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); const its = $$('.mi', fm), i = its.indexOf(document.activeElement);
+      its[(i + (e.key === 'ArrowDown' ? 1 : -1) + its.length) % its.length]?.focus();
+    }
+  });
+  addEventListener('scroll', () => fmClose(), { passive: true });
+  addEventListener('resize', () => fmClose());
 
   // ---------- Sections inside a folder ----------
   function editSec(s) {

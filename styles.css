@@ -892,14 +892,6 @@ button.ctr-card:hover{filter:brightness(1.04)}button.ctr-card:active{transform:s
 #splash .loop{opacity:0}
 #splash.looping .intro{opacity:0}#splash.looping .loop{opacity:1} /* same framing: swap instantly */
 #splash.out{opacity:0;pointer-events:none}
-/* Pull to refresh (ptr.js) */
-#ptr{--d:0px;--p:0;position:fixed;left:50%;top:calc(env(safe-area-inset-top) - 44px);z-index:9000;width:40px;height:40px;margin-left:-20px;border-radius:50%;display:grid;place-items:center;background:var(--toast);color:var(--toast-ink);box-shadow:0 4px 14px rgba(0,0,0,.28);pointer-events:none;opacity:var(--p);transform:translateY(var(--d)) scale(calc(.6 + var(--p) * .4))}
-#ptr.back{transition:transform .25s var(--ease),opacity .25s}
-#ptr svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;transform:rotate(calc(var(--d) * 3));opacity:.55;transition:opacity .15s}
-#ptr circle{fill:currentColor}
-#ptr.go svg,#ptr.spin svg{opacity:1}
-#ptr.spin svg{animation:ptrSpin .8s linear infinite}
-@keyframes ptrSpin{to{transform:rotate(360deg)}}
 /* Friend's task: avatar + name pill (replaces the dashed outline as the main cue) */
 .card .from{position:absolute;top:7px;left:7px;display:inline-flex;align-items:center;gap:5px;max-width:calc(100% - 70px);padding:2px 9px 2px 2px;border-radius:999px;background:var(--tag-bg);color:var(--tag-ink);font-size:11px;line-height:1.4}
 .card .from .av.mini{position:static;--s:20px;font-size:10px}
@@ -975,7 +967,6 @@ main > .view{position:relative;z-index:1}
 :root[data-style=pixel] :is(.card,.btn,.sec,.f,.dcard,.menu,.dlg-body,.bnav,.nmin,.toast,.auth,.ctr-card,.add,.ic,.mi,.range,.pill){box-shadow:4px 4px 0 var(--px)!important;border:2px solid var(--px)}
 :root[data-style=pixel] :is(.card,.btn,.sec,.add,.mi,.range):active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--px)!important}
 :root[data-style=pixel] .logo{text-shadow:3px 3px 0 var(--logo-sh),5px 5px 0 var(--px)}
-:root[data-style=pixel] #ptr{box-shadow:3px 3px 0 var(--px)}
 /* Clean: sans-serif text, Times-style serif headings, flat soft surfaces, no stitching or heavy shadows */
 :root[data-style=clean]{--font:ui-sans-serif,'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif;--serif:'Times New Roman',Times,Georgia,serif;--r:18px;--fr:12px}
 :root[data-style=clean] body{letter-spacing:0;font-weight:500}
@@ -1275,23 +1266,6 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .pf-add{width:min(320px,100%)}
 @media (min-width:561px) and (max-width:960px){ .bnav{gap:14px} .bnav .sec{padding:.6em 1.3em} }
 /* ---------- Folder cards shaped like folders ---------- */
-.pf-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:24px 18px}
-.pf-card{display:block;position:relative;overflow:visible;isolation:auto;min-height:0;height:178px;padding:0;background:none;border:0;border-radius:0;box-shadow:none;color:var(--hi-ink);text-align:left;transition:transform .15s var(--ease)}
-.pf-back{position:absolute;inset:16px 0 0;background:var(--hi-g);filter:brightness(.72) saturate(1.1);border-radius:0 16px 16px 16px;box-shadow:0 4px 0 var(--ledge),0 10px 22px rgba(0,0,0,.16)}
-.pf-back::before{content:'';position:absolute;left:0;top:-16px;width:46%;height:20px;background:inherit;border-radius:12px 6px 0 0;clip-path:polygon(0 0,82% 0,100% 100%,0 100%)}
-.pf-paper{position:absolute;left:9%;right:9%;top:26px;height:70px;border-radius:6px;background:linear-gradient(#fff,#F3F1EA);box-shadow:0 1px 4px rgba(0,0,0,.18);transform:rotate(-1.5deg);transition:transform .25s var(--ease)}
-.pf-paper::after{content:'';position:absolute;left:12%;right:12%;top:14px;height:22px;background:repeating-linear-gradient(transparent 0 6px,rgba(31,44,91,.14) 6px 8px)}
-.pf-front{position:absolute;inset:46px 0 0;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;padding:14px 16px;border-radius:12px 12px 16px 16px;background:var(--hi-g);box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 -3px 8px rgba(0,0,0,.12);transform-origin:50% 100%;transition:transform .25s var(--ease)}
-.pf-front b{font-size:1.25em;line-height:1.15;overflow-wrap:anywhere}
-.pf-front small{opacity:.85}
-.pf-front .pf-fx{position:absolute;inset:0;z-index:-1;pointer-events:none}
-.pf-card:hover .pf-front,.pf-card:focus-visible .pf-front{transform:perspective(700px) rotateX(-14deg)}
-.pf-card:hover .pf-paper,.pf-card:focus-visible .pf-paper{transform:translateY(-8px) rotate(-2.5deg)}
-.pf-card:active{transform:scale(.97)}
-.pf-new{color:var(--ink)}
-.pf-new .pf-front{inset:16px 0 0;align-items:center;justify-content:center;text-align:center;background:none;border:2.5px dashed color-mix(in srgb,var(--ink) 45%,transparent);box-shadow:none}
-.pf-new:hover .pf-front{transform:none;background:color-mix(in srgb,var(--ink) 6%,transparent)}
-.pf-new b{font-size:2em;line-height:1}
 /* In-app confirm card */
 .askd .dlg-body{text-align:center}
 .askd #askText{font-size:1.05em;line-height:1.4;margin:4px 0 8px}
@@ -1332,7 +1306,6 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .lv-fd.new::before{display:none}
 .sps-t>.spx{flex:none}.sps-t>:is(.sps-h,.sbox){flex:1;min-width:0}
 #tmMode{gap:6px;padding:4px 0}#tmMode button{font-size:15px;padding:.55em .2em}
-@media (max-width:560px){.pf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}.pf-card{height:150px}.pf-front{inset:40px 0 0;padding:12px}.pf-paper{height:56px}}
 /* Love folders: vertical list with pages */
 .lv-fl{display:flex;flex-direction:column;gap:6px}
 .lv-frow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:inherit;font:inherit;text-align:left;cursor:pointer;box-shadow:none!important}
@@ -1368,9 +1341,7 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 /* Portfolio: type badge, sections, pin, archive, class schedule */
 .pf-type{display:inline-block;align-self:flex-start;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.25);color:inherit;font-size:.72em;letter-spacing:.3px;position:relative}
 .pf-top .pf-type{background:var(--hi-g);color:var(--hi-ink);font-size:.8em;flex:none}
-.pf-pin{position:absolute;top:8px;right:10px;font-style:normal;font-size:16px}
 .pf-top #pfPin{opacity:.45}.pf-top #pfPin.on{opacity:1}
-.pf-card.arch{opacity:.6}
 .pf-archt{display:flex;align-items:center;gap:6px;margin:6px 0;padding:6px 4px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;box-shadow:none!important}
 .pf-archt svg{width:20px;height:20px;fill:currentColor;transition:transform .2s}
 .pf-archt[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -1515,3 +1486,76 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 .rl-btn.spin svg{animation:rlSpin .7s linear infinite}
 @keyframes rlSpin{to{transform:rotate(360deg)}}
 .hdr.mini .rl-btn{display:none}
+
+/* Portfolio folders: a 3D folder. Back cover with a tab, a memo of the folder's tasks that slides up,
+   and a front flap (in the folder's own theme) that tilts open on hover. Colors come from the folder's theme (--hi-g / --hi-ink). */
+.pf-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:44px 24px;padding-top:70px}
+.pf-card{--fh:220px;--ft:66px;position:relative;display:block;height:var(--fh);min-height:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible;isolation:isolate;color:var(--hi-ink);text-align:left;perspective:1000px;filter:drop-shadow(0 14px 22px rgba(0,0,0,.13));transition:transform .6s cubic-bezier(.25,1,.5,1)}
+.pf-card:hover,.pf-card:has(.pf-open:focus-visible){transform:translateY(-4px)}
+.pf-card:active{transform:scale(.98)}
+.pf-open{position:absolute;inset:0;z-index:4;width:100%;height:100%;padding:0;border:0;border-radius:18px;background:none;box-shadow:none;cursor:pointer}
+.pf-open:focus-visible{outline:3px solid var(--today);outline-offset:5px}
+.pf-glow{position:absolute;inset:14% 6% 0;z-index:-1;border-radius:24px;background:var(--hi-g);filter:blur(42px);opacity:0;transform:scale(.9);pointer-events:none;transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1)}
+.pf-card:hover .pf-glow,.pf-card:has(.pf-open:focus-visible) .pf-glow{opacity:.35;transform:scale(1.04)}
+.pf-back{position:absolute;inset:26px 0 0;z-index:1;border-radius:0 18px 18px 18px;background:var(--hi-g);filter:brightness(.74) saturate(1.1)}
+.pf-back::before{content:'';position:absolute;left:0;top:-26px;width:42%;height:44px;border-radius:14px 14px 0 0;background:inherit;background-size:240% 500%}
+.pf-back::after{content:'';position:absolute;left:42%;top:-12px;width:16px;height:16px;background:inherit;-webkit-mask:radial-gradient(circle at top right,transparent 15.5px,#000 16px);mask:radial-gradient(circle at top right,transparent 15.5px,#000 16px)}
+.pf-paper{position:absolute;left:4.5%;right:4.5%;top:34px;height:calc(var(--fh) - 60px);z-index:2;overflow:hidden;display:flex;flex-direction:column;border-radius:13px 13px 0 0;background:#fff radial-gradient(#e5e7eb 1px,transparent 1px) 0 0/8px 8px;color:#1f2937;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:10px;line-height:1.2;box-shadow:inset 0 2px 5px rgba(0,0,0,.04);transition:transform .5s cubic-bezier(.25,1,.5,1),box-shadow .4s ease}
+.pf-card:hover .pf-paper,.pf-card:has(.pf-open:focus-visible) .pf-paper{transform:translateY(-74px) rotate(-2deg);box-shadow:0 18px 34px rgba(0,0,0,.2);transition:transform .65s cubic-bezier(.34,1.6,.55,1) .06s,box-shadow .65s ease .06s}
+.pf-memo-h{flex:none;display:flex;align-items:center;justify-content:space-between;gap:6px;height:26px;padding:0 12px;background:#ffd043;color:#5e4800;font-size:8.5px;font-weight:700;border-bottom:1.5px dashed rgba(94,72,0,.22);white-space:nowrap}
+.pf-memo-h > span{overflow:hidden;text-overflow:ellipsis}
+.pf-memo-h i{flex:none;font-style:normal;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.45)}
+.pf-memo{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 10px 0 30px;background:linear-gradient(transparent 94%,#e5e7eb 94%) 0 6px/100% 19px}
+.pf-memo::before{content:'';position:absolute;top:0;bottom:0;left:21px;width:1px;background:rgba(239,68,68,.3)}
+.pf-memo b{flex:none;height:19px;font-size:10px;font-weight:700;color:#1f2937}
+.pf-memo b small{font-size:8.5px;font-weight:500;color:#6b7280}
+.pf-todo{flex:none;display:flex;align-items:center;gap:7px;height:19px;font-size:9px;color:#374151;min-width:0}
+.pf-todo > span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pf-todo i{flex:none;width:10px;height:10px;border:1px solid #f59e0b;border-radius:50%;background:#fff}
+.pf-todo.on{color:#9ca3af}
+.pf-todo.on > span{text-decoration:line-through}
+.pf-todo.on i{background:#f59e0b}
+.pf-todo.none{color:#9ca3af;font-style:italic}
+.pf-tag{position:absolute;right:10px;bottom:calc(var(--fh) - var(--ft) - 34px - 22px);padding:1.5px 6px;border-radius:4px;background:#fce7f3;color:#db2777;font-size:8px;font-weight:700}
+.pf-front{position:absolute;inset:var(--ft) 0 0;z-index:5;pointer-events:none;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:18px 20px 16px;border-radius:18px;background:var(--hi-g);color:var(--hi-ink);box-shadow:inset 1.5px 2px 4px rgba(255,255,255,.45),inset -1px -1px 3px rgba(0,0,0,.1),0 -2px 10px rgba(0,0,0,.06),0 8px 20px rgba(0,0,0,.1);transform-origin:50% 100%;transform:perspective(1000px) rotateX(0deg);transition:transform .6s cubic-bezier(.25,1,.5,1) .12s,box-shadow .6s cubic-bezier(.25,1,.5,1) .12s}
+.pf-card:hover .pf-front,.pf-card:has(.pf-open:focus-visible) .pf-front{transform:perspective(1000px) rotateX(-14deg);transition-delay:0s}
+.pf-front .pf-fx{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.pf-hl{position:absolute;inset:0;z-index:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,0) 60%);pointer-events:none}
+.pf-fh,.pf-ff{position:relative;z-index:1}
+.pf-fh{padding-right:30px}
+.pf-ft{display:flex;flex-direction:column;min-width:0}
+.pf-ft b{font-size:1.3em;font-weight:700;line-height:1.15;letter-spacing:-.2px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pf-ft small{margin-top:3px;font-size:.82em;opacity:.78}
+.pf-pin{font-style:normal;font-size:.75em}
+.pf-ff{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.pf-ff .pf-count{font-size:.98em;font-weight:600;opacity:.95}
+.pf-ff small{font-size:.8em;opacity:.8;white-space:nowrap}
+.pf-dots{position:absolute;top:12px;right:10px;z-index:2;pointer-events:auto;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:inherit;opacity:.85;cursor:pointer;transition:background .2s,opacity .2s}
+.pf-dots:hover,.pf-dots[aria-expanded=true]{opacity:1;background:rgba(255,255,255,.2)}
+.pf-dots:focus-visible{outline:2px solid currentColor;outline-offset:1px;opacity:1}
+.pf-dots svg{width:20px;height:20px;fill:currentColor}
+.pf-card.arch{opacity:.6}
+/* New folder: a dashed outline in the same shape */
+.pf-new{filter:none;color:var(--ink);cursor:pointer}
+.pf-new .pf-front{inset:26px 0 0;align-items:center;justify-content:center;gap:4px;text-align:center;background:none;color:var(--ink);border:2.5px dashed color-mix(in srgb,var(--ink) 45%,transparent);box-shadow:none}
+.pf-new:hover .pf-front,.pf-new:focus-visible .pf-front{transform:none;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.pf-new:focus-visible{outline:3px solid var(--today);outline-offset:5px;border-radius:18px}
+.pf-new b{font-size:2em;line-height:1}
+/* Quick actions card */
+.pf-menu{right:auto;width:min(240px,calc(100vw - 20px));padding:8px;gap:0}
+.pf-menu-t{margin:4px 10px 6px;font-weight:700;font-size:14px;opacity:.75;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pf-menu .mi{font-size:15px;padding:.55em .9em;border-radius:12px}
+@media (max-width:560px){
+  .pf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 12px;padding-top:52px}
+  .pf-card{--fh:178px;--ft:54px}
+  .pf-front{padding:12px 12px 11px;border-radius:15px}
+  .pf-ft b{font-size:1.02em}
+  .pf-ft small,.pf-ff small{font-size:.72em}
+  .pf-ff .pf-count{font-size:.85em}
+  .pf-ff{flex-direction:column;gap:0}
+  .pf-dots{top:5px;right:3px;width:34px;height:34px}
+  .pf-fh{padding-right:24px}
+  .pf-memo{padding-left:24px}
+  .pf-memo::before{left:16px}
+  .pf-card:hover .pf-paper{transform:translateY(-52px) rotate(-2deg)}
+}
