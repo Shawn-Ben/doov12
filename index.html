@@ -138,14 +138,22 @@
   <div class="stbox" id="stBox"></div>
   <label class="lbl" for="styleSel">Style</label>
   <select class="f thsel" id="styleSel">
-    <option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="square">Square</option><option value="fancy">Fancy</option><option value="glass">Glass</option>
+    <option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="square">Square</option><option value="fancy">Fancy</option><option value="glass">Glass</option><option value="brutal">Neo-brutalist</option>
   </select>
   <label class="lbl" for="themeSel">Color theme</label>
   <select class="f thsel" id="themeSel">
     <optgroup label="Classic"><option value="default">Default</option><option value="light">Light</option><option value="dark">Dark</option></optgroup>
-    <optgroup label="Colors"><option value="pink">Pink</option><option value="green">Green</option><option value="purple">Purple</option><option value="gray">Gray</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="night">Night</option></optgroup>
-    <optgroup label="Animated"><option value="starry">Starry night</option><option value="sakura">Sakura petal falls</option><option value="waves">Water waves</option><option value="bamboo">Bamboo swaying</option><option value="christmas">Christmas snow</option><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody</option></optgroup>
+    <optgroup label="Colors"><option value="pink">Pink</option><option value="green">Green</option><option value="purple">Purple</option><option value="gray">Gray</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="night">Night</option><option value="brutal">Neo-brutalist</option></optgroup>
+    <optgroup label="Scenes"><option value="starry">Starry night</option><option value="sakura">Sakura</option><option value="waves">Waves</option><option value="bamboo">Bamboo</option><option value="christmas">Christmas</option><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody</option></optgroup>
     <optgroup label="Retro"><option value="retro">Retro arcade</option></optgroup>
+  </select>
+  <label class="lbl" for="bgSel">Background</label>
+  <select class="f thsel" id="bgSel">
+    <option value="none">None</option>
+    <optgroup label="Still"><option value="grid">Grid</option><option value="graph">Graph paper</option><option value="dots">Dot grid</option><option value="checker">Checkerboard</option><option value="grain">Paper grain</option></optgroup>
+    <optgroup label="Glow"><option value="rays">Light rays</option><option value="aurora">Aurora</option><option value="dither">Dither</option><option value="lava">Lava lamp</option><option value="fireflies">Fireflies</option><option value="constellations">Constellations</option></optgroup>
+    <optgroup label="Weather and nature"><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody fog</option><option value="clouds">Drifting clouds</option><option value="starry">Starry night</option><option value="waves">Water waves</option><option value="bamboo">Bamboo swaying</option><option value="sakura">Sakura petal falls</option><option value="leaves">Falling leaves</option><option value="christmas">Christmas snow</option></optgroup>
+    <optgroup label="Fun"><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="confetti">Confetti</option></optgroup>
   </select>
   <button class="mi" data-act="full" role="menuitem" id="miFull" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
   <button class="mi" data-act="photo" role="menuitem"><svg><use href="#i-photo"/></svg>Change photo</button>
@@ -222,7 +230,8 @@
         <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle id="tmArc" cx="60" cy="60" r="52"/></svg><b id="tmTime">25:00</b><small id="tmLbl">Focus</small></div>
         <div class="tm-who" id="tmWho" hidden></div>
         <select class="f tmtask" id="tmTask" aria-label="What are you focusing on?"></select>
-        <div class="dlg-actions c"><button class="btn sm" id="tmReset" type="button">Reset</button><button class="btn sm" id="tmGo" type="button">Start</button></div>
+        <div class="dlg-actions c"><button class="btn sm" id="tmReset" type="button">Stop</button><button class="btn sm" id="tmGo" type="button">Start</button></div>
+        <button class="btn sm wide" id="tmFsGo" type="button"><svg aria-hidden="true"><use href="#i-expand"/></svg>Full screen</button>
         <button class="btn sm wide" id="tmFriends" type="button" hidden>📚 Focus with friends</button>
         <p class="hint left" id="tmToday"></p>
       </div>
@@ -749,5 +758,24 @@
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="tmfs" id="tmFs" role="dialog" aria-modal="true" aria-label="Focus timer, full screen" hidden>
+  <button class="ic x tmfs-x" id="tmFsX" type="button" aria-label="Exit full screen">&times;</button>
+  <div class="tmfs-c">
+    <div class="ring tmfs-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle id="tmFsArc" cx="60" cy="60" r="52"/></svg><b id="tmFsTime" role="timer" aria-live="off">25:00</b><small id="tmFsLbl">Focus</small></div>
+    <div class="seg tmfs-m" id="tmFsMode"><button type="button" data-fm="focus">Start</button><button type="button" data-fm="short">Break</button><button type="button" data-fm="long">Long break</button></div>
+    <div class="tmfs-b"><button class="btn sm danger" id="tmFsStop" type="button" hidden>Stop</button><button class="btn sm" id="tmFsLook" type="button" aria-expanded="false">Style, color &amp; background</button><button class="btn sm" id="tmFsEdit" type="button" aria-expanded="false">Edit time</button></div>
+  </div>
+  <div class="dlg-body tmfs-p" id="tmFsLookP" hidden>
+    <label class="lbl" for="tmFsStyle">Style</label><select class="f thsel" id="tmFsStyle"></select>
+    <label class="lbl" for="tmFsTheme">Color theme</label><select class="f thsel" id="tmFsTheme"></select>
+    <label class="lbl" for="tmFsBg">Background</label><select class="f thsel" id="tmFsBg"></select>
+  </div>
+  <form class="dlg-body tmfs-p" id="tmFsEditP" hidden>
+    <label class="lbl" for="tmFsMin" id="tmFsMinL">Focus minutes</label>
+    <input class="f" id="tmFsMin" type="number" min="1" max="240" inputmode="numeric" required>
+    <div class="tm-q" id="tmFsQuick"><button type="button" class="chip" data-q="5">5</button><button type="button" class="chip" data-q="15">15</button><button type="button" class="chip" data-q="25">25</button><button type="button" class="chip" data-q="45">45</button><button type="button" class="chip" data-q="60">60</button></div>
+    <button class="btn sm" type="submit">Set time</button>
+  </form>
+</div>
 </body>
 </html>

@@ -1374,10 +1374,12 @@ $('#unForm').addEventListener('submit', e => {
 // Theme
 const THEMES = [...$$('#themeSel option')].map(o => o.value), STYLES = [...$$('#styleSel option')].map(o => o.value);
 const ANIM = ['starry', 'sakura', 'waves', 'bamboo', 'christmas', 'hearts', 'kisses', 'sunny', 'rainy', 'moody'];
+const BGS = [...$$('#bgSel option')].map(o => o.value);
 // Animated themes draw into a fixed layer behind the sections (seeded, so it looks the same on every open)
 function bgfx(t, host = $('main'), small = false) {
+  host._fxStop?.(); host._fxStop = null; // a canvas background (dither, constellations) stops its loop
   const old = host.querySelector(':scope > .bgfx'); if (old) old.outerHTML = '';
-  if (!ANIM.includes(t)) return;
+  if (!BGS.includes(t) || t === 'none') return;
   let s = 7; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
   const i = (cls, st, txt = '') => `<i class="${cls}" style="${st}">${txt}</i>`, P = n => (r() * n).toFixed(1);
   let h = '';
@@ -1398,17 +1400,106 @@ function bgfx(t, host = $('main'), small = false) {
   if (t === 'sunny') { h += i('sun', ''); for (let k = 0; k < 9; k++) h += i('mote', `left:${P(100)}%;top:${P(100)}%;--s:${(3 + r() * 4).toFixed(1)}px;--t:${(5 + r() * 5).toFixed(1)}s;--d:-${P(8)}s`); }
   if (t === 'rainy') for (let k = 0; k < 36; k++) h += i('rain', `left:${(r() * 130).toFixed(1)}%;--t:${(.7 + r() * .6).toFixed(2)}s;--d:-${P(2)}s`);
   if (t === 'moody') for (let k = 0; k < 5; k++) h += i('fog', `left:${(r() * 80 - 10).toFixed(1)}%;top:${(10 + r() * 75).toFixed(1)}%;--w:${(240 + r() * 220).toFixed(0)}px;--t:${(18 + r() * 14).toFixed(1)}s;--d:-${P(20)}s`);
-  host.insertAdjacentHTML('afterbegin', `<div class="bgfx${small ? ' in' : ''}" aria-hidden="true">${h}</div>`);
+  // Backgrounds added later: colored from the current theme, so they fit any color theme
+  const pal = ['--today', '--k-sel', '--ev-b', '--ev-h'];
+  if (t === 'rays') for (let k = 0; k < 7; k++) h += i('ray', `left:${(-6 + k * 16 + r() * 6).toFixed(1)}%;--w:${(9 + r() * 14).toFixed(0)}vw;--a:${(-22 + k * 7 + r() * 5).toFixed(1)}deg;--t:${(7 + r() * 6).toFixed(1)}s;--d:-${P(9)}s;--o:${(.35 + r() * .35).toFixed(2)}`);
+  if (t === 'aurora') for (let k = 0; k < 3; k++) h += i('aur', `--c:var(${pal[k]});top:${4 + k * 13}%;--t:${16 + k * 6}s;--d:-${k * 5}s`);
+  if (t === 'fireflies') for (let k = 0; k < 22; k++) h += i('ffly', `left:${P(100)}%;top:${P(100)}%;--s:${(3 + r() * 3).toFixed(1)}px;--t:${(7 + r() * 7).toFixed(1)}s;--b:${(2 + r() * 3).toFixed(1)}s;--d:-${P(12)}s;--x:${(r() * 120 - 60).toFixed(0)}px;--y:${(r() * 120 - 60).toFixed(0)}px`);
+  if (t === 'clouds') for (let k = 0; k < 6; k++) h += i('cloud', `top:${(3 + r() * 62).toFixed(1)}%;--w:${(150 + r() * 200).toFixed(0)}px;--t:${(70 + r() * 60).toFixed(0)}s;--d:-${P(130)}s;--o:${(.45 + r() * .35).toFixed(2)}`);
+  if (t === 'lava') for (let k = 0; k < 6; k++) h += i('blob', `left:${(r() * 80).toFixed(1)}%;top:${(r() * 80).toFixed(1)}%;--w:${(22 + r() * 18).toFixed(0)}vmax;--c:var(${pal[k % 3]});--t:${(18 + r() * 14).toFixed(1)}s;--d:-${P(20)}s`);
+  if (['grain', 'graph', 'grid', 'dots', 'checker'].includes(t)) h += i('pat ' + t, '');
+  if (t === 'confetti') for (let k = 0; k < 34; k++) h += i('conf', `left:${P(100)}%;--c:${k % 6 < 4 ? `var(${pal[k % 4]})` : ['#FFC93C', '#7B61FF'][k % 2]};--w:${(6 + r() * 5).toFixed(0)}px;--t:${(6 + r() * 6).toFixed(1)}s;--d:-${P(12)}s;--r:${(r() * 720 - 360).toFixed(0)}deg`);
+  if (t === 'leaves') for (let k = 0; k < 14; k++) h += i('leaf', `left:${P(100)}%;--s:${(14 + r() * 12).toFixed(0)}px;--c:${['#D9662B', '#B8432A', '#E3A33A', '#9C6B2F'][k % 4]};--t:${(12 + r() * 9).toFixed(1)}s;--d:-${P(20)}s`);
+  if (t === 'dither' || t === 'constellations') h += '<canvas class="fxc"></canvas>';
+  host.insertAdjacentHTML('afterbegin', `<div class="bgfx${small ? ' in' : ''}${t === 'dither' ? ' dith' : ''}" aria-hidden="true">${h}</div>`);
+  const cv = host.querySelector(':scope > .bgfx > canvas');
+  if (cv) host._fxStop = (t === 'dither' ? ditherFx : starsFx)(cv);
+}
+// Shared loop for canvas backgrounds: pauses while the app is hidden, draws once when motion is reduced
+function fxLoop(draw, fps) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let on = true, last = 0, id = 0;
+  const tick = now => { if (!on) return; id = requestAnimationFrame(tick); if (document.hidden || now - last < 1000 / fps) return; last = now; draw(now); };
+  if (still) draw(0); else id = requestAnimationFrame(tick);
+  return () => { on = false; cancelAnimationFrame(id); };
+}
+// Any CSS color (hex, hsl, rgb) as [r, g, b], read back through a canvas
+const cssColor = (() => { const g = document.createElement('canvas').getContext('2d'); return v => { g.fillStyle = '#000'; g.fillStyle = v.trim() || '#000'; const x = g.fillStyle; if (x[0] === '#') return [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); return x.match(/[\d.]+/g).slice(0, 3).map(Number); }; })();
+// Dither: an ordered (Bayer) dither of a glowing horizon in the theme's colors, one 4px dot at a time
+function ditherFx(cv) {
+  const cs = getComputedStyle(document.documentElement), C3 = ['--sheet', '--k-sel', '--today'].map(v => cssColor(cs.getPropertyValue(v)));
+  const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], g = cv.getContext('2d');
+  let W = 0, H = 0, im = null;
+  const size = () => { W = Math.ceil(innerWidth / 4); H = Math.ceil(innerHeight / 4); cv.width = W; cv.height = H; im = g.createImageData(W, H); };
+  size(); addEventListener('resize', size);
+  const stop = fxLoop(now => {
+    const t = now / 1000, d = im.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const xn = x / W, yn = y / H, hz = .64 + .035 * Math.sin(xn * 5.5 + t * .35) + .02 * Math.sin(xn * 13 - t * .5);
+      const up = yn < hz ? Math.pow(1 - (hz - yn) / hz, 2.2) : Math.pow(1 - Math.min(1, (yn - hz) / .22), 3) * .9;
+      const q = Math.min(2, Math.floor(up * 2.4 + B[(y & 3) * 4 + (x & 3)] / 16)), c = C3[q], o = (y * W + x) * 4;
+      d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+  }, 12);
+  return () => { stop(); removeEventListener('resize', size); };
+}
+// Constellations: drifting stars that link up with faint lines when they pass close to each other
+function starsFx(cv) {
+  const g = cv.getContext('2d'), ink = cssColor(getComputedStyle(document.documentElement).getPropertyValue('--ink')).join(',');
+  let W = 0, H = 0, dpr = 1;
+  const pts = [], L = 140;
+  const size = () => {
+    dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+    const n = Math.min(80, Math.round(W * H / 22000));
+    while (pts.length < n) pts.push({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - .5) * .25, vy: (Math.random() - .5) * .25 });
+    pts.length = n;
+  };
+  size(); addEventListener('resize', size);
+  const stop = fxLoop(() => {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    for (const p of pts) { p.x = (p.x + p.vx + W) % W; p.y = (p.y + p.vy + H) % H; }
+    g.lineWidth = 1;
+    for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) {
+      const dx = pts[a].x - pts[b].x, dy = pts[a].y - pts[b].y, dd = dx * dx + dy * dy;
+      if (dd < L * L) { g.strokeStyle = `rgba(${ink},${(.28 * (1 - Math.sqrt(dd) / L)).toFixed(3)})`; g.beginPath(); g.moveTo(pts[a].x, pts[a].y); g.lineTo(pts[b].x, pts[b].y); g.stroke(); }
+    }
+    g.fillStyle = `rgba(${ink},.55)`;
+    for (const p of pts) { g.beginPath(); g.arc(p.x, p.y, 1.6, 0, 7); g.fill(); }
+  }, 30);
+  return () => { stop(); removeEventListener('resize', size); };
 }
 function setTheme(t) {
   if (!THEMES.includes(t)) t = 'default';
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('doo.theme', t); } catch {}
   $('#themeSel').value = t;
-  bgfx(t);
+  setBg(document.documentElement.dataset.bg); // the background (and the full-screen timer's) takes the new theme's colors
   $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim();
 }
-$('#themeSel').addEventListener('change', e => setTheme(e.target.value));
+// Background: its own menu; "none" leaves just the color theme. Animated color themes used to carry their animation, so that animation is their starting background
+function setBg(v) {
+  if (!BGS.includes(v)) v = 'none';
+  document.documentElement.dataset.bg = v;
+  try { localStorage.setItem('doo.bg', v); } catch {}
+  $('#bgSel').value = v;
+  bgfx(v);
+  const fs = $('#tmFs'); if (fs && !fs.hidden) bgfx(v, fs);
+}
+// Circle reveal: the new look spreads out from where you tapped (View Transitions where supported, an instant swap elsewhere)
+let tapAt = null;
+addEventListener('pointerdown', e => { tapAt = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
+function reveal(el, fn) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return fn();
+  const b = el?.getBoundingClientRect(), near = tapAt && Date.now() - tapAt.at < 15000;
+  const x = near ? tapAt.x : b?.width ? b.left + b.width / 2 : innerWidth / 2, y = near ? tapAt.y : b?.height ? b.top + b.height / 2 : innerHeight / 2;
+  const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(fn).ready.then(() => document.documentElement.animate(
+    { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
+    { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+}
+$('#themeSel').addEventListener('change', e => reveal(e.target, () => setTheme(e.target.value)));
+$('#bgSel').addEventListener('change', e => reveal(e.target, () => setBg(e.target.value)));
 $('#youTh').innerHTML = '<option value="">Card color: default</option>' + [...$$('#themeSel optgroup')].map(g => `<optgroup label="${esc(g.label)}">${[...g.children].map(o => `<option value="${o.value}">${esc(o.textContent)}</option>`).join('')}</optgroup>`).join('');
 $('#youTh').addEventListener('change', e => api.patchMe({ card: e.target.value }).then(() => toast('Card color saved'), oops));
 // Style: the app's look (Original, Clean, Pixelated), picked separately from the color theme
@@ -1417,7 +1508,7 @@ function setStyle(v) {
   document.documentElement.dataset.style = v;
   try { localStorage.setItem('doo.style', v); } catch {}
   $('#styleSel').value = v;
-  const font = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600' }[v]; // fonts load only when their style is picked
+  const font = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600', brutal: 'Archivo:wght@500;600;700;800' }[v]; // fonts load only when their style is picked
   if (font && !$('#font-' + v)) document.head.insertAdjacentHTML('beforeend', `<link id="font-${v}" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${font}&display=swap">`);
   if (v === 'glass') glassFilters();
 }
@@ -1445,7 +1536,7 @@ function glassFilters() {
   document.body.insertAdjacentHTML('beforeend', `<svg id="lgDefs" width="0" height="0" aria-hidden="true" style="position:absolute"><defs>${filt('lg-w', map(300, 100, 50, 34), 30)}${filt('lg-s', map(200, 160, 34, 40), 36)}</defs></svg>`);
   document.documentElement.classList.add('lgx');
 }
-$('#styleSel').addEventListener('change', e => setStyle(e.target.value));
+$('#styleSel').addEventListener('change', e => reveal(e.target, () => setStyle(e.target.value)));
 setStyle(document.documentElement.dataset.style);
 
 // Login / sign up
@@ -1577,7 +1668,9 @@ folders = initFolders(api);
 love = initLove(api);
 
 // Boot
+{ let b = null; try { b = localStorage.getItem('doo.bg'); } catch {} document.documentElement.dataset.bg = b ?? (ANIM.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'none'); }
 setTheme(document.documentElement.dataset.theme || 'default');
+setBg(document.documentElement.dataset.bg);
 setRange(S.range);
 setSec(S.sec);
 store.subscribe(ts => {

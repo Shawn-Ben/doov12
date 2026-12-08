@@ -5,5 +5,20 @@
       "maxFindings": 5,
       "maxChars": 8000
     }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-08T14:34:03.751Z",
+        "reason": "agent: no marquee or scrolling content exists; the flagged motion is decorative background layers (water waves, drifting clouds) with no text"
+      }
+    ]
   }
 }
