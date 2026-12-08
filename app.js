@@ -1642,7 +1642,7 @@ function setStyle(v) {
   document.documentElement.dataset.style = v;
   try { localStorage.setItem('doo.style', v); } catch {}
   $('#styleSel').value = v;
-  const font = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600', brutal: 'Archivo:wght@500;600;700;800' }[v]; // fonts load only when their style is picked
+  const font = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600', brutal: 'Archivo:wght@500;600;700;800', industrial: 'JetBrains+Mono:wght@400;500;700' }[v]; // fonts load only when their style is picked
   if (font && !$('#font-' + v)) document.head.insertAdjacentHTML('beforeend', `<link id="font-${v}" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${font}&display=swap">`);
   if (v === 'glass') glassFilters();
 }

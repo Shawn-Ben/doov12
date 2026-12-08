@@ -139,12 +139,12 @@
   <div class="stbox" id="stBox"></div>
   <label class="lbl" for="styleSel">Style</label>
   <select class="f thsel" id="styleSel">
-    <option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="square">Square</option><option value="fancy">Fancy</option><option value="glass">Glass</option><option value="brutal">Neo-brutalist</option>
+    <option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="square">Square</option><option value="fancy">Fancy</option><option value="glass">Glass</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option>
   </select>
   <label class="lbl" for="themeSel">Color theme</label>
   <select class="f thsel" id="themeSel">
     <optgroup label="Classic"><option value="default">Default</option><option value="light">Light</option><option value="dark">Dark</option></optgroup>
-    <optgroup label="Colors"><option value="pink">Pink</option><option value="green">Green</option><option value="purple">Purple</option><option value="gray">Gray</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="night">Night</option><option value="brutal">Neo-brutalist</option></optgroup>
+    <optgroup label="Colors"><option value="pink">Pink</option><option value="green">Green</option><option value="purple">Purple</option><option value="gray">Gray</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="night">Night</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option></optgroup>
     <optgroup label="Scenes"><option value="starry">Starry night</option><option value="sakura">Sakura</option><option value="waves">Waves</option><option value="bamboo">Bamboo</option><option value="christmas">Christmas</option><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody</option></optgroup>
     <optgroup label="Retro"><option value="retro">Retro arcade</option></optgroup>
   </select>
@@ -229,7 +229,7 @@
       <div class="sps-b">
         <div class="seg" id="tmMode"><button data-m="focus">Focus</button><button data-m="short">Break</button><button data-m="long">Long</button><button data-m="custom">Custom</button></div>
         <label class="tm-cust" id="tmCust" hidden><span>Minutes</span><input class="f" id="tmCustN" type="number" min="1" max="240" inputmode="numeric" aria-label="Custom timer minutes"><span class="tm-q" id="tmQuick"><button type="button" class="chip" data-q="10">10</button><button type="button" class="chip" data-q="45">45</button><button type="button" class="chip" data-q="60">60</button><button type="button" class="chip" data-q="90">90</button></span></label>
-        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle id="tmArc" cx="60" cy="60" r="52"/></svg><b id="tmTime">25:00</b><small id="tmLbl">Focus</small></div>
+        <div class="clk" id="tmClk" role="timer" aria-live="off"></div>
         <div class="tm-who" id="tmWho" hidden></div>
         <select class="f tmtask" id="tmTask" aria-label="What are you focusing on?"></select>
         <div class="dlg-actions c"><button class="btn sm" id="tmReset" type="button">Stop</button><button class="btn sm" id="tmGo" type="button">Start</button></div>
@@ -775,20 +775,25 @@
 <div class="tmfs" id="tmFs" role="dialog" aria-modal="true" aria-label="Focus timer, full screen" hidden>
   <button class="ic x tmfs-x" id="tmFsX" type="button" aria-label="Exit full screen">&times;</button>
   <div class="tmfs-c">
-    <div class="ring tmfs-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle id="tmFsArc" cx="60" cy="60" r="52"/></svg><b id="tmFsTime" role="timer" aria-live="off">25:00</b><small id="tmFsLbl">Focus</small></div>
+    <div class="clk fs" id="tmFsClk" role="timer" aria-live="off"></div>
     <div class="seg tmfs-m" id="tmFsMode"><button type="button" data-fm="focus">Start</button><button type="button" data-fm="short">Break</button><button type="button" data-fm="long">Long break</button></div>
-    <div class="tmfs-b"><button class="btn sm danger" id="tmFsStop" type="button" hidden>Stop</button><button class="btn sm" id="tmFsLook" type="button" aria-expanded="false">Style, color &amp; background</button><button class="btn sm" id="tmFsEdit" type="button" aria-expanded="false">Edit time</button></div>
+    <div class="tmfs-b"><button class="btn sm danger" id="tmFsStop" type="button" hidden>Stop</button><button class="btn sm" id="tmFsEdit" type="button" aria-expanded="false" aria-controls="tmFsEditP">Edit</button></div>
   </div>
-  <div class="dlg-body tmfs-p" id="tmFsLookP" hidden>
-    <label class="lbl" for="tmFsStyle">Style</label><select class="f thsel" id="tmFsStyle"></select>
-    <label class="lbl" for="tmFsTheme">Color theme</label><select class="f thsel" id="tmFsTheme"></select>
-    <label class="lbl" for="tmFsBg">Background</label><select class="f thsel" id="tmFsBg"></select>
-  </div>
-  <form class="dlg-body tmfs-p" id="tmFsEditP" hidden>
-    <label class="lbl" for="tmFsMin" id="tmFsMinL">Focus minutes</label>
-    <input class="f" id="tmFsMin" type="number" min="1" max="240" inputmode="numeric" required>
-    <div class="tm-q" id="tmFsQuick"><button type="button" class="chip" data-q="5">5</button><button type="button" class="chip" data-q="15">15</button><button type="button" class="chip" data-q="25">25</button><button type="button" class="chip" data-q="45">45</button><button type="button" class="chip" data-q="60">60</button></div>
-    <button class="btn sm" type="submit">Set time</button>
+  <form class="dlg-body tmfs-p" id="tmFsEditP" aria-label="Edit the timer" hidden>
+    <section class="tmfs-s" id="tmFsTimeS" aria-labelledby="tmFsH1">
+      <h3 class="tmfs-h" id="tmFsH1"><span aria-hidden="true">⏱</span> Time</h3>
+      <label class="lbl" for="tmFsMin" id="tmFsMinL">Focus minutes</label>
+      <input class="f" id="tmFsMin" type="number" min="1" max="240" inputmode="numeric" required>
+      <div class="tm-q" id="tmFsQuick"><button type="button" class="chip" data-q="5">5</button><button type="button" class="chip" data-q="15">15</button><button type="button" class="chip" data-q="25">25</button><button type="button" class="chip" data-q="45">45</button><button type="button" class="chip" data-q="60">60</button></div>
+      <button class="btn sm" type="submit">Set time</button>
+    </section>
+    <section class="tmfs-s" aria-labelledby="tmFsH2">
+      <h3 class="tmfs-h" id="tmFsH2"><span aria-hidden="true">🎨</span> Looks</h3>
+      <label class="lbl" for="tmFsClock">Clock</label><select class="f thsel" id="tmFsClock"></select>
+      <label class="lbl" for="tmFsStyle">Style</label><select class="f thsel" id="tmFsStyle"></select>
+      <label class="lbl" for="tmFsTheme">Color theme</label><select class="f thsel" id="tmFsTheme"></select>
+      <label class="lbl" for="tmFsBg">Background</label><select class="f thsel" id="tmFsBg"></select>
+    </section>
   </form>
 </div>
 </body>

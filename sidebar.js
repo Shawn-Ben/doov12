@@ -1,5 +1,6 @@
 // Sidebar panel
 import { social } from './social.js';
+import { makeClock, CLOCKS } from './clocks.js';
 import { store } from './store.js';
 import { $, $$, MONTHS, PNAME, esc, low, ymd, parse, addD, diff, fmt, fmtTime, T, repeats, occs, doneAt, pick, prio, tone, evColor, label, catsFrom, avS, weekOf, DOW, markable , ask} from './util.js';
 
@@ -275,11 +276,22 @@ export function initSidebar(api) {
     if (m >= 1) { tm.logged = (tm.logged || 0) + m * 60e3; api.logFocus(m, tm.task); }
   }
   const sesDoc = () => social.s?.sessions.find(x => x.id === tm.sid);
+  // Clock face (picked in the full-screen Edit card): the sidebar gets a compact version of the same face
+  const KIND_N = { focus: 'Focus', custom: 'Focus', short: 'Break', long: 'Long break' };
+  const clkAct = a => {
+    if (a === 'ok') return $('#tmGo').onclick();
+    if (tm.sid || tm.running || leftNow() < total()) return api.toast('Stop the timer to change its length.');
+    const n = Math.round(total() / 60e3) + (a === 'up' ? 1 : -1);
+    if (isFocus(tm.mode)) { setCust(n); tm = fresh('custom'); } else { setBrk(tm.mode, n); tm = fresh(tm.mode); }
+    run();
+  };
+  const ck = makeClock($('#tmClk'), true, clkAct), fck = makeClock($('#tmFsClk'), false, clkAct);
+  const setClock = k => { keep('doo.clock', k); ck.set(k); fck.set(k); drawTimer(); };
+  ck.set(load('doo.clock', 'original')); fck.set(load('doo.clock', 'original'));
+  const clockSt = l => ({ l, T: total(), lbl: tm.sid ? `Together · ${Math.round(total() / 60e3)} min` : MODES[tm.mode][1], name: tm.sid ? 'Together' : KIND_N[tm.mode], min: Math.round(total() / 60e3), running: tm.running });
   function drawTimer() {
     const l = leftNow();
-    $('#tmTime').textContent = mmss(l);
-    $('#tmLbl').textContent = tm.sid ? `Together · ${Math.round(total() / 60e3)} min` : MODES[tm.mode][1];
-    $('#tmArc').style.strokeDashoffset = String(C * (1 - l / total()));
+    ck.draw(clockSt(l));
     $('#tmGo').textContent = tm.sid ? (tm.host ? 'End for all' : 'Leave') : tm.running ? 'Pause' : l < total() ? 'Resume' : 'Start';
     $('#tmReset').hidden = !!tm.sid || !(tm.running || l < total()); // Stop: only once a timer has started $('#tmMode').hidden = !!tm.sid; $('#tmFriends').hidden = !social.on || !!tm.sid || tm.running;
     $$('#tmMode [data-m]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === tm.mode)));
@@ -340,9 +352,7 @@ export function initSidebar(api) {
   const fs = $('#tmFs'), FS_KIND = { focus: 'Focus', custom: 'Focus', short: 'Break', long: 'Long break' };
   let wake = null, fsBack = null;
   function drawFs(l) {
-    $('#tmFsTime').textContent = mmss(l);
-    $('#tmFsLbl').textContent = tm.sid ? `Together · ${Math.round(total() / 60e3)} min` : MODES[tm.mode][1];
-    $('#tmFsArc').style.strokeDashoffset = String(C * (1 - l / total()));
+    fck.draw(clockSt(l));
     const state = tm.running ? 'Pause' : l < total() ? 'Resume' : '';
     $$('#tmFsMode [data-fm]').forEach(b => {
       const m = b.dataset.fm, on = m === 'focus' ? isFocus(tm.mode) : tm.mode === m;
@@ -351,14 +361,11 @@ export function initSidebar(api) {
       b.disabled = !!tm.sid && m !== 'focus';
     });
     fs.classList.toggle('run', tm.running);
-    $('#tmFsEdit').hidden = !!tm.sid;
+    $('#tmFsTimeS').hidden = !!tm.sid; // a shared session's length is the host's
     $('#tmFsStop').hidden = !!tm.sid || !(tm.running || l < total());
   }
-  const fsPanel = id => ['tmFsLookP', 'tmFsEditP'].forEach(p => {
-    const show = p === id && $('#' + p).hidden;
-    $('#' + p).hidden = !show;
-    $(p === 'tmFsLookP' ? '#tmFsLook' : '#tmFsEdit').setAttribute('aria-expanded', String(show));
-  });
+  // One Edit card: Time first, then Looks (clock, style, color theme, background). fsPanel() toggles it, fsPanel(false) closes it.
+  const fsPanel = open => { const p = $('#tmFsEditP'), show = open ?? p.hidden; p.hidden = !show; $('#tmFsEdit').setAttribute('aria-expanded', String(show)); return show; };
   function fsOpen() {
     close(); fsBack = document.activeElement;
     fs.hidden = false; document.body.classList.add('tmfs-on');
@@ -369,16 +376,21 @@ export function initSidebar(api) {
     $('#tmFsX').focus();
   }
   function fsClose() {
-    fs.hidden = true; fsPanel(null); document.body.classList.remove('tmfs-on');
+    fs.hidden = true; fsPanel(false); document.body.classList.remove('tmfs-on');
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     wake?.release().catch(() => {}); wake = null;
     fsBack?.focus?.();
   }
   $('#tmFsGo').onclick = fsOpen;
-  fs.addEventListener('pointerdown', e => { if (!e.target.closest('.tmfs-p,#tmFsLook,#tmFsEdit')) fsPanel(null); }); // tap anywhere else to close a panel
+  // Keep the Edit card inside the part of the screen the keyboard leaves visible
+  const vv = window.visualViewport;
+  const fitVV = () => { if (!vv || fs.hidden) return; fs.style.setProperty('--vvh', vv.height + 'px'); fs.style.setProperty('--vvt', vv.offsetTop + 'px'); };
+  vv?.addEventListener('resize', fitVV); vv?.addEventListener('scroll', fitVV);
+  $('#tmFsEdit').addEventListener('click', fitVV);
+  fs.addEventListener('pointerdown', e => { if (!e.target.closest('.tmfs-p,#tmFsEdit,[data-ia]')) fsPanel(false); }); // tap anywhere else to close the card
   $('#tmFsX').onclick = fsClose;
   $('#tmFsStop').onclick = () => { stopTimer(); $('#tmFsMode [data-fm]').focus(); };
-  fs.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); $('#tmFsLookP').hidden && $('#tmFsEditP').hidden ? fsClose() : fsPanel(null); } });
+  fs.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); $('#tmFsEditP').hidden ? fsClose() : (fsPanel(false), $('#tmFsEdit').focus()); } });
   document.addEventListener('visibilitychange', () => { if (!fs.hidden && !document.hidden && !wake) navigator.wakeLock?.request('screen').then(w => { wake = w; }).catch(() => {}); });
   $('#tmFsMode').addEventListener('click', async e => {
     const b = e.target.closest('[data-fm]'); if (!b || b.disabled) return;
@@ -389,23 +401,22 @@ export function initSidebar(api) {
     tm.endAt = Date.now() + total(); tm.running = true;
     api.autoStatus(isFocus(tm.mode)); run();
   });
-  $('#tmFsLook').onclick = () => {
-    $('#tmFsStyle').innerHTML = $('#styleSel').innerHTML; $('#tmFsStyle').value = $('#styleSel').value;
-    $('#tmFsTheme').innerHTML = $('#themeSel').innerHTML; $('#tmFsTheme').value = $('#themeSel').value;
-    $('#tmFsBg').innerHTML = $('#bgSel').innerHTML; $('#tmFsBg').value = $('#bgSel').value;
-    fsPanel('tmFsLookP');
-  };
-  const setLook = (src, sel) => { $(sel).value = src.value; $(sel).dispatchEvent(new Event('change')); };
-  $('#tmFsStyle').onchange = e => setLook(e.target, '#styleSel');
-  $('#tmFsTheme').onchange = e => setLook(e.target, '#themeSel');
-  $('#tmFsBg').onchange = e => setLook(e.target, '#bgSel');
+  $('#tmFsClock').innerHTML = CLOCKS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('#tmFsEdit').onclick = () => {
     $('#tmFsMinL').textContent = `${FS_KIND[tm.mode]} minutes`;
     $('#tmFsMin').max = isFocus(tm.mode) ? 240 : 120;
     $('#tmFsMin').value = Math.round(total() / 60e3);
-    fsPanel('tmFsEditP');
-    if (!$('#tmFsEditP').hidden) $('#tmFsMin').select();
+    $('#tmFsClock').value = load('doo.clock', 'original');
+    $('#tmFsStyle').innerHTML = $('#styleSel').innerHTML; $('#tmFsStyle').value = $('#styleSel').value;
+    $('#tmFsTheme').innerHTML = $('#themeSel').innerHTML; $('#tmFsTheme').value = $('#themeSel').value;
+    $('#tmFsBg').innerHTML = $('#bgSel').innerHTML; $('#tmFsBg').value = $('#bgSel').value;
+    if (fsPanel() && !matchMedia('(pointer: coarse)').matches) (tm.sid ? $('#tmFsClock') : $('#tmFsMin')).focus({ preventScroll: true }); // phones: no keyboard until they tap the field
   };
+  const setLook = (src, sel) => { $(sel).value = src.value; $(sel).dispatchEvent(new Event('change')); };
+  $('#tmFsClock').onchange = e => setClock(e.target.value);
+  $('#tmFsStyle').onchange = e => setLook(e.target, '#styleSel');
+  $('#tmFsTheme').onchange = e => setLook(e.target, '#themeSel');
+  $('#tmFsBg').onchange = e => setLook(e.target, '#bgSel');
   $('#tmFsQuick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) $('#tmFsMin').value = b.dataset.q; });
   $('#tmFsEditP').addEventListener('submit', async e => {
     e.preventDefault();
@@ -413,7 +424,7 @@ export function initSidebar(api) {
     if (tm.running && !(await ask('Stop the running timer?'))) return;
     logElapsed();
     if (isFocus(tm.mode)) { setCust(n); tm = fresh('custom'); } else { setBrk(tm.mode, n); tm = fresh(tm.mode); }
-    run(); api.autoStatus(false); fsPanel(null);
+    run(); api.autoStatus(false); fsPanel(false);
   });
   let taskSig = '';
   function renderTimerExtras() {
