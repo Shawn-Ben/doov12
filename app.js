@@ -1723,44 +1723,121 @@ function glassFilters() {
 }
 $('#styleSel').addEventListener('change', e => reveal(e.target, () => setStyle(e.target.value)));
 setStyle(document.documentElement.dataset.style);
-// Look presets: a saved style + color theme + background, picked from the profile menu
-const PRE_MAX = 12;
-function presets() { return load('doo.presets', []).filter(p => p && p.n); }
+// Look presets: a saved style + color theme + background. They live in your synced prefs (users/{uid}/meta/prefs), so every device shares them.
+// The Preset dropdown (profile menu and the full-screen timer's Edit card) applies one, and ends with New / Edit or delete.
+const PRE_MAX = 12, RAD = { original: 10, clean: 8, pixel: 0, square: 3, fancy: 14, glass: 14, brutal: 8, industrial: 6 };
+function presets() {
+  const ps = store.prefs.looks ?? load('doo.presets', []); // older presets were saved on the device only
+  return (Array.isArray(ps) ? ps : []).filter(p => p && p.n).slice(0, 12); // 12 = PRE_MAX (runs before the consts below exist)
+}
+function savePresets(ps) { store.setPrefs({ looks: ps.slice(0, PRE_MAX) }); try { localStorage.removeItem('doo.presets'); } catch {} drawPresets(); }
 function optTxt(sel, v) { return $(`${sel} option[value="${v}"]`)?.textContent || v; }
 function lookTxt(p) { return `${optTxt('#styleSel', p.s)} · ${optTxt('#themeSel', p.t)} · ${optTxt('#bgSel', p.b)}`; }
+function curLook() { const r = document.documentElement.dataset; return { s: r.style, t: r.theme, b: r.bg }; }
+// A tiny picture of a preset in its own colors: header bar, page, a key and an accent; corners follow its style
+const swatch = (p, big) => `<span class="pre-sw${big ? ' big' : ''} fth-${esc(THEMES.includes(p.t) ? p.t : 'default')}" style="--swr:${RAD[p.s] ?? 10}px" aria-hidden="true"><i class="sw-h"></i><i class="sw-b"><i class="sw-k"></i><i class="sw-a"></i></i></span>`;
 function drawPresets() {
-  const ps = presets(), r = document.documentElement.dataset, on = ps.findIndex(p => p.s === r.style && p.t === r.theme && p.b === r.bg);
-  $('#preSel').innerHTML = `<option value="">${ps.length ? 'Choose a preset' : 'No presets yet'}</option>` + ps.map((p, i) => `<option value="${i}">${esc(p.n)}</option>`).join('');
-  $('#preSel').value = on < 0 ? '' : String(on); $('#preSel').disabled = !ps.length;
-  $('#preListL').hidden = !ps.length;
-  $('#preList').innerHTML = ps.map((p, i) => `<div class="pre-it"><div><b>${esc(p.n)}</b><small>${esc(lookTxt(p))}</small></div><button type="button" class="ic" data-pdel="${i}" aria-label="Delete preset ${esc(p.n)}" title="Delete">&times;</button></div>`).join('');
+  const ps = presets(), c = curLook(), on = ps.findIndex(p => p.s === c.s && p.t === c.t && p.b === c.b);
+  const html = `<option value="">${on < 0 ? (ps.length ? 'Custom look (not saved)' : 'No presets yet') : 'Choose a preset'}</option>`
+    + ps.map((p, i) => `<option value="${i}">${esc(p.n)}</option>`).join('')
+    + '<option disabled>──────────</option><option value="new">＋ New preset…</option>' + (ps.length ? '<option value="manage">✎ Edit or delete presets…</option>' : '');
+  for (const el of [$('#preSel'), $('#tmFsPre')]) if (el) { el.innerHTML = html; el.value = on < 0 ? '' : String(on); }
+  if ($('#preDlg').open && !pdrag) drawPreList();
 }
-$('#preSel').addEventListener('change', e => {
-  const p = presets()[+e.target.value]; if (e.target.value === '' || !p) return;
-  reveal(e.target, () => { setStyle(p.s); setTheme(p.t); setBg(p.b); });
-  toast(`Preset “${p.n}” on`);
-});
-$('#preSave').onclick = () => {
-  const r = document.documentElement.dataset, f = $('#preForm');
-  closeMenu(); f.reset(); f.querySelector('.err').textContent = '';
-  $('#preNow').textContent = 'Saves your current look: ' + lookTxt({ s: r.style, t: r.theme, b: r.bg });
-  drawPresets(); show($('#preDlg'));
-};
+function drawPreList() {
+  const ps = presets(), c = curLook();
+  $('#preEmpty').hidden = !!ps.length; $('#preHint').hidden = ps.length < 2;
+  $('#preNew').disabled = ps.length >= PRE_MAX; $('#preNew').title = ps.length >= PRE_MAX ? `You can keep up to ${PRE_MAX} presets` : '';
+  $('#preList').innerHTML = ps.map((p, i) => {
+    const on = p.s === c.s && p.t === c.t && p.b === c.b;
+    return `<div class="pre-it${on ? ' on' : ''}" role="listitem" data-i="${i}">`
+      + `<button type="button" class="plain pre-grip" data-pmove="${i}" aria-label="Move ${esc(p.n)}. Use up and down arrow keys" title="Drag to reorder"><svg aria-hidden="true"><use href="#i-grip"/></svg></button>`
+      + swatch(p) + `<div class="pre-tx"><b>${esc(p.n)}${on ? ' <small class="pre-on">On now</small>' : ''}</b><small>${esc(lookTxt(p))}</small></div>`
+      + `<div class="pre-act"><button type="button" class="btn sm" data-papply="${i}"${on ? ' disabled' : ''}>Apply</button>`
+      + `<button type="button" class="ic" data-pedit="${i}" aria-label="Edit ${esc(p.n)}" title="Edit"><svg aria-hidden="true"><use href="#i-pen"/></svg></button>`
+      + `<button type="button" class="ic pre-del" data-pdel="${i}" aria-label="Delete ${esc(p.n)}" title="Delete"><svg aria-hidden="true"><use href="#i-trash"/></svg></button></div></div>`;
+  }).join('');
+}
+function applyPreset(p, el) { reveal(el, () => { setStyle(p.s); setTheme(p.t); setBg(p.b); }); toast(`Preset “${p.n}” on`); }
+function openPresets() { closeMenu(); drawPreList(); show($('#preDlg')); }
+// Editor: name + its own style, color and background (your current look only changes when you apply it)
+let preEd = -1;
+function drawPrePrev() {
+  const p = { s: $('#preSt').value, t: $('#preTh').value, b: $('#preBg').value };
+  $('#prePrev').innerHTML = swatch(p, true) + `<span>${esc($('#preName').value.trim() || 'Untitled')}<small>${esc(lookTxt(p))}</small></span>`;
+}
+function setEd(p) { $('#preSt').value = p.s; $('#preTh').value = p.t; $('#preBg').value = p.b; drawPrePrev(); }
+function openPreEd(i) {
+  const ps = presets(), p = ps[i];
+  if (!p && ps.length >= PRE_MAX) return toast(`You can keep up to ${PRE_MAX} presets. Delete one first.`);
+  closeMenu(); preEd = p ? i : -1;
+  $('#preSt').innerHTML = $('#styleSel').innerHTML; $('#preTh').innerHTML = $('#themeSel').innerHTML; $('#preBg').innerHTML = $('#bgSel').innerHTML;
+  $('#preForm .err').textContent = '';
+  $('#preEdT').textContent = p ? 'Edit preset' : 'New preset'; $('#preOk').textContent = p ? 'Save changes' : 'Save preset';
+  $('#preName').value = p ? p.n : '';
+  setEd(p || curLook()); show($('#preEdDlg'));
+  if (!matchMedia('(pointer: coarse)').matches) $('#preName').focus();
+}
+for (const id of ['#preSt', '#preTh', '#preBg']) $(id).addEventListener('change', drawPrePrev);
+$('#preName').addEventListener('input', drawPrePrev);
+$('#preCur').onclick = () => { setEd(curLook()); toast('Filled in with your current look'); };
 $('#preForm').addEventListener('submit', e => {
   e.preventDefault();
-  const f = e.target, n = f.pname.value.replace(/\s+/g, ' ').trim(), r = document.documentElement.dataset, ps = presets();
-  if (!n) { f.querySelector('.err').textContent = 'Give your preset a name.'; return f.pname.focus(); }
-  const i = ps.findIndex(p => p.n.toLowerCase() === n.toLowerCase());
-  if (i < 0 && ps.length >= PRE_MAX) return (f.querySelector('.err').textContent = `You can keep up to ${PRE_MAX} presets. Delete one first.`);
-  const p = { n, s: r.style, t: r.theme, b: r.bg };
-  if (i < 0) ps.push(p); else ps[i] = p;
-  keep('doo.presets', ps); drawPresets(); close($('#preDlg')); toast(i < 0 ? `Preset “${n}” saved` : `Preset “${n}” updated`);
+  const err = $('#preForm .err'), n = $('#preName').value.replace(/\s+/g, ' ').trim(), ps = presets();
+  if (!n) { err.textContent = 'Give your preset a name.'; return $('#preName').focus(); }
+  if (ps.some((p, i) => i !== preEd && p.n.toLowerCase() === n.toLowerCase())) { err.textContent = 'You already have a preset with that name.'; return $('#preName').focus(); }
+  const p = { n, s: $('#preSt').value, t: $('#preTh').value, b: $('#preBg').value };
+  if (preEd < 0) { if (ps.length >= PRE_MAX) return (err.textContent = `You can keep up to ${PRE_MAX} presets. Delete one first.`); ps.push(p); } else ps[preEd] = p;
+  savePresets(ps); close($('#preEdDlg')); toast(preEd < 0 ? `Preset “${n}” saved` : `Preset “${n}” updated`);
 });
+// The dropdowns: pick a preset, or the New / Edit or delete actions at the end
+function onPreSel(el) {
+  const v = el.value, p = presets()[+v];
+  if (v === 'new') { drawPresets(); return openPreEd(-1); }
+  if (v === 'manage') { drawPresets(); return openPresets(); }
+  if (v === '' || !p) return;
+  applyPreset(p, el);
+}
+$('#preSel').addEventListener('change', e => onPreSel(e.target));
+$('#preNew').onclick = () => openPreEd(-1);
 $('#preList').addEventListener('click', async e => {
-  const b = e.target.closest('[data-pdel]'); if (!b) return;
-  const ps = presets(), p = ps[+b.dataset.pdel]; if (!p) return;
-  if (!(await ask(`Delete the preset “${p.n}”?`))) return;
-  ps.splice(+b.dataset.pdel, 1); keep('doo.presets', ps); drawPresets(); toast('Preset deleted');
+  const b = e.target.closest('button'); if (!b) return;
+  const ps = presets();
+  if (b.dataset.papply) { const p = ps[+b.dataset.papply]; if (p) { applyPreset(p, b); setTimeout(drawPresets, 700); } }
+  else if (b.dataset.pedit) openPreEd(+b.dataset.pedit);
+  else if (b.dataset.pdel) {
+    const i = +b.dataset.pdel, p = ps[i]; if (!p) return;
+    if (!(await ask(`Delete the preset “${p.n}”?`, { title: 'Delete preset' }))) return;
+    ps.splice(i, 1); savePresets(ps); toast(`Preset “${p.n}” deleted`);
+  }
+});
+// Reorder: drag the grip (mouse or touch), or focus it and press the arrow keys
+let pdrag = null;
+$('#preList').addEventListener('pointerdown', e => {
+  const g = e.target.closest('.pre-grip'); if (!g || e.button > 0) return;
+  e.preventDefault(); g.setPointerCapture(e.pointerId);
+  const it = g.closest('.pre-it'); pdrag = { it, id: e.pointerId }; it.classList.add('drag'); $('#preList').classList.add('dragging');
+});
+$('#preList').addEventListener('pointermove', e => {
+  if (!pdrag || e.pointerId !== pdrag.id) return;
+  const list = $('#preList'), rest = [...list.children].filter(x => x !== pdrag.it);
+  const before = rest.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; }) || null;
+  if (pdrag.it.nextElementSibling !== before) list.insertBefore(pdrag.it, before);
+});
+const preDrop = () => {
+  if (!pdrag) return;
+  const { it } = pdrag, order = [...$('#preList').children].map(x => +x.dataset.i), ps = presets();
+  it.classList.remove('drag'); $('#preList').classList.remove('dragging'); pdrag = null;
+  if (order.some((v, k) => v !== k)) { savePresets(order.map(k => ps[k])); toast('Order saved'); } else drawPreList();
+};
+$('#preList').addEventListener('pointerup', preDrop); $('#preList').addEventListener('pointercancel', preDrop);
+$('#preList').addEventListener('keydown', e => {
+  const g = e.target.closest('.pre-grip'); if (!g || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const ps = presets(), i = +g.dataset.pmove, j = i + (e.key === 'ArrowUp' ? -1 : 1);
+  if (j < 0 || j >= ps.length) return;
+  [ps[i], ps[j]] = [ps[j], ps[i]]; savePresets(ps);
+  $(`#preList [data-pmove="${j}"]`)?.focus();
 });
 drawPresets();
 
@@ -1903,6 +1980,7 @@ store.subscribe(ts => {
   ts.filter(t => !t.cat).forEach(t => store.put({ ...t, cat: catOf(t) }));
   autoArchive(ts);
   render(); if (S.det && detDlg.open) renderDet();
+  drawPresets(); // presets sync with your prefs
 });
 social.subscribe(st => {
   S.soc = st;

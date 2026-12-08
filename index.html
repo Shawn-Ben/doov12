@@ -159,7 +159,7 @@
   </select>
   <p class="hint left" id="bgMo" hidden><span id="bgMoT"></span> <button type="button" class="plain lnk" id="bgMoBtn"></button></p>
   <label class="lbl" for="preSel">Preset</label>
-  <div class="pre-row"><select class="f thsel" id="preSel"></select><button type="button" class="btn sm" id="preSave">Save</button></div>
+  <select class="f thsel" id="preSel"></select>
   <button class="mi" data-act="full" role="menuitem" id="miFull" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
   <button class="mi" data-act="tour" role="menuitem"><svg aria-hidden="true"><use href="#i-chat"/></svg>How to use Bukas</button>
   <button class="mi danger" data-act="out" role="menuitem"><svg><use href="#i-out"/></svg>Sign out</button>
@@ -628,15 +628,27 @@
   </form>
 </dialog>
 
-<dialog class="dlg small2" id="preDlg">
-  <form class="dlg-body" id="preForm" novalidate>
-    <div class="dlg-top"><h2>Save look as preset</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
-    <p class="hint left" id="preNow"></p>
-    <input class="f" name="pname" placeholder="Preset name, like Study night" maxlength="24" autocomplete="off">
+<dialog class="dlg mid" id="preDlg" aria-labelledby="preTitle">
+  <div class="dlg-body pre-body">
+    <div class="dlg-top"><h2 id="preTitle">Look presets</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <button class="btn pre-new" type="button" id="preNew"><span aria-hidden="true">＋</span> New preset from my current look</button>
+    <p class="hint left" id="preHint">Drag <b aria-hidden="true">⠿</b> to reorder (or focus it and use the arrow keys). Presets follow your account to every device.</p>
+    <div class="pre-list" id="preList" role="list"></div>
+    <p class="hint" id="preEmpty">No presets yet. Save the look you have on now, then switch between looks in one tap.</p>
+  </div>
+</dialog>
+
+<dialog class="dlg mid" id="preEdDlg" aria-labelledby="preEdT">
+  <form class="dlg-body pre-ed" id="preForm" novalidate>
+    <div class="dlg-top"><h2 id="preEdT">New preset</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="pre-prev" id="prePrev" aria-hidden="true"></div>
+    <label class="lbl" for="preName">Name</label>
+    <input class="f" id="preName" name="pname" placeholder="Like Study night" maxlength="24" autocomplete="off">
+    <label class="lbl" for="preSt">Style</label><select class="f thsel" id="preSt"></select>
+    <label class="lbl" for="preTh">Color theme</label><select class="f thsel" id="preTh"></select>
+    <label class="lbl" for="preBg">Background</label><select class="f thsel" id="preBg"></select>
     <p class="err" role="alert"></p>
-    <div class="dlg-actions"><button class="btn" type="submit">Save preset</button></div>
-    <p class="lbl" id="preListL">Your presets</p>
-    <div class="pre-list" id="preList"></div>
+    <div class="dlg-actions wrap"><button class="btn" type="button" id="preCur">Use my current look</button><button class="btn" type="submit" id="preOk">Save preset</button></div>
   </form>
 </dialog>
 
@@ -841,6 +853,7 @@
       <label class="lbl" for="tmFsStyle">Style</label><select class="f thsel" id="tmFsStyle"></select>
       <label class="lbl" for="tmFsTheme">Color theme</label><select class="f thsel" id="tmFsTheme"></select>
       <label class="lbl" for="tmFsBg">Background</label><select class="f thsel" id="tmFsBg"></select>
+      <label class="lbl" for="tmFsPre">Preset</label><select class="f thsel" id="tmFsPre"></select>
     </section>
   </form>
 </div>

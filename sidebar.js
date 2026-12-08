@@ -410,6 +410,7 @@ export function initSidebar(api) {
     $('#tmFsStyle').innerHTML = $('#styleSel').innerHTML; $('#tmFsStyle').value = $('#styleSel').value;
     $('#tmFsTheme').innerHTML = $('#themeSel').innerHTML; $('#tmFsTheme').value = $('#themeSel').value;
     $('#tmFsBg').innerHTML = $('#bgSel').innerHTML; $('#tmFsBg').value = $('#bgSel').value;
+    $('#tmFsPre').innerHTML = $('#preSel').innerHTML; $('#tmFsPre').value = $('#preSel').value;
     if (fsPanel() && !matchMedia('(pointer: coarse)').matches) (tm.sid ? $('#tmFsClock') : $('#tmFsMin')).focus({ preventScroll: true }); // phones: no keyboard until they tap the field
   };
   const setLook = (src, sel) => { $(sel).value = src.value; $(sel).dispatchEvent(new Event('change')); };
@@ -417,6 +418,7 @@ export function initSidebar(api) {
   $('#tmFsStyle').onchange = e => setLook(e.target, '#styleSel');
   $('#tmFsTheme').onchange = e => setLook(e.target, '#themeSel');
   $('#tmFsBg').onchange = e => setLook(e.target, '#bgSel');
+  $('#tmFsPre').onchange = e => setLook(e.target, '#preSel'); // applies it, or opens New / Edit or delete
   $('#tmFsQuick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) $('#tmFsMin').value = b.dataset.q; });
   $('#tmFsEditP').addEventListener('submit', async e => {
     e.preventDefault();
