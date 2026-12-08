@@ -1135,6 +1135,19 @@ bnav.addEventListener('click', e => { if (S.nmin && !e.target.closest('#navMin')
   for (const b of $$('.nmin')) b.addEventListener('click', () => { if (matchMedia('(pointer: coarse)').matches) { setTimeout(() => b.blur(), 0); peek(); } });
 }
 
+// No pull-to-refresh: a downward pull that starts where nothing above can scroll is cancelled (the reload button does this job).
+// CSS overscroll-behavior covers Android Chrome; this also covers iOS Safari and browsers that ignore it.
+{
+  let sx = 0, sy = 0, top = false;
+  const atTop = el => { for (; el && el !== document.documentElement; el = el.parentElement) { if (el.scrollTop > 0) return false; } return (document.scrollingElement?.scrollTop || 0) <= 0; };
+  addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; top = e.touches.length === 1 && atTop(e.target); }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (!top || !e.cancelable) return;
+    const t = e.touches[0], dy = t.clientY - sy, dx = t.clientX - sx;
+    if (dy > 0 && dy > Math.abs(dx)) e.preventDefault(); else if (dy < 0) top = false;
+  }, { passive: false });
+}
+
 // Reload button beside the profile picture: fetch any new version first, then reload (no need to pull down)
 $('#rlBtn').onclick = async () => {
   const b = $('#rlBtn'); b.classList.add('spin'); b.disabled = true;
