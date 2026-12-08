@@ -5,7 +5,7 @@
 
 export const CLOCKS = [
   ['original', 'Original ring'], ['hourglass', 'Hourglass'], ['industrial', 'Industrial'], ['flip', 'Flip clock'], ['digital', 'Digital'],
-  ['analog', 'Analog dial'], ['nixie', 'Nixie tubes'], ['sun', 'Sun to moon'], ['dots', 'Dot matrix'],
+  ['analog', 'Analog dial'], ['nixie', 'Nixie tubes'], ['dots', 'Dot matrix'],
 ];
 
 const pad = n => String(n).padStart(2, '0');
@@ -166,31 +166,6 @@ const FACES = {
       if (sh !== shape) { shape = sh; row.innerHTML = [...str].map(c => (c === ':' ? '<i class="nx-c"><b></b><b></b></i>' : '<span class="nx-t"><span class="nx-g">8</span><span class="nx-d"></span></span>')).join(''); }
       const ds = row.querySelectorAll('.nx-d'); [...str.replace(':', '')].forEach((c, i) => { if (ds[i].textContent !== c) ds[i].textContent = c; });
       s.textContent = st.lbl;
-    };
-  },
-
-  // The sun crosses the sky and sets as the session runs out; the moon comes up at the end
-  sun(h) {
-    const id = uid();
-    let stars = ''; [[40, 30], [70, 52], [110, 22], [150, 40], [196, 26], [232, 50], [262, 30], [90, 80], [214, 84]].forEach(([x, y], i) => { stars += `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1 : 1.5}"/>`; });
-    let rays = ''; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; rays += `<line x1="${17 * Math.cos(a)}" y1="${17 * Math.sin(a)}" x2="${23 * Math.cos(a)}" y2="${23 * Math.sin(a)}"/>`; }
-    h.innerHTML = `<div class="cf-sun"><svg viewBox="0 0 300 180" aria-hidden="true"><defs>`
-      + `<linearGradient id="d${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6EC3F2"/><stop offset="1" stop-color="#FCE7B0"/></linearGradient>`
-      + `<linearGradient id="k${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B3F86"/><stop offset="1" stop-color="#F59A62"/></linearGradient>`
-      + `<linearGradient id="n${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070B24"/><stop offset="1" stop-color="#28306A"/></linearGradient>`
-      + `<clipPath id="c${id}"><rect width="300" height="180" rx="18"/></clipPath></defs><g clip-path="url(#c${id})">`
-      + `<rect width="300" height="180" fill="url(#d${id})"/><rect class="sn-k" width="300" height="180" fill="url(#k${id})"/><rect class="sn-n" width="300" height="180" fill="url(#n${id})"/>`
-      + `<g class="sn-st">${stars}</g><path class="sn-arc" d="M30 150 A120 120 0 0 1 270 150"/>`
-      + `<g class="sn-moon"><circle r="13" fill="#F4F1E6"/><circle cx="6" cy="-4" r="11.5" fill="#1A1F4A"/></g>`
-      + `<g class="sn-sun"><g class="sn-r">${rays}</g><circle r="13"/></g>`
-      + '<path class="sn-g" d="M0 150 Q75 138 150 150 T300 148 V180 H0Z"/></g></svg><b></b><small></small></div>';
-    const q = c => h.querySelector(c), sun = q('.sn-sun'), moon = q('.sn-moon'), k = q('.sn-k'), n = q('.sn-n'), sts = q('.sn-st'), b = q('b'), s = q('small');
-    return st => {
-      const e = 1 - frac(st), a = Math.PI * e, cl = v => Math.min(1, Math.max(0, v));
-      sun.setAttribute('transform', `translate(${150 - 120 * Math.cos(a)} ${150 - 120 * Math.sin(a)})`);
-      const m = cl((e - 0.75) / 0.25); moon.setAttribute('transform', `translate(58 ${150 - 78 * m})`); moon.style.opacity = m;
-      k.style.opacity = cl((e - 0.35) / 0.35); n.style.opacity = cl((e - 0.7) / 0.3); sts.style.opacity = cl((e - 0.72) / 0.28);
-      b.textContent = split(st.l).join(':'); s.textContent = st.lbl;
     };
   },
 
