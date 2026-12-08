@@ -1648,7 +1648,7 @@ function setBg(v) {
   try { localStorage.setItem('doo.bg', v); } catch {}
   $('#bgSel').value = v; drawPresets();
   bgfx(v);
-  const fs = $('#tmFs'); if (fs && !fs.hidden) bgfx(v, fs);
+  for (const fs of [$('#tmFs'), $('#ckFs')]) if (fs && !fs.hidden) bgfx(v, fs); // full-screen timer and clock carry the background too
 }
 // Reduce motion: the device asks for calm, so backgrounds stay still unless the person chooses to play them anyway
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

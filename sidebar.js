@@ -1,6 +1,6 @@
 // Sidebar panel
 import { social } from './social.js';
-import { makeClock, CLOCKS } from './clocks.js';
+import { makeClock, CLOCKS, WALL } from './clocks.js';
 import { store } from './store.js';
 import { $, $$, MONTHS, PNAME, esc, low, ymd, parse, addD, diff, fmt, fmtTime, T, repeats, occs, doneAt, pick, prio, tone, evColor, label, catsFrom, avS, weekOf, DOW, markable , ask} from './util.js';
 
@@ -90,10 +90,12 @@ export function initSidebar(api) {
   // Widgets: the user picks which sections show (most people use only a few)
   const WIDGETS = { search: ['🔎', 'Search', 'Find any task'], today: ['✅', "Today's progress", 'How much of today is done'], stats: ['📊', 'This week', 'Your week at a glance'],
     cal: ['📅', 'Calendar', 'A small month calendar'], filter: ['🧹', 'Filter tasks', 'Show only some types or people'], up: ['⏰', 'Upcoming deadlines', 'The next 5 deadlines'],
-    cd: ['⏳', 'Countdowns', 'Days left until your events'], late: ['⚠️', 'Overdue', 'Tasks past their deadline'], timer: ['⏱', 'Focus timer', 'Pomodoro or a custom timer'],
+    cd: ['⏳', 'Countdowns', 'Days left until your events'], late: ['⚠️', 'Overdue', 'Tasks past their deadline'], timer: ['⏱', 'Focus timer', 'Pomodoro or a custom timer'], clock: ['🕒', 'Clock', 'The time here or anywhere, full screen too'],
     arch: ['🗄', 'Archive', 'Done tasks after 7 days'], friends: ['👥', 'Friends', "Show or hide friends' tasks"] };
   let wOn = load('doo.spw', null);
-  if (!Array.isArray(wOn)) wOn = ['search', 'up', 'cd', 'timer'];
+  if (!Array.isArray(wOn)) wOn = ['search', 'up', 'cd', 'timer', 'clock'];
+  else if (!load('doo.spw.ck', false)) { if (!wOn.includes('clock')) wOn = [...wOn, 'clock']; keep('doo.spw', wOn); } // the new clock shows up once; remove it like any widget
+  keep('doo.spw.ck', true);
   function applyW() {
     $$('.sps', body).forEach(s => s.classList.toggle('off', !wOn.includes(s.dataset.s)));
     $('#wList').innerHTML = Object.entries(WIDGETS).map(([k, [i, t, d]]) => `<button type="button" class="w-row tog" role="switch" data-w="${k}" aria-checked="${wOn.includes(k)}"><span class="w-i" aria-hidden="true">${i}</span><span class="w-t"><b>${esc(t)}</b><small>${esc(d)}</small></span><i aria-hidden="true"></i></button>`).join('');
@@ -376,7 +378,7 @@ export function initSidebar(api) {
     $('#tmFsX').focus();
   }
   function fsClose() {
-    fs.hidden = true; fsPanel(false); document.body.classList.remove('tmfs-on');
+    fs.hidden = true; fsPanel(false); fs.classList.remove('bare'); document.body.classList.remove('tmfs-on');
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     wake?.release().catch(() => {}); wake = null;
     fsBack?.focus?.();
@@ -387,7 +389,7 @@ export function initSidebar(api) {
   const fitVV = () => { if (!vv || fs.hidden) return; fs.style.setProperty('--vvh', vv.height + 'px'); fs.style.setProperty('--vvt', vv.offsetTop + 'px'); };
   vv?.addEventListener('resize', fitVV); vv?.addEventListener('scroll', fitVV);
   $('#tmFsEdit').addEventListener('click', fitVV);
-  fs.addEventListener('pointerdown', e => { if (!e.target.closest('.tmfs-p,#tmFsEdit,[data-ia]')) fsPanel(false); }); // tap anywhere else to close the card
+  fs.addEventListener('pointerdown', e => { if (!e.target.closest('.tmfs-p,#tmFsEdit,[data-ia],.fs-eye')) fsPanel(false); }); // tap anywhere else to close the card
   $('#tmFsX').onclick = fsClose;
   $('#tmFsStop').onclick = () => { stopTimer(); $('#tmFsMode [data-fm]').focus(); };
   fs.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); $('#tmFsEditP').hidden ? fsClose() : (fsPanel(false), $('#tmFsEdit').focus()); } });
@@ -445,6 +447,231 @@ export function initSidebar(api) {
   const hm = m => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : m + ' min');
   run();
 
+
+  // ---------- Hide-buttons eye (full-screen timer and clock) ----------
+  // Tap the eye: every button fades so only the clock and background show. The eye itself fades after 4 s;
+  // desktop: move the mouse near the bottom-right corner to bring it back; phones: swipe up from the lower part of the screen.
+  function eyeFor(ov, onHide) {
+    const eye = ov.querySelector('.fs-eye'); let t = 0, sy = null;
+    const peek = () => {
+      eye.classList.remove('gone'); clearTimeout(t);
+      t = setTimeout(() => { if (!eye.matches(':hover') && document.activeElement !== eye) eye.classList.add('gone'); }, 4000);
+    };
+    const bare = on => {
+      ov.classList.toggle('bare', on);
+      eye.setAttribute('aria-pressed', String(on)); eye.setAttribute('aria-label', on ? 'Show buttons' : 'Hide buttons'); eye.title = on ? 'Show buttons' : 'Hide buttons';
+      eye.querySelector('use').setAttribute('href', on ? '#i-eyeoff' : '#i-eye');
+      if (on) onHide?.();
+      peek();
+    };
+    eye.onclick = () => bare(!ov.classList.contains('bare'));
+    eye.addEventListener('mouseleave', peek); eye.addEventListener('blur', peek);
+    ov.addEventListener('mousemove', e => { if (innerWidth - e.clientX < 170 && innerHeight - e.clientY < 170) peek(); });
+    ov.addEventListener('keydown', e => { if (e.key === 'Tab') peek(); });
+    ov.addEventListener('touchstart', e => { const y = e.touches[0].clientY; sy = y > innerHeight * 0.55 ? y : null; }, { passive: true });
+    ov.addEventListener('touchmove', e => { if (sy !== null && sy - e.touches[0].clientY > 36) { sy = null; peek(); } }, { passive: true });
+    return { reset: () => bare(false), peek };
+  }
+  const tmEye = eyeFor(fs, () => fsPanel(false));
+
+  // ---------- Clock widget ----------
+  // Clock presets (synced in prefs.clocks): { id, n, tz, h24, sec, face, s, t, b }. 'sys' is Default (system): this device's own time zone.
+  // s/t/b are an optional look (style, color theme, background) put on when you switch to that clock; '' keeps your current look.
+  const SYS_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const SYS_24 = /h2[34]/.test(new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions().hourCycle || '');
+  const CK_MAX = 12, DEF = { id: 'sys', n: 'Default (system)', tz: '', h24: SYS_24, sec: false, face: 'digital', s: '', t: '', b: '' };
+  const okFace = f => (WALL.some(([k]) => k === f) ? f : 'digital');
+  function cps() {
+    const a = Array.isArray(store.prefs.clocks) ? store.prefs.clocks : [], sys = a.find(x => x?.id === 'sys') || {};
+    return [{ ...DEF, ...sys, id: 'sys', n: DEF.n, tz: '' }, ...a.filter(x => x && x.id !== 'sys' && x.n && x.tz).slice(0, CK_MAX)].map(p => ({ ...p, face: okFace(p.face) }));
+  }
+  const saveCps = list => store.setPrefs({ clocks: list.map(({ id, n, tz, h24, sec, face, s, t, b }) => ({ id, n, tz, h24: !!h24, sec: !!sec, face, s: s || '', t: t || '', b: b || '' })) });
+  const curCk = () => { const id = load('doo.ckSel', 'sys'); return cps().find(p => p.id === id) || cps()[0]; };
+  const tzOk = tz => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+  const city = tz => (tz || SYS_TZ).split('/').pop().replace(/_/g, ' ');
+  const offOf = (tz, d = new Date()) => { try { return new Intl.DateTimeFormat('en', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(d).find(x => x.type === 'timeZoneName')?.value || ''; } catch { return ''; } };
+  // Everything a face needs to show the time in a preset's zone
+  function wallSt(p) {
+    const tz = p.tz && tzOk(p.tz) ? p.tz : SYS_TZ, d = new Date();
+    const P = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', second: '2-digit', hourCycle: p.h24 ? 'h23' : 'h12', weekday: 'short', day: '2-digit', month: 'short' }).formatToParts(d).map(x => [x.type, x.value]));
+    const hh = p.h24 ? P.hour.padStart(2, '0') : String(+P.hour), mm = P.minute, ss = P.second, sec = !!p.sec;
+    const ampm = p.h24 ? '' : (P.dayPeriod || '').toUpperCase(), name = p.id === 'sys' ? 'Local' : p.n;
+    const wds = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const H = +P.hour % (p.h24 ? 24 : 12) + (!p.h24 && ampm === 'PM' ? 12 : 0);
+    return {
+      wall: true, sec, str: [hh, mm, ...(sec ? [ss] : [])].join(':'), pair: [hh, mm, ...(sec ? [ss] : [])], p: +ss / 60,
+      h: H, m: +mm, s: +ss, ampm, name, wd: wds.indexOf(P.weekday), dow: P.weekday.toUpperCase(), dd: P.day, mon: P.month.toUpperCase(),
+      lbl: `${P.weekday}, ${P.month} ${+P.day}${ampm ? ' · ' + ampm : ''}`, tzl: `${city(tz)} · ${offOf(tz, d)}`,
+      say: `${hh}:${mm}${ampm ? ' ' + ampm : ''} in ${p.id === 'sys' ? 'your time zone' : p.n}, ${P.weekday} ${P.month} ${+P.day}`,
+    };
+  }
+  const ckS = makeClock($('#ckClk'), true), ckF = makeClock($('#ckFsClk'), false);
+  const cfs = $('#ckFs'), ckSec = $('.sps[data-s="clock"]');
+  function tickClock() {
+    const p = curCk(), showS = !sp.hidden && !ckSec.classList.contains('off') && !ckSec.querySelector('.sps-b').hidden;
+    if (showS) { ckS.set(p.face); ckS.draw(wallSt(p)); }
+    if (!cfs.hidden) {
+      ckF.set(p.face); const st = wallSt(p); ckF.draw(st);
+      const z = p.id !== 'sys' && p.n.toLowerCase() === city(p.tz).toLowerCase() ? st.tzl : `${p.id === 'sys' ? 'Local time' : p.n} · ${st.tzl}`; if ($('#ckFsZ').textContent !== z) $('#ckFsZ').textContent = z;
+    }
+  }
+  // One tick a second, lined up with the clock's own second
+  (function loop() { tickClock(); setTimeout(loop, 1000 - (Date.now() % 1000) + 8); })();
+  // The Clock time dropdowns (sidebar and the Edit card): presets, then New / Edit or delete
+  function drawCkSel() {
+    const ps = cps(), cur = curCk();
+    const html = ps.map(p => `<option value="${esc(p.id)}">${esc(p.id === 'sys' || p.n.toLowerCase() === city(p.tz).toLowerCase() ? p.n : `${p.n} · ${city(p.tz)}`)}</option>`).join('')
+      + '<option disabled>──────────</option><option value="+new">＋ New clock preset…</option><option value="+manage">✎ Edit or delete clock presets…</option>';
+    for (const el of [$('#ckSelS'), $('#ckSel')]) { if (el.innerHTML !== html) el.innerHTML = html; el.value = cur.id; }
+    $$('#ckFmt [data-h24]').forEach(b => b.setAttribute('aria-pressed', String(!!cur.h24 === (b.dataset.h24 === '1'))));
+    $$('#ckSec [data-sec]').forEach(b => b.setAttribute('aria-pressed', String(!!cur.sec === (b.dataset.sec === '1'))));
+    $('#ckFace').value = cur.face;
+    $('#ckFsNote').textContent = cur.id === 'sys' ? `Following this device: ${city(SYS_TZ)} · ${offOf(SYS_TZ)}` : `Follows ${city(cur.tz)} · ${offOf(cur.tz)}`;
+    if (!$('#ckpDlg').hidden && $('#ckpDlg').open) drawCkList();
+  }
+  const look = (sel, v) => { if (v && $(sel).value !== v) { $(sel).value = v; $(sel).dispatchEvent(new Event('change')); } };
+  function useCk(id, quiet) {
+    const p = cps().find(x => x.id === id); if (!p) return;
+    keep('doo.ckSel', id); look('#styleSel', p.s); look('#themeSel', p.t); look('#bgSel', p.b);
+    drawCkSel(); tickClock(); syncCkLooks();
+    if (!quiet) api.toast(p.id === 'sys' ? 'Clock: this device’s time' : `Clock: ${p.n}`);
+  }
+  function onCkSel(el) {
+    const v = el.value; drawCkSel();
+    if (v === '+new') return openCkEd(null);
+    if (v === '+manage') return openCkList();
+    if (v !== curCk().id) useCk(v);
+  }
+  $('#ckSelS').addEventListener('change', e => onCkSel(e.target));
+  $('#ckSel').addEventListener('change', e => onCkSel(e.target));
+  // Quick edits from the Edit card change the clock preset that's on
+  const patchCur = patch => { const ps = cps(), i = ps.findIndex(p => p.id === curCk().id); ps[i] = { ...ps[i], ...patch }; saveCps(ps); drawCkSel(); tickClock(); };
+  $('#ckFmt').addEventListener('click', e => { const b = e.target.closest('[data-h24]'); if (b) patchCur({ h24: b.dataset.h24 === '1' }); });
+  $('#ckSec').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) patchCur({ sec: b.dataset.sec === '1' }); });
+  $('#ckFace').innerHTML = WALL.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+  $('#ckFace').onchange = e => patchCur({ face: e.target.value });
+  // Looks: the app's style, color theme, background and look presets (same as the timer's Edit card)
+  const ckLooks = [['#ckStyle', '#styleSel'], ['#ckTheme', '#themeSel'], ['#ckBg', '#bgSel'], ['#ckLook', '#preSel']];
+  function syncCkLooks() { for (const [a, b] of ckLooks) { $(a).innerHTML = $(b).innerHTML; $(a).value = $(b).value; } }
+  for (const [a, b] of ckLooks) $(a).onchange = e => { $(b).value = e.target.value; $(b).dispatchEvent(new Event('change')); setTimeout(syncCkLooks, 700); };
+
+  // Full screen clock
+  const ckPanel = open => { const p = $('#ckFsEditP'), show = open ?? p.hidden; p.hidden = !show; $('#ckFsEdit').setAttribute('aria-expanded', String(show)); return show; };
+  const ckEye = eyeFor(cfs, () => ckPanel(false));
+  let ckWake = null, ckBack = null;
+  function ckOpen() {
+    close(); ckBack = document.activeElement;
+    cfs.hidden = false; document.body.classList.add('tmfs-on');
+    api.bgfx(document.documentElement.dataset.bg, cfs);
+    ckEye.reset(); drawCkSel(); tickClock();
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    navigator.wakeLock?.request('screen').then(w => { ckWake = w; }).catch(() => {});
+    $('#ckFsX').focus();
+  }
+  function ckClose() {
+    cfs.hidden = true; ckPanel(false); cfs.classList.remove('bare'); document.body.classList.remove('tmfs-on');
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    ckWake?.release().catch(() => {}); ckWake = null;
+    ckBack?.focus?.();
+  }
+  $('#ckFsGo').onclick = ckOpen;
+  $('#ckFsX').onclick = ckClose;
+  $('#ckFsEdit').onclick = () => { syncCkLooks(); drawCkSel(); if (ckPanel() && !matchMedia('(pointer: coarse)').matches) $('#ckSel').focus({ preventScroll: true }); fitCk(); };
+  const fitCk = () => { if (!vv || cfs.hidden) return; cfs.style.setProperty('--vvh', vv.height + 'px'); cfs.style.setProperty('--vvt', vv.offsetTop + 'px'); };
+  vv?.addEventListener('resize', fitCk); vv?.addEventListener('scroll', fitCk);
+  cfs.addEventListener('pointerdown', e => { if (!e.target.closest('.tmfs-p,#ckFsEdit,.fs-eye')) ckPanel(false); });
+  cfs.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    e.preventDefault(); $('#ckFsEditP').hidden ? ckClose() : (ckPanel(false), $('#ckFsEdit').focus());
+  });
+  document.addEventListener('visibilitychange', () => { if (!cfs.hidden && !document.hidden && !ckWake) navigator.wakeLock?.request('screen').then(w => { ckWake = w; }).catch(() => {}); });
+  $('#tmFsGo').addEventListener('click', () => tmEye.reset());
+
+  // Clock presets card: Use, Edit, Delete (Default can be edited but not deleted or moved to another zone)
+  function drawCkList() {
+    const ps = cps(), cur = curCk();
+    $('#ckpNew').disabled = ps.length > CK_MAX;
+    $('#ckpList').innerHTML = ps.map(p => {
+      const on = p.id === cur.id, st = wallSt(p);
+      return `<div class="pre-it ckp-it${on ? ' on' : ''}" role="listitem">`
+        + `<span class="ckp-t" aria-hidden="true">${esc(st.pair.slice(0, 2).join(':'))}<small>${esc(st.ampm)}</small></span>`
+        + `<div class="pre-tx"><b>${esc(p.n)}${on ? ' <small class="pre-on">On now</small>' : ''}</b><small>${esc(st.tzl)} · ${esc(CLOCKS.find(([k]) => k === p.face)?.[1] || '')}${p.s || p.t || p.b ? ' · own look' : ''}</small></div>`
+        + `<div class="pre-act"><button type="button" class="btn sm" data-cuse="${esc(p.id)}"${on ? ' disabled' : ''}>Use</button>`
+        + `<button type="button" class="ic" data-cedit="${esc(p.id)}" aria-label="Edit ${esc(p.n)}" title="Edit"><svg aria-hidden="true"><use href="#i-pen"/></svg></button>`
+        + (p.id === 'sys' ? '<span class="ckp-lock" title="Default can\'t be deleted" aria-hidden="true"></span>'
+          : `<button type="button" class="ic pre-del" data-cdel="${esc(p.id)}" aria-label="Delete ${esc(p.n)}" title="Delete"><svg aria-hidden="true"><use href="#i-trash"/></svg></button>`) + '</div></div>';
+    }).join('');
+  }
+  function openCkList() { drawCkList(); api.show($('#ckpDlg')); }
+  $('#ckpNew').onclick = () => openCkEd(null);
+  $('#ckpList').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.cuse) { useCk(b.dataset.cuse); drawCkList(); }
+    else if (b.dataset.cedit) openCkEd(b.dataset.cedit);
+    else if (b.dataset.cdel) {
+      const ps = cps(), p = ps.find(x => x.id === b.dataset.cdel); if (!p) return;
+      if (!(await ask(`Delete the clock preset “${p.n}”?`, { title: 'Delete clock preset' }))) return;
+      if (curCk().id === p.id) keep('doo.ckSel', 'sys');
+      saveCps(ps.filter(x => x.id !== p.id)); drawCkSel(); drawCkList(); tickClock(); api.toast(`Clock preset “${p.n}” deleted`);
+    }
+  });
+  // Editor: name and time zone (not for Default), format, seconds, clock face and an optional look
+  let ckEd = null, tzList = null;
+  const tzAll = () => tzList || (tzList = (Intl.supportedValuesOf?.('timeZone') || [SYS_TZ, 'UTC']).map(tz => ({ tz, c: city(tz), r: tz.split('/')[0], o: offOf(tz) })).sort((a, b) => a.c.localeCompare(b.c)));
+  function drawTz(keepSel) {
+    const q = $('#ckpQ').value.trim().toLowerCase(), cur = keepSel ?? $('#ckpTz').value;
+    const hits = tzAll().filter(z => !q || z.tz.toLowerCase().replace(/_/g, ' ').includes(q) || z.o.toLowerCase().includes(q)).slice(0, 250);
+    if (cur && !hits.some(z => z.tz === cur)) { const z = tzAll().find(x => x.tz === cur); if (z) hits.unshift(z); }
+    $('#ckpTz').innerHTML = hits.length ? hits.map(z => `<option value="${esc(z.tz)}">${esc(z.c)} · ${esc(z.r.replace(/_/g, ' '))} · ${esc(z.o)}</option>`).join('') : '<option value="" disabled>No match. Try a bigger city nearby</option>';
+    $('#ckpTz').value = cur && hits.some(z => z.tz === cur) ? cur : hits[0]?.tz || '';
+  }
+  const keepOpt = (sel, label) => `<option value="">${label}</option>` + $(sel).innerHTML;
+  function ckDraft() { return { id: ckEd?.id || 'new', n: $('#ckpName').value.trim() || 'Untitled', tz: ckEd?.id === 'sys' ? '' : $('#ckpTz').value, h24: $('#ckpFmt').value === '1', sec: $('#ckpSec').value === '1', face: $('#ckpFace').value, s: $('#ckpSt').value, t: $('#ckpTh').value, b: $('#ckpBg').value }; }
+  function drawCkPrev() {
+    const p = ckDraft(); if (!p.tz && p.id !== 'sys') return ($('#ckpPrev').textContent = 'Pick a time zone');
+    const st = wallSt(p);
+    $('#ckpPrev').innerHTML = `<b>${esc(st.str)}</b><small>${esc(st.ampm)}</small><span>${esc(p.id === 'sys' ? 'Default (system)' : p.n)} · ${esc(st.tzl)}</span>`;
+  }
+  function openCkEd(id) {
+    const ps = cps(), p = id ? ps.find(x => x.id === id) : null;
+    if (!p && ps.length > CK_MAX) return api.toast(`You can keep up to ${CK_MAX} clock presets. Delete one first.`);
+    ckEd = p; const d = p || { ...DEF, id: '', n: '', tz: SYS_TZ, face: curCk().face, h24: curCk().h24 };
+    $('#ckpEdT').textContent = !p ? 'New clock preset' : p.id === 'sys' ? 'Edit Default (system)' : 'Edit clock preset';
+    $('#ckpOk').textContent = p ? 'Save changes' : 'Save preset';
+    $('#ckpWhere').hidden = p?.id === 'sys';
+    $('#ckpName').value = d.n; $('#ckpQ').value = ''; drawTz(d.tz || SYS_TZ);
+    $('#ckpFmt').value = d.h24 ? '1' : '0'; $('#ckpSec').value = d.sec ? '1' : '0';
+    $('#ckpFace').innerHTML = WALL.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join(''); $('#ckpFace').value = d.face;
+    $('#ckpSt').innerHTML = keepOpt('#styleSel', 'Keep my current style'); $('#ckpSt').value = d.s || '';
+    $('#ckpTh').innerHTML = keepOpt('#themeSel', 'Keep my current color theme'); $('#ckpTh').value = d.t || '';
+    $('#ckpBg').innerHTML = keepOpt('#bgSel', 'Keep my current background'); $('#ckpBg').value = d.b || '';
+    $('#ckpForm .err').textContent = ''; drawCkPrev();
+    api.show($('#ckpEdDlg'));
+    if (!matchMedia('(pointer: coarse)').matches) (p?.id === 'sys' ? $('#ckpFmt') : $('#ckpName')).focus();
+  }
+  $('#ckpQ').addEventListener('input', () => { drawTz($('#ckpQ').value.trim() ? '' : undefined); drawCkPrev(); }); // a search picks its best match
+  for (const id of ['#ckpTz', '#ckpFmt', '#ckpSec', '#ckpFace', '#ckpSt', '#ckpTh', '#ckpBg']) $(id).addEventListener('change', drawCkPrev);
+  $('#ckpName').addEventListener('input', drawCkPrev);
+  setInterval(() => { if ($('#ckpEdDlg').open) drawCkPrev(); if ($('#ckpDlg').open) drawCkList(); }, 1000);
+  $('#ckpForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const err = $('#ckpForm .err'), ps = cps(), d = ckDraft(), sys = ckEd?.id === 'sys';
+    if (!sys) {
+      d.n = $('#ckpName').value.replace(/\s+/g, ' ').trim();
+      if (!d.n) { err.textContent = 'Give your clock a name.'; return $('#ckpName').focus(); }
+      if (ps.some(p => p.id !== ckEd?.id && p.n.toLowerCase() === d.n.toLowerCase())) { err.textContent = 'You already have a clock with that name.'; return $('#ckpName').focus(); }
+      if (!d.tz || !tzOk(d.tz)) { err.textContent = 'Pick a time zone.'; return $('#ckpQ').focus(); }
+    }
+    if (ckEd) { const i = ps.findIndex(p => p.id === ckEd.id); ps[i] = { ...ps[i], ...d, id: ckEd.id, n: sys ? DEF.n : d.n, tz: sys ? '' : d.tz }; }
+    else { if (ps.length > CK_MAX) return (err.textContent = `You can keep up to ${CK_MAX} clock presets. Delete one first.`); ps.push({ ...d, id: Math.random().toString(36).slice(2, 10) }); }
+    saveCps(ps); api.close($('#ckpEdDlg'));
+    const id = ckEd ? ckEd.id : ps[ps.length - 1].id;
+    if (!ckEd || ckEd.id === curCk().id) useCk(id, true); // a new clock goes on right away; editing the one that's on updates it
+    drawCkSel(); if ($('#ckpDlg').open) drawCkList();
+    api.toast(ckEd ? `“${sys ? 'Default (system)' : d.n}” updated` : `Clock “${d.n}” saved and on`);
+  });
+  drawCkSel();
+
   // This week: finished, on time, busiest day, focus
   function renderStats() {
     const [a] = weekOf(T.today), days = Array.from({ length: 7 }, (_, i) => addD(a, i)), ks = days.map(ymd);
@@ -469,7 +696,7 @@ export function initSidebar(api) {
 
   function render() {
     if (!isOpen() && sp.hidden) return;
-    renderSearch(); renderProgress(); renderStats(); renderMini(); renderFilters(); renderDue(); renderCd(); renderArch(); renderFriends(); renderTimerExtras(); drawTimer();
+    renderSearch(); renderProgress(); renderStats(); renderMini(); renderFilters(); renderDue(); renderCd(); renderArch(); renderFriends(); renderTimerExtras(); drawTimer(); drawCkSel(); tickClock();
   }
   return { render, open, close, isOpen: () => !sp.hidden, joinSession, session: () => (tm.sid && tm.running ? tm : null) };
 }

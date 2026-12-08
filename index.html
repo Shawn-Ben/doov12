@@ -101,6 +101,8 @@
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24"><path d="M12.65 10A6 6 0 1 0 12.65 14H17v4h4v-4h2v-4H12.65zM7 14a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></symbol>
   <symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 11h8V3H3v8zm2-6h4v4H5V5zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm8-12v8h8V3h-8zm6 6h-4V5h4v4zm0 10h2v2h-2zm-6-6h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2zm0-4h2v2h-2zm2 2h2v2h-2z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-2.2a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3.3 2 2 3.3l3.2 3.2C3.4 7.9 2.2 9.9 1.5 12c1.2 2.8 5 7 10.5 7 1.9 0 3.6-.5 5-1.3l3.7 3.7 1.3-1.3L3.3 2zM12 16.5A4.5 4.5 0 0 1 7.5 12c0-.8.2-1.5.5-2.1l1.7 1.7V12a2.3 2.3 0 0 0 2.3 2.3h.4l1.7 1.7c-.6.3-1.3.5-2.1.5zm10.5-4.5C21.3 9.2 17.5 5 12 5c-1.3 0-2.6.2-3.7.7l2 2a4.5 4.5 0 0 1 6 6l2.8 2.8c1.6-1.3 2.8-2.9 3.4-4.5z"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></symbol>
   <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></symbol>
   <symbol id="i-cake" viewBox="0 0 24 24"><path d="M12 6a2 2 0 0 0 2-2c0-.38-.1-.73-.29-1.03L12 0l-1.71 2.97A2 2 0 0 0 12 6zm6 3h-5V7h-2v2H6a3 3 0 0 0-3 3v1.54A1.96 1.96 0 0 0 6.34 14.9l2.14-2.13 2.14 2.13c.74.74 2.02.74 2.76 0l2.14-2.13 2.14 2.13A1.96 1.96 0 0 0 21 13.54V12a3 3 0 0 0-3-3zm-1 7.1-1.14-1.14L12 18.83l-3.86-3.87L7 16.1V21h10v-4.9z"/></symbol>
@@ -231,6 +233,15 @@
         <button class="btn sm wide" id="tmFsGo" type="button"><svg aria-hidden="true"><use href="#i-expand"/></svg>Full screen</button>
         <button class="btn sm wide" id="tmFriends" type="button" hidden>📚 Focus with friends</button>
         <p class="hint left" id="tmToday"></p>
+      </div>
+    </section>
+    <section class="sps" data-s="clock">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Clock<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b">
+        <div class="clk" id="ckClk" role="img"></div>
+        <label class="lbl" for="ckSelS">Clock time</label>
+        <select class="f thsel" id="ckSelS"></select>
+        <button class="btn sm wide" id="ckFsGo" type="button"><svg aria-hidden="true"><use href="#i-expand"/></svg>Full screen</button>
       </div>
     </section>
     <section class="sps" data-s="arch">
@@ -834,6 +845,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tmfs" id="tmFs" role="dialog" aria-modal="true" aria-label="Focus timer, full screen" hidden>
   <button class="ic x tmfs-x" id="tmFsX" type="button" aria-label="Exit full screen">&times;</button>
+  <button class="plain fs-eye" type="button" aria-pressed="false" aria-label="Hide buttons" title="Hide buttons"><svg aria-hidden="true"><use href="#i-eye"/></svg></button>
   <div class="tmfs-c">
     <div class="clk fs" id="tmFsClk" role="timer" aria-live="off"></div>
     <div class="seg tmfs-m" id="tmFsMode"><button type="button" data-fm="focus">Start</button><button type="button" data-fm="short">Break</button><button type="button" data-fm="long">Long break</button></div>
@@ -857,5 +869,68 @@
     </section>
   </form>
 </div>
+
+<div class="tmfs ckfs" id="ckFs" role="dialog" aria-modal="true" aria-label="Clock, full screen" hidden>
+  <button class="ic x tmfs-x" id="ckFsX" type="button" aria-label="Exit full screen">&times;</button>
+  <button class="plain fs-eye" type="button" aria-pressed="false" aria-label="Hide buttons" title="Hide buttons"><svg aria-hidden="true"><use href="#i-eye"/></svg></button>
+  <div class="tmfs-c">
+    <div class="clk fs" id="ckFsClk" role="img"></div>
+    <p class="ckfs-z" id="ckFsZ"></p>
+    <div class="tmfs-b"><button class="btn sm" id="ckFsEdit" type="button" aria-expanded="false" aria-controls="ckFsEditP">Edit</button></div>
+  </div>
+  <form class="dlg-body tmfs-p" id="ckFsEditP" aria-label="Edit the clock" hidden>
+    <section class="tmfs-s" aria-labelledby="ckFsH1">
+      <h3 class="tmfs-h" id="ckFsH1"><span aria-hidden="true">🕒</span> Time</h3>
+      <label class="lbl" for="ckSel">Clock time</label><select class="f thsel" id="ckSel"></select>
+      <p class="lbl">Format</p>
+      <div class="seg" id="ckFmt"><button type="button" data-h24="0">12-hour</button><button type="button" data-h24="1">24-hour</button></div>
+      <p class="lbl">Seconds</p>
+      <div class="seg" id="ckSec"><button type="button" data-sec="1">Show</button><button type="button" data-sec="0">Hide</button></div>
+      <p class="hint left" id="ckFsNote"></p>
+    </section>
+    <section class="tmfs-s" aria-labelledby="ckFsH2">
+      <h3 class="tmfs-h" id="ckFsH2"><span aria-hidden="true">🎨</span> Looks</h3>
+      <label class="lbl" for="ckFace">Clock</label><select class="f thsel" id="ckFace"></select>
+      <label class="lbl" for="ckStyle">Style</label><select class="f thsel" id="ckStyle"></select>
+      <label class="lbl" for="ckTheme">Color theme</label><select class="f thsel" id="ckTheme"></select>
+      <label class="lbl" for="ckBg">Background</label><select class="f thsel" id="ckBg"></select>
+      <label class="lbl" for="ckLook">Look preset</label><select class="f thsel" id="ckLook"></select>
+    </section>
+  </form>
+</div>
+
+<dialog class="dlg mid" id="ckpDlg" aria-labelledby="ckpTitle">
+  <div class="dlg-body pre-body">
+    <div class="dlg-top"><h2 id="ckpTitle">Clock presets</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <button class="btn pre-new" type="button" id="ckpNew"><span aria-hidden="true">＋</span> New clock preset</button>
+    <div class="pre-list" id="ckpList" role="list"></div>
+    <p class="hint">Presets follow your account to every device. Default (system) always uses this device's own time.</p>
+  </div>
+</dialog>
+
+<dialog class="dlg mid" id="ckpEdDlg" aria-labelledby="ckpEdT">
+  <form class="dlg-body pre-ed" id="ckpForm" novalidate>
+    <div class="dlg-top"><h2 id="ckpEdT">New clock preset</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="ckp-prev" id="ckpPrev" aria-live="off"></div>
+    <div id="ckpWhere">
+      <label class="lbl" for="ckpName">Name</label>
+      <input class="f" id="ckpName" placeholder="Like Tokyo or Mom in Dubai" maxlength="24" autocomplete="off">
+      <label class="lbl" for="ckpQ">Time zone</label>
+      <input class="f" id="ckpQ" type="search" placeholder="Search a city or region" autocomplete="off" aria-controls="ckpTz">
+      <select class="f thsel" id="ckpTz" aria-label="Time zone" size="5"></select>
+    </div>
+    <label class="lbl" for="ckpFmt">Format</label>
+    <select class="f thsel" id="ckpFmt"><option value="0">12-hour (10:42 PM)</option><option value="1">24-hour (22:42)</option></select>
+    <label class="lbl" for="ckpSec">Seconds</label>
+    <select class="f thsel" id="ckpSec"><option value="0">Hide seconds</option><option value="1">Show seconds</option></select>
+    <label class="lbl" for="ckpFace">Clock</label><select class="f thsel" id="ckpFace"></select>
+    <p class="lbl">Look while this clock is on</p>
+    <label class="lbl sm" for="ckpSt">Style</label><select class="f thsel" id="ckpSt"></select>
+    <label class="lbl sm" for="ckpTh">Color theme</label><select class="f thsel" id="ckpTh"></select>
+    <label class="lbl sm" for="ckpBg">Background</label><select class="f thsel" id="ckpBg"></select>
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions wrap"><button class="btn" type="submit" id="ckpOk">Save preset</button></div>
+  </form>
+</dialog>
 </body>
 </html>
