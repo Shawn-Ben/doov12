@@ -210,6 +210,7 @@ button:not(.plain)[aria-selected=true],button:not(.plain)[aria-pressed=true]{--r
 
 /* Profile dropdown */
 .menu{position:fixed;right:clamp(10px,2vw,24px);z-index:40;width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 100px);overflow:auto;background:var(--modal-g);color:var(--modal-ink);border:2px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 6px 0 var(--ledge),0 20px 50px rgba(0,0,0,.35);transform-origin:top right;animation:menuIn .2s var(--ease)}
+.menu > *{flex-shrink:0}
 .menu.closing{animation:menuOut .15s ease forwards}
 .menu-me{display:flex;align-items:center;gap:12px;min-width:0}
 .menu-me div{display:grid;gap:3px;min-width:0}
@@ -1031,18 +1032,71 @@ body.nav-mini .toast{bottom:calc(64px + env(safe-area-inset-bottom))}
 :root[data-style=square] :is(.card,.dcard,.ctr-card){box-shadow:4px 4px 0 color-mix(in srgb,var(--ledge) 100%,transparent)!important}
 :root[data-style=square] :is(.menu,.dlg-body,.auth,.bnav,.nmin,.toast){box-shadow:5px 5px 0 rgba(0,0,0,.22)}
 :root[data-style=square] .card.src-fr{outline-offset:-5px}
-/* Fancy: cursive script headings, elegant serif text, pill buttons with a thin gold edge */
-:root[data-style=fancy]{--font:'Cormorant Garamond',Garamond,'Times New Roman',serif;--script:'Great Vibes','Brush Script MT',cursive;--gold:#C9A45C}
-:root[data-style=fancy] body{font-weight:600;letter-spacing:.2px;font-size:1.06em}
-:root[data-style=fancy] :is(.logo,h1,h2,h3,.cwk,.tour h2){font-family:var(--script);font-weight:400;letter-spacing:.5px}
-:root[data-style=fancy] .logo{font-size:1.25em;text-shadow:0 2px 0 var(--logo-sh)}
-:root[data-style=fancy] :is(h2,h3){font-size:1.25em;line-height:1.15}
-:root[data-style=fancy] #count{font-family:var(--font);font-style:italic}
-:root[data-style=fancy] button:where(:not(.card,.day,.plain)),:root[data-style=fancy] :is(.num,.pill,.tchip,a.btn,.ctr-new){border:1.5px solid var(--gold);border-radius:999px;background:linear-gradient(180deg,var(--k-top),var(--k-bg));box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 18%,transparent),0 3px 10px rgba(0,0,0,.12);font-style:italic}
-:root[data-style=fancy] button:not(.plain):is([aria-selected=true],[aria-pressed=true]){border-color:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 45%,transparent),0 3px 10px rgba(0,0,0,.15)}
-:root[data-style=fancy] :is(.card,.dcard,.ctr-card){border-radius:18px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 55%,transparent),0 4px 14px rgba(0,0,0,.12)!important}
-:root[data-style=fancy] .card .ct{font-size:1.08em}
-:root[data-style=fancy] :is(.menu,.dlg-body,.auth,.bnav){border-color:var(--gold)}
+/* Fancy and Glass: frosted surfaces over a soft glow of the theme's own accent. The theme's colors stay; the stitching, ledges and gold go.
+   Fancy = thick frost, thin modern type, inverted pills for what's selected. Glass = nearly clear, bright rims, and (on Chromium) edges that bend what's behind them. */
+:root:is([data-style=fancy],[data-style=glass]){--fz:22px;--fa:52%;--fd:62%;--ft:8%}
+:root[data-style=glass]{--fz:5px;--fa:14%;--fd:30%;--ft:5%}
+:root[data-style=fancy]{--font:'Outfit',ui-sans-serif,system-ui,sans-serif;--r:28px;--fr:14px}
+:root[data-style=fancy] body{font-weight:400;letter-spacing:0}
+:root:is([data-style=fancy],[data-style=glass]) *{text-shadow:none!important}
+:root[data-style=fancy] :is(h1,h2,h3,.cwk,.tour h2,#count){font-weight:300;letter-spacing:-.02em}
+:root[data-style=fancy] .logo{font-weight:600;letter-spacing:-.03em}
+:root[data-style=fancy] #count .num{font-weight:300}
+:root[data-style=fancy] .card .ct{font-weight:500}
+:root[data-style=fancy] .card .cm{font-weight:300;opacity:.85}
+/* The glow behind everything: the frost needs something to blur */
+:root:is([data-style=fancy],[data-style=glass]) main::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(52% 42% at 10% 6%,color-mix(in srgb,var(--today) 28%,transparent),transparent 72%),
+    radial-gradient(46% 52% at 96% 92%,color-mix(in srgb,var(--k-sel) 30%,transparent),transparent 72%),
+    radial-gradient(30% 30% at 70% 30%,color-mix(in srgb,var(--ev-b) 14%,transparent),transparent 70%)}
+/* Surfaces that sit on the page */
+:root:is([data-style=fancy],[data-style=glass]) :is(.panel,.lv-card,.pf-row,.ym,.auth){
+  background:color-mix(in srgb,var(--sheet) var(--fa),transparent);
+  -webkit-backdrop-filter:blur(var(--fz)) saturate(1.5);backdrop-filter:blur(var(--fz)) saturate(1.5);
+  border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);
+  box-shadow:0 24px 60px -30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16)}
+/* Floating surfaces: the bar, menus, dialogs, the side panel */
+:root:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav){
+  background:color-mix(in srgb,var(--hdr) var(--fd),transparent);color:var(--modal-ink);
+  -webkit-backdrop-filter:blur(calc(var(--fz) + 6px)) saturate(1.6);backdrop-filter:blur(calc(var(--fz) + 6px)) saturate(1.6);
+  border:1px solid color-mix(in srgb,var(--modal-ink) 14%,transparent);
+  box-shadow:0 30px 70px -30px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.14)}
+/* Buttons: a quiet tint of their own text color, round */
+:where(:root:is([data-style=fancy],[data-style=glass])) button:where(:not(.card,.day,.plain)),
+:where(:root:is([data-style=fancy],[data-style=glass])) :is(.num,.pill,.tchip,a.btn,.ctr-new){color:inherit}
+:root:is([data-style=fancy],[data-style=glass]) button:where(:not(.card,.day,.plain)),
+:root:is([data-style=fancy],[data-style=glass]) :is(.num,.pill,.tchip,a.btn,.ctr-new){
+  border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:999px;
+  background:color-mix(in srgb,currentColor var(--ft),transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14);font-style:normal;transition:background .2s,color .2s,transform .15s var(--ease)}
+:root:is([data-style=fancy],[data-style=glass]) button:where(:not(.card,.day,.plain)):hover{filter:none;background:color-mix(in srgb,currentColor 15%,transparent)}
+:root:is([data-style=fancy],[data-style=glass]) button:where(:not(.card,.day,.plain)):active{transform:scale(.97);box-shadow:none}
+/* Selected: an inverted pill, like the screenshot's Pay Invoice */
+:root:is([data-style=fancy],[data-style=glass]) button:not(.plain):is([aria-selected=true],[aria-pressed=true]){background:var(--ink);color:var(--sheet);border-color:transparent;box-shadow:0 8px 22px -10px rgba(0,0,0,.55)}
+:root:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav) button:not(.plain):is([aria-selected=true],[aria-pressed=true]){background:var(--modal-ink);color:var(--hdr)}
+/* Fields */
+:where(:root:is([data-style=fancy],[data-style=glass])) .f{color:inherit}
+:root:is([data-style=fancy],[data-style=glass]) .f{background:color-mix(in srgb,currentColor 7%,transparent);border:1px solid color-mix(in srgb,currentColor 14%,transparent);box-shadow:none}
+:root:is([data-style=fancy],[data-style=glass]) .f:focus{border-color:color-mix(in srgb,currentColor 40%,transparent)}
+:root:is([data-style=fancy],[data-style=glass]) .f option{background:var(--sheet);color:var(--ink)}
+/* Cards: High keeps its color as the one accent; the rest turn to frost */
+:root:is([data-style=fancy],[data-style=glass]) :is(.card,.dcard,.ctr-card){border-radius:22px;box-shadow:0 14px 34px -18px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.2)!important}
+:root:is([data-style=fancy],[data-style=glass]) .card:is(.p2,.p3,.done):not([class*=" t-"]){
+  background:color-mix(in srgb,var(--sheet) calc(var(--fa) + 12%),transparent);color:var(--ink);
+  -webkit-backdrop-filter:blur(var(--fz));backdrop-filter:blur(var(--fz));
+  border:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
+/* Glass only: brighter rims, so the clear surfaces still read as objects */
+:root[data-style=glass] :is(.panel,.lv-card,.pf-row,.ym,.auth,.dlg-body,.menu,.sp,.bnav,.card,.dcard,.ctr-card){
+  border-color:rgba(255,255,255,.22);
+  box-shadow:0 12px 40px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.1)!important}
+:root[data-style=glass] button:where(:not(.card,.day,.plain)),:root[data-style=glass] :is(.num,.pill,.tchip,a.btn,.ctr-new){
+  border-color:rgba(255,255,255,.26);box-shadow:0 6px 18px -8px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.45)}
+/* Glass on Chromium: real refraction at the edges (the filters are built in app.js) */
+:root[data-style=glass].lgx :is(.bnav,.range,.sec,.add,.nmin,.pill){-webkit-backdrop-filter:blur(2px) url(#lg-w) saturate(1.6);backdrop-filter:blur(2px) url(#lg-w) saturate(1.6)}
+:root[data-style=glass].lgx .card:is(.p2,.p3,.done):not([class*=" t-"]){backdrop-filter:blur(2px) url(#lg-s) saturate(1.6)}
+@media (prefers-reduced-transparency:reduce){
+  :root:is([data-style=fancy],[data-style=glass]){--fa:88%;--fd:92%}
+}
 /* On/off switch inside a button (Compare calendars, Free days) */
 .tog{display:inline-flex;align-items:center;gap:10px}
 .tog i{flex:none;position:relative;width:38px;height:22px;border-radius:11px;background:color-mix(in srgb,currentColor 25%,transparent);transition:background .2s}

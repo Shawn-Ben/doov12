@@ -1417,8 +1417,33 @@ function setStyle(v) {
   document.documentElement.dataset.style = v;
   try { localStorage.setItem('doo.style', v); } catch {}
   $('#styleSel').value = v;
-  const font = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Great+Vibes&family=Cormorant+Garamond:ital,wght@0,600;1,600' }[v]; // fonts load only when their style is picked
+  const font = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600' }[v]; // fonts load only when their style is picked
   if (font && !$('#font-' + v)) document.head.insertAdjacentHTML('beforeend', `<link id="font-${v}" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${font}&display=swap">`);
+  if (v === 'glass') glassFilters();
+}
+// Glass: SVG filters that bend the backdrop at a surface's rounded edge, splitting red, green and blue a little (chromatic aberration).
+// Only Chromium can use an SVG filter as a backdrop-filter, so other browsers keep the plain frost.
+function glassFilters() {
+  if ($('#lgDefs') || !navigator.userAgentData) return;
+  const map = (w, h, r, bev) => { // displacement map: red = x push, green = y push, both outward near the rim
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'), im = g.createImageData(w, h), hw = w / 2, hh = h / 2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const px = x + .5 - hw, py = y + .5 - hh, qx = Math.abs(px) - (hw - r), qy = Math.abs(py) - (hh - r);
+      const out = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; // signed distance, negative inside
+      let nx = 0, ny = 0;
+      if (qx > 0 && qy > 0) { const l = Math.hypot(qx, qy); nx = Math.sign(px) * qx / l; ny = Math.sign(py) * qy / l; } else if (qx > qy) nx = Math.sign(px); else ny = Math.sign(py);
+      const t = Math.max(0, 1 - -out / bev), k = t * t, o = (y * w + x) * 4;
+      im.data[o] = 128 + nx * k * 127; im.data[o + 1] = 128 + ny * k * 127; im.data[o + 2] = 128; im.data[o + 3] = 255;
+    }
+    g.putImageData(im, 0, 0); return c.toDataURL();
+  };
+  const chan = ['1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0', '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0', '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0'];
+  const filt = (id, src, s) => `<filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feImage href="${src}" preserveAspectRatio="none" result="m"/>`
+    + chan.map((m, i) => `<feDisplacementMap in="SourceGraphic" in2="m" scale="${s + i * 5}" xChannelSelector="R" yChannelSelector="G" result="d${i}"/><feColorMatrix in="d${i}" values="${m}" result="c${i}"/>`).join('')
+    + '<feBlend in="c0" in2="c1" mode="screen" result="rg"/><feBlend in="rg" in2="c2" mode="screen"/></filter>';
+  document.body.insertAdjacentHTML('beforeend', `<svg id="lgDefs" width="0" height="0" aria-hidden="true" style="position:absolute"><defs>${filt('lg-w', map(300, 100, 50, 34), 30)}${filt('lg-s', map(200, 160, 34, 40), 36)}</defs></svg>`);
+  document.documentElement.classList.add('lgx');
 }
 $('#styleSel').addEventListener('change', e => setStyle(e.target.value));
 setStyle(document.documentElement.dataset.style);
