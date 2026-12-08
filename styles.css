@@ -1883,3 +1883,10 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 .tmfs :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z){transition:opacity .35s ease,visibility 0s linear 0s}
 .tmfs.bare :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z){opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s ease,visibility 0s linear .35s}
 @media (prefers-reduced-motion:reduce){.fs-eye,.tmfs :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z){transition:none}}
+
+/* Desktop quick access: full screen beside reload in the top bar (phones keep it in the profile menu) */
+.fs-btn{display:none}
+@media (hover:hover) and (pointer:fine) and (min-width:700px){.fs-btn{display:grid}}
+/* No visible scroll bars anywhere (scrolling still works with wheel, touch, keys) */
+*{scrollbar-width:none;-ms-overflow-style:none}
+*::-webkit-scrollbar{display:none;width:0;height:0}

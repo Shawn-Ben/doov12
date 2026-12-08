@@ -1409,7 +1409,10 @@ function updFull() {
   $('#fullLbl').textContent = on ? 'Exit full screen' : 'Full screen';
   $('#miFull').setAttribute('aria-label', $('#fullLbl').textContent);
   $('#miFull use').setAttribute('href', on ? '#i-shrink' : '#i-expand');
+  $('#fsBtn').setAttribute('aria-label', $('#fullLbl').textContent); $('#fsBtn').title = $('#fullLbl').textContent;
+  $('#fsBtn use').setAttribute('href', on ? '#i-shrink' : '#i-expand');
 }
+$('#fsBtn').onclick = () => toggleFull(); // desktop quick access in the top bar
 document.addEventListener('fullscreenchange', updFull); document.addEventListener('webkitfullscreenchange', updFull);
 async function togglePush(b) {
   const st = await pushState();
