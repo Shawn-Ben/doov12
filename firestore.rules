@@ -42,6 +42,7 @@ service cloud.firestore {
         && (!('statusText' in request.resource.data) || request.resource.data.statusText.size() <= 30)
         && (!('statusEmoji' in request.resource.data) || request.resource.data.statusEmoji.size() <= 16)
         && (!('card' in request.resource.data) || (request.resource.data.card is string && request.resource.data.card.size() <= 20))
+        && (!('nick' in request.resource.data) || (request.resource.data.nick is string && request.resource.data.nick.size() <= 30))
         && (!('sched' in request.resource.data) || (request.resource.data.sched is list && request.resource.data.sched.size() <= 20));
       allow delete: if signedIn() && uid == me();
     }

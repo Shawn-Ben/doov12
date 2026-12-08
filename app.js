@@ -810,7 +810,7 @@ function renderYou() {
   $('#fYou').className = 'frow you' + (th ? ' fth-' + th : '');
   if ($('#youTh').value !== th) $('#youTh').value = th;
   if ($('#fYou').dataset.fx !== th) { $('#fYou').dataset.fx = th; bgfx(th, $('#fYou'), true); }
-  $('#youName').innerHTML = `${esc(u.name)} <small class="you-t">(you)</small>`;
+  $('#youName').innerHTML = `${esc(u.nick || u.name)} <small class="you-t">(you)</small>`;
   $('#youSub').textContent = [stText(u), classNow(u.sched), bd !== null ? `🎂 in ${bd} day${bd === 1 ? '' : 's'}` : '', QUIET.includes(u.status) ? 'Nudges are held until you change your status' : ''].filter(Boolean).join(' · ') || 'Set a status so friends know what you are up to';
   syncStatus($('#youSt'));
 }
@@ -824,7 +824,7 @@ function renderNav() {
     return `<button class="plain npin" data-fid="${esc(fid)}" aria-label="${esc(p.name)}${st ? ', ' + esc(st) : ''}" title="${esc(p.name)}${st ? ' · ' + esc(st) : ''}">${avS(p, 'nb')}</button>`; }).join('');
   if (el.innerHTML !== html) el.innerHTML = html;
 }
-$('#nPins').addEventListener('click', e => { const b = e.target.closest('[data-fid]'); if (b) openFriend(b.dataset.fid); });
+$('#nPins').addEventListener('click', e => { const b = e.target.closest('[data-fid]'); if (b) openCard(b.dataset.fid); });
 $('#frPin').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const fid = S.fr, on = b.dataset.v === '1', ps = pinned();
@@ -880,14 +880,16 @@ function renderFriends() {
   $('#fList').innerHTML = fr.slice((S.fpage - 1) * FPAGE, S.fpage * FPAGE).map(r => {
     const n = s.notes.get(r.fid) || {};
     const sub = [relOf(n), stText(r.p), classNow(r.p.sched), n.pin ? '📌 In bar' : '', n.mute ? '🔕 Muted' : '', r.f.share ? 'You share' : 'Not sharing', n.show ? 'Showing theirs' : 'Theirs hidden'].filter(Boolean).map(esc).join(' · ');
-    return frow(r.p, sub, `<button class="btn sm danger" data-rem="${r.fid}" data-q="remove">Remove</button><button class="ic gear2" data-set="${r.fid}" aria-label="Settings for ${esc(r.p.name)}" title="Settings"><svg><use href="#i-gear"/></svg></button>`, true);
+    return frow(r.p, sub, `<button class="btn sm danger" data-rem="${r.fid}" data-q="remove">Remove</button><button class="ic gear2" data-set="${r.fid}" aria-label="Settings for ${esc(r.p.name)}" title="Settings"><svg><use href="#i-gear"/></svg></button>`, true, r.fid);
   }).join('');
   $('#fEmpty').hidden = fr.length > 0;
   pager($('#fPager'), S.fpage, pages, p => { S.fpage = p; renderFriends(); });
   people.renderFriendsExtras();
   if (S.fr && frDlg.open) renderFrDlg();
+  if (S.fc && fcDlg.open) renderCard();
 }
-const frow = (p, sub, btns, raw) => `<div class="frow${THEMES.includes(p.card) ? ' fth-' + p.card : ''}">${avS(p)}<div class="fi"><b>${esc(p.name)}</b><small>${raw ? sub : esc(sub)}</small></div><div class="fa">${btns}</div></div>`;
+const frow = (p, sub, btns, raw, fid) => { const who = `${avS(p)}<div class="fi"><b>${esc(p.name)}</b><small>${raw ? sub : esc(sub)}</small></div>`;
+  return `<div class="frow${THEMES.includes(p.card) ? ' fth-' + p.card : ''}">${fid ? `<button class="plain frow-open" type="button" data-card="${esc(fid)}" aria-label="Open ${esc(p.name)}'s card">${who}</button>` : who}<div class="fa">${btns}</div></div>`; };
 
 let qT, qN = 0;
 async function search(q) {
@@ -918,24 +920,37 @@ $('#friends').addEventListener('click', async e => {
     if (q === 'remove' && !(await ask(`Remove ${nm} from your friends?`))) return;
     await run(() => social.remove(b.dataset.rem), q === 'remove' ? 'Friend removed' : q === 'decline' ? 'Request declined' : 'Request canceled');
   } else if (b.dataset.set) openFriend(b.dataset.set);
+  else if (b.dataset.card) openCard(b.dataset.card);
   else if (b.dataset.bd) addBday(b.dataset.bd);
   else if (b.dataset.unblock) { await run(() => social.unblock(b.dataset.unblock), 'Unblocked'); search($('#fSearch').q.value); }
 });
 
 function openFriend(fid) { S.fr = fid; renderFrDlg(); show(frDlg); }
+// Friend card: tap a friend to see their photo, status and the card style they picked (animated scenes animate here too)
+const fcDlg = $('#fcDlg');
+function openCard(fid) { S.fc = fid; renderCard(); show(fcDlg); }
+function renderCard() {
+  const fid = S.fc, s = S.soc, f = s?.friends.get(fid);
+  if (!f || f.status !== 'friends') return close(fcDlg);
+  const p = s.profiles.get(fid) || { name: 'Friend' }, th = THEMES.includes(p.card) ? p.card : '', card = $('#fcCard');
+  card.className = 'frow frcard' + (th ? ' fth-' + th : '');
+  if (card.dataset.fx !== th) { card.dataset.fx = th; bgfx(th, card, true); }
+  $('#fcAv').innerHTML = avS(p, 'xl');
+  $('#fcName').textContent = p.name;
+  $('#fcUser').textContent = p.user && p.user !== p.name ? '@' + p.user : ''; $('#fcUser').hidden = !$('#fcUser').textContent;
+  const st = stText(p); $('#fcSt').textContent = st || 'No status set'; $('#fcSt').classList.toggle('none', !st);
+  $('#fcSince').textContent = [classNow(p.sched), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
+  $('#fcSet').setAttribute('aria-label', `Settings for ${p.name}`);
+}
+$('#fcSet').onclick = () => { const fid = S.fc; close(fcDlg); setTimeout(() => openFriend(fid), 170); };
 function renderFrDlg() {
   const fid = S.fr, s = S.soc, f = s?.friends.get(fid);
   if (!f || f.status !== 'friends') return close(frDlg);
   const n = s.notes.get(fid) || {}, p = s.profiles.get(fid) || { name: 'Friend' }, inb = s.inbound.get(fid) || {};
   $('#frCmp').setAttribute('aria-checked', String(S.cmp === fid));
-  // Their friend card: photo, status and the card style they picked (animated scenes animate here too)
-  const th = THEMES.includes(p.card) ? p.card : '', card = $('#frCard');
-  card.className = 'frow frcard' + (th ? ' fth-' + th : '');
-  if (card.dataset.fx !== th) { card.dataset.fx = th; bgfx(th, card, true); }
-  $('#frAv').innerHTML = avS(p, 'xl');
-  $('#frCardName').textContent = p.name;
-  const st = stText(p); $('#frSt').textContent = st || 'No status set'; $('#frSt').classList.toggle('none', !st);
-  $('#frSince').textContent = [classNow(p.sched), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
+  $('#frAv').innerHTML = avS(p, 'lg');
+  $('#frName').textContent = p.name;
+  $('#frSince').textContent = [stText(p), classNow(p.sched), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
   counters.renderFor(fid);
   $$('#frDlg .fn').forEach(x => (x.textContent = p.name));
   const rel = RELS.includes(n.rel) || n.rel === 'Custom' ? n.rel : 'Friend';
@@ -1283,7 +1298,8 @@ function renderMe() {
   const u = S.user; if (!u) return;
   $('#meAv').innerHTML = avS(u);
   $('#menuAv').innerHTML = avS(u, 'lg');
-  $('#menuName').textContent = u.name;
+  $('#menuName').textContent = u.nick || u.name;
+  if ($('#setDlg').open) renderSet();
   $('#syncMode').textContent = store.mode === 'firebase' ? 'Synced across your devices' : 'This device only';
   $('#miInvite').hidden = !social.on;
   syncStatus($('#stBox'));
@@ -1316,7 +1332,7 @@ async function updPushLbl() {
   return st;
 }
 function openMenu() {
-  delete $('#stBox .stc').dataset.open; renderMe(); updPushLbl(); menu.hidden = false; menu.classList.remove('closing'); meBtn.setAttribute('aria-expanded', 'true');
+  delete $('#stBox .stc').dataset.open; renderMe(); drawPresets(); menu.hidden = false; menu.classList.remove('closing'); meBtn.setAttribute('aria-expanded', 'true');
   menu.style.top = $('.hdr').getBoundingClientRect().bottom + 6 + 'px';
 }
 function closeMenu(focus) {
@@ -1330,7 +1346,37 @@ document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contai
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act; if (a !== 'push') closeMenu();
-  if (a === 'photo') openPic();
+  doAct(a, b);
+});
+// Profile Management: the account and app settings, behind the gear beside your photo
+const setDlg = $('#setDlg');
+function renderSet() {
+  const u = S.user; if (!u) return;
+  $('#setAv').innerHTML = avS(u, 'lg');
+  $('#setName').textContent = u.nick || u.name;
+  $('#setUser').textContent = '@' + u.name;
+  $('#setSync').textContent = store.mode === 'firebase' ? 'Synced across your devices' : 'This device only';
+  $('#miInvite').hidden = !social.on;
+  $('#setDlg [data-act=nick]').hidden = !social.on;
+}
+$('#setBtn').onclick = () => { closeMenu(); renderSet(); updPushLbl(); show(setDlg); };
+setDlg.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act; if (a === 'out' || a === 'tour') close(setDlg);
+  doAct(a, b);
+});
+$('#nickForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, v = f.nick.value.replace(/\s+/g, ' ').trim();
+  if (v.length > 30) return (f.querySelector('.err').textContent = 'Keep it to 30 characters.');
+  busy(f.querySelector('[type=submit]'), async () => {
+    try { S.user = { ...S.user, ...(await auth.patch({ nick: v })) }; renderMe(); renderSet(); close($('#nickDlg')); toast(v ? 'Display name saved' : 'Friends see your username'); }
+    catch (x) { f.querySelector('.err').textContent = x.message; }
+  });
+});
+function doAct(a, b) {
+  if (a === 'nick') { $('#nickForm').reset(); $('#nickForm .err').textContent = ''; $('#nickForm').nick.value = S.user.nick || ''; show($('#nickDlg')); }
+  else if (a === 'photo') openPic();
   else if (a === 'bday') openBday();
   else if (a === 'pass') { $('#pwForm').reset(); $('#pwForm .err').textContent = ''; show(pwDlg); }
   else if (a === 'name') { $('#unForm').reset(); $('#unForm .err').textContent = ''; $('#unForm').user.value = S.user.name; show(unDlg); }
@@ -1341,7 +1387,7 @@ menu.addEventListener('click', e => {
   else if (a === 'rec') newRecovery(true);
   else if (a === 'full') toggleFull();
   else if (a === 'tour') tour.open();
-});
+}
 // Full screen (hides the browser's bars). iPhone Safari only allows it for videos, so explain the Home Screen app instead.
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
 const fsOK = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
@@ -1591,7 +1637,7 @@ function setTheme(t) {
   if (!THEMES.includes(t)) t = 'default';
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('doo.theme', t); } catch {}
-  $('#themeSel').value = t;
+  $('#themeSel').value = t; drawPresets();
   setBg(document.documentElement.dataset.bg); // the background (and the full-screen timer's) takes the new theme's colors
   $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim();
 }
@@ -1600,7 +1646,7 @@ function setBg(v) {
   if (!BGS.includes(v)) v = 'none';
   document.documentElement.dataset.bg = v;
   try { localStorage.setItem('doo.bg', v); } catch {}
-  $('#bgSel').value = v;
+  $('#bgSel').value = v; drawPresets();
   bgfx(v);
   const fs = $('#tmFs'); if (fs && !fs.hidden) bgfx(v, fs);
 }
@@ -1646,7 +1692,7 @@ function setStyle(v) {
   if (!STYLES.includes(v)) v = 'original';
   document.documentElement.dataset.style = v;
   try { localStorage.setItem('doo.style', v); } catch {}
-  $('#styleSel').value = v;
+  $('#styleSel').value = v; drawPresets();
   const font = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600', brutal: 'Archivo:wght@500;600;700;800', industrial: 'JetBrains+Mono:wght@400;500;700' }[v]; // fonts load only when their style is picked
   if (font && !$('#font-' + v)) document.head.insertAdjacentHTML('beforeend', `<link id="font-${v}" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${font}&display=swap">`);
   if (v === 'glass') glassFilters();
@@ -1677,6 +1723,46 @@ function glassFilters() {
 }
 $('#styleSel').addEventListener('change', e => reveal(e.target, () => setStyle(e.target.value)));
 setStyle(document.documentElement.dataset.style);
+// Look presets: a saved style + color theme + background, picked from the profile menu
+const PRE_MAX = 12;
+function presets() { return load('doo.presets', []).filter(p => p && p.n); }
+function optTxt(sel, v) { return $(`${sel} option[value="${v}"]`)?.textContent || v; }
+function lookTxt(p) { return `${optTxt('#styleSel', p.s)} · ${optTxt('#themeSel', p.t)} · ${optTxt('#bgSel', p.b)}`; }
+function drawPresets() {
+  const ps = presets(), r = document.documentElement.dataset, on = ps.findIndex(p => p.s === r.style && p.t === r.theme && p.b === r.bg);
+  $('#preSel').innerHTML = `<option value="">${ps.length ? 'Choose a preset' : 'No presets yet'}</option>` + ps.map((p, i) => `<option value="${i}">${esc(p.n)}</option>`).join('');
+  $('#preSel').value = on < 0 ? '' : String(on); $('#preSel').disabled = !ps.length;
+  $('#preListL').hidden = !ps.length;
+  $('#preList').innerHTML = ps.map((p, i) => `<div class="pre-it"><div><b>${esc(p.n)}</b><small>${esc(lookTxt(p))}</small></div><button type="button" class="ic" data-pdel="${i}" aria-label="Delete preset ${esc(p.n)}" title="Delete">&times;</button></div>`).join('');
+}
+$('#preSel').addEventListener('change', e => {
+  const p = presets()[+e.target.value]; if (e.target.value === '' || !p) return;
+  reveal(e.target, () => { setStyle(p.s); setTheme(p.t); setBg(p.b); });
+  toast(`Preset “${p.n}” on`);
+});
+$('#preSave').onclick = () => {
+  const r = document.documentElement.dataset, f = $('#preForm');
+  closeMenu(); f.reset(); f.querySelector('.err').textContent = '';
+  $('#preNow').textContent = 'Saves your current look: ' + lookTxt({ s: r.style, t: r.theme, b: r.bg });
+  drawPresets(); show($('#preDlg'));
+};
+$('#preForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, n = f.pname.value.replace(/\s+/g, ' ').trim(), r = document.documentElement.dataset, ps = presets();
+  if (!n) { f.querySelector('.err').textContent = 'Give your preset a name.'; return f.pname.focus(); }
+  const i = ps.findIndex(p => p.n.toLowerCase() === n.toLowerCase());
+  if (i < 0 && ps.length >= PRE_MAX) return (f.querySelector('.err').textContent = `You can keep up to ${PRE_MAX} presets. Delete one first.`);
+  const p = { n, s: r.style, t: r.theme, b: r.bg };
+  if (i < 0) ps.push(p); else ps[i] = p;
+  keep('doo.presets', ps); drawPresets(); close($('#preDlg')); toast(i < 0 ? `Preset “${n}” saved` : `Preset “${n}” updated`);
+});
+$('#preList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-pdel]'); if (!b) return;
+  const ps = presets(), p = ps[+b.dataset.pdel]; if (!p) return;
+  if (!(await ask(`Delete the preset “${p.n}”?`))) return;
+  ps.splice(+b.dataset.pdel, 1); keep('doo.presets', ps); drawPresets(); toast('Preset deleted');
+});
+drawPresets();
 
 // Login / sign up
 const authForm = $('#authForm'), AF = authForm.elements, authBtn = $('#authBtn'), authErr = $('#authErr');

@@ -41,7 +41,8 @@ const onDrop = key => {
   if (key.startsWith('a:') && fid !== me) { st?.acts.delete(fid); emit(); }
 };
 const cats = c => (Array.isArray(c) ? c : ['*']);
-const prof = uid => listen('p:' + uid, ref('profiles', uid), s => { st.profiles.set(uid, cleanProfile(s.exists() ? { uid, ...s.data() } : { uid, name: 'Unknown' })); emit(); });
+const shown = p => ({ ...p, user: p.name, name: p.nick || p.name }); // friends see the display name; .user keeps the username
+const prof = uid => listen('p:' + uid, ref('profiles', uid), s => { st.profiles.set(uid, shown(cleanProfile(s.exists() ? { uid, ...s.data() } : { uid, name: 'Unknown' }))); emit(); });
 const byCat = (c, q) => (c.includes('*') ? q : F.query(q, F.where('cat', 'in', c.slice(0, 30))));
 
 // Keep listeners in step with friends, sharing, Set-task and session members

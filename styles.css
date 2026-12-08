@@ -1783,3 +1783,26 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 .frc-st.none{opacity:.7;font-weight:400}
 :root[data-style=pixel] .frcard{border-radius:0}
 :root[data-style=industrial] .frcard{border-radius:10px}
+
+/* Friend rows: tap the person to open their friend card */
+.frow-open{display:flex;align-items:center;gap:inherit;flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer;border-radius:12px}
+.frow-open:focus-visible{outline:2px solid var(--today);outline-offset:3px}
+.frow-open .fi{flex:1;min-width:0}
+.fc-user{opacity:.75}
+#fcDlg .dlg-actions .btn{display:inline-flex;align-items:center;gap:8px}
+#fcDlg .dlg-actions svg{width:18px;height:18px}
+/* Look presets in the profile menu */
+.pre-row{display:flex;gap:8px;align-items:stretch}
+.pre-row select{flex:1;min-width:0}
+.pre-row .btn{flex:none}
+.pre-list{display:flex;flex-direction:column;gap:8px}
+.pre-it{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:12px;background:color-mix(in srgb,currentColor 7%,transparent)}
+.pre-it div{flex:1;min-width:0;display:grid;gap:2px}
+.pre-it small{opacity:.75;font-size:.8em}
+/* Profile Management */
+.set-btn{margin-right:2px}
+.set-body{gap:8px}
+.set-me{padding:4px 0 6px}
+.set-me small{opacity:.75}
+.set-list{display:flex;flex-direction:column;gap:2px}
+.set-body .mi small{opacity:.7;font-weight:400}

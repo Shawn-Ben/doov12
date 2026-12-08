@@ -129,6 +129,7 @@
     <p class="hi" id="hi"></p>
   </div>
   <button class="plain rl-btn" id="rlBtn" type="button" aria-label="Reload the app" title="Reload"><svg aria-hidden="true"><use href="#i-reload"/></svg></button>
+  <button class="plain rl-btn set-btn" id="setBtn" type="button" aria-label="Profile management" aria-haspopup="dialog" title="Profile management"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
   <button class="av-btn" id="meBtn" aria-label="Profile and settings" aria-haspopup="menu" aria-expanded="false"><span id="meAv"></span></button>
   <button class="nmin hmin" id="hdrMin" type="button" aria-label="Minimize top bar" aria-expanded="true" title="Minimize"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
 </header>
@@ -157,16 +158,10 @@
     <optgroup label="Fun"><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="confetti">Confetti</option></optgroup>
   </select>
   <p class="hint left" id="bgMo" hidden><span id="bgMoT"></span> <button type="button" class="plain lnk" id="bgMoBtn"></button></p>
+  <label class="lbl" for="preSel">Preset</label>
+  <div class="pre-row"><select class="f thsel" id="preSel"></select><button type="button" class="btn sm" id="preSave">Save</button></div>
   <button class="mi" data-act="full" role="menuitem" id="miFull" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
-  <button class="mi" data-act="photo" role="menuitem"><svg><use href="#i-photo"/></svg>Change photo</button>
-  <button class="mi" data-act="bday" role="menuitem"><svg><use href="#i-cake"/></svg>My birthday</button>
-  <button class="mi" data-act="push" role="menuitem" id="miPush" aria-label="Notifications"><svg aria-hidden="true"><use href="#i-bell"/></svg><span id="pushLbl">Notifications</span></button>
-  <button class="mi" data-act="invite" role="menuitem" id="miInvite"><svg><use href="#i-qr"/></svg>Invite friends</button>
   <button class="mi" data-act="tour" role="menuitem"><svg aria-hidden="true"><use href="#i-chat"/></svg>How to use Bukas</button>
-  <button class="mi" data-act="export" role="menuitem"><svg><use href="#i-down"/></svg>Export &amp; backup</button>
-  <button class="mi" data-act="rec" role="menuitem"><svg><use href="#i-key"/></svg>Recovery code</button>
-  <button class="mi" data-act="pass" role="menuitem"><svg><use href="#i-lock"/></svg>Change password</button>
-  <button class="mi" data-act="name" role="menuitem"><svg><use href="#i-user"/></svg>Change username</button>
   <button class="mi danger" data-act="out" role="menuitem"><svg><use href="#i-out"/></svg>Sign out</button>
 </div>
 
@@ -496,8 +491,7 @@
 
 <dialog class="dlg mid" id="frDlg">
   <div class="dlg-body">
-    <div class="dlg-top"><h2 id="frName">Friend card</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
-    <div class="frow frcard" id="frCard"><span id="frAv"></span><div class="fi"><b id="frCardName"></b><span class="frc-st" id="frSt"></span><small id="frSince"></small></div></div>
+    <div class="dlg-top"><div class="who"><span id="frAv"></span><div><h2 id="frName"></h2><p class="sub" id="frSince"></p></div></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <p class="lbl">Relationship</p>
     <div class="row"><select class="f" id="frRel" aria-label="Relationship"></select><input class="f" id="frRelC" placeholder="Custom relationship" maxlength="24" hidden></div>
     <p class="lbl">Day counters</p>
@@ -593,11 +587,64 @@
   </form>
 </dialog>
 
+<dialog class="dlg mid" id="fcDlg" aria-labelledby="fcTitle">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="fcTitle">Friend card</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="frow frcard" id="fcCard"><span id="fcAv"></span><div class="fi"><b id="fcName"></b><small class="fc-user" id="fcUser"></small><span class="frc-st" id="fcSt"></span><small id="fcSince"></small></div></div>
+    <div class="dlg-actions"><button class="btn" type="button" id="fcSet"><svg aria-hidden="true"><use href="#i-gear"/></svg> Friend settings</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg mid" id="setDlg" aria-labelledby="setTitle">
+  <div class="dlg-body set-body">
+    <div class="dlg-top"><h2 id="setTitle">Profile Management</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="menu-me set-me"><span id="setAv"></span><div><b id="setName"></b><small id="setUser"></small><small id="setSync"></small></div></div>
+    <p class="lbl">Profile</p>
+    <div class="set-list">
+      <button class="mi" type="button" data-act="photo"><svg aria-hidden="true"><use href="#i-photo"/></svg>Change photo</button>
+      <button class="mi" type="button" data-act="name"><svg aria-hidden="true"><use href="#i-user"/></svg><span>Change account username <small>(for login)</small></span></button>
+      <button class="mi" type="button" data-act="nick"><svg aria-hidden="true"><use href="#i-user"/></svg><span>Change display name <small>(for social)</small></span></button>
+      <button class="mi" type="button" data-act="pass"><svg aria-hidden="true"><use href="#i-lock"/></svg>Change password</button>
+      <button class="mi" type="button" data-act="bday"><svg aria-hidden="true"><use href="#i-cake"/></svg>My birthday</button>
+    </div>
+    <p class="lbl">App</p>
+    <div class="set-list">
+      <button class="mi" type="button" data-act="push" id="miPush" aria-label="Notifications"><svg aria-hidden="true"><use href="#i-bell"/></svg><span id="pushLbl">Notifications</span></button>
+      <button class="mi" type="button" data-act="invite" id="miInvite"><svg aria-hidden="true"><use href="#i-qr"/></svg>Invite friends</button>
+      <button class="mi" type="button" data-act="export"><svg aria-hidden="true"><use href="#i-down"/></svg>Export &amp; backup</button>
+      <button class="mi" type="button" data-act="rec"><svg aria-hidden="true"><use href="#i-key"/></svg>Recovery code</button>
+    </div>
+    <button class="mi danger" type="button" data-act="out"><svg aria-hidden="true"><use href="#i-out"/></svg>Log out</button>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="nickDlg">
+  <form class="dlg-body" id="nickForm" novalidate>
+    <div class="dlg-top"><h2>Change display name</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <input class="f" name="nick" placeholder="Display name" maxlength="30" autocomplete="nickname">
+    <p class="hint">What friends see. It doesn't change how you sign in, and friends still add you by your username. Leave it empty to show your username.</p>
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions"><button class="btn" type="submit">Save</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="preDlg">
+  <form class="dlg-body" id="preForm" novalidate>
+    <div class="dlg-top"><h2>Save look as preset</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="hint left" id="preNow"></p>
+    <input class="f" name="pname" placeholder="Preset name, like Study night" maxlength="24" autocomplete="off">
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions"><button class="btn" type="submit">Save preset</button></div>
+    <p class="lbl" id="preListL">Your presets</p>
+    <div class="pre-list" id="preList"></div>
+  </form>
+</dialog>
+
 <dialog class="dlg small2" id="unDlg">
   <form class="dlg-body" id="unForm" novalidate>
-    <div class="dlg-top"><h2>Change username</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="dlg-top"><h2>Change account username</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <input class="f" name="user" placeholder="New username" maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="username">
-    <p class="hint">3–20 letters, numbers, _ . or - &middot; Usernames are unique (capital letters don't count)</p>
+    <p class="hint">You sign in with it, and friends find you by it &middot; 3–20 letters, numbers, _ . or - &middot; Usernames are unique (capital letters don't count)</p>
     <p class="err" role="alert"></p>
     <div class="dlg-actions"><button class="btn" type="submit">Save</button></div>
   </form>
