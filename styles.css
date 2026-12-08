@@ -1479,7 +1479,7 @@ html:has(body.tmfs-on),body.tmfs-on{overflow:hidden}
 .nmin::after{content:'';position:absolute;inset:-14px -22px}
 #hdrMin,#navMin{transition:opacity .25s var(--ease),transform .25s var(--ease)}
 body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #navMin:not(:focus-visible){opacity:0;pointer-events:none}
-.bnav:hover #navMin,.hdr:hover #hdrMin{opacity:1;pointer-events:auto}
+@media (hover:hover) and (pointer:fine){ .bnav:hover #navMin,.hdr:hover #hdrMin{opacity:1;pointer-events:auto} }
 /* The + button that customizes the bottom bar */
 .nadd{order:50;display:grid;place-items:center;width:42px;height:42px;align-self:center;border-radius:50%;padding:0;border:2px dashed color-mix(in srgb,currentColor 45%,transparent);background:none;color:inherit;box-shadow:none}
 .nadd svg{width:22px;height:22px;fill:currentColor}
@@ -1507,3 +1507,11 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 /* A fuller bottom bar (6 or 7 buttons on computers) packs a little tighter so it fits */
 .bnav.many{gap:clamp(10px,1.6vw,26px);max-width:calc(100vw - 24px)}
 .bnav.many .sec{padding:.6em clamp(.9em,1.8vw,1.8em)}
+
+/* Reload button beside the profile picture */
+.rl-btn{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;border-radius:50%;color:inherit;background:none;box-shadow:none;border:0}
+.rl-btn svg{width:22px;height:22px;fill:currentColor}
+.rl-btn:active{transform:scale(.92)}
+.rl-btn.spin svg{animation:rlSpin .7s linear infinite}
+@keyframes rlSpin{to{transform:rotate(360deg)}}
+.hdr.mini .rl-btn{display:none}

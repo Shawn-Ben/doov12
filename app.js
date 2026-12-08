@@ -1123,7 +1123,7 @@ bnav.addEventListener('click', e => { if (S.nmin && !e.target.closest('#navMin')
   const B = document.body, near = (c, on) => B.classList.toggle(c, on);
   let raf = 0, peekT = 0;
   addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse' || raf) return;
+    if (e.pointerType !== 'mouse' || raf || !matchMedia('(hover: hover)').matches) return;
     raf = requestAnimationFrame(() => { raf = 0; near('near-t', e.clientY < 110); near('near-b', e.clientY > innerHeight - 130); });
   }, { passive: true });
   document.addEventListener('mouseleave', () => { near('near-t', false); near('near-b', false); });
@@ -1132,7 +1132,15 @@ bnav.addEventListener('click', e => { if (S.nmin && !e.target.closest('#navMin')
   addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
   addEventListener('touchmove', e => { if (ty !== null && Math.abs(e.touches[0].clientY - ty) > 24) { ty = null; peek(); } }, { passive: true });
   addEventListener('scroll', () => { if (matchMedia('(pointer: coarse)').matches) peek(); }, { passive: true, capture: true });
+  for (const b of $$('.nmin')) b.addEventListener('click', () => { if (matchMedia('(pointer: coarse)').matches) { setTimeout(() => b.blur(), 0); peek(); } });
 }
+
+// Reload button beside the profile picture: fetch any new version first, then reload (no need to pull down)
+$('#rlBtn').onclick = async () => {
+  const b = $('#rlBtn'); b.classList.add('spin'); b.disabled = true;
+  try { const r = await navigator.serviceWorker?.getRegistration(); await Promise.race([r?.update(), new Promise(z => setTimeout(z, 2500))]); } catch {}
+  location.reload();
+};
 
 // Bottom bar: pick which buttons it holds and their order (the + button). Pages first; shortcuts open things directly.
 const NAVS = {
