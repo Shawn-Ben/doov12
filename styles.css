@@ -1745,3 +1745,9 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 :root[data-theme=industrial]:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav){background:color-mix(in srgb,#B3AFAA var(--fd),transparent)}
 :root[data-theme=industrial]:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav) button:not(.plain):is([aria-selected=true],[aria-pressed=true]){background:var(--k-sel);color:#111}
 :root[data-theme=industrial]:is([data-style=fancy],[data-style=glass]) .bnav :is(.sec,.nadd):not([aria-selected=true]){background:color-mix(in srgb,#E2DFDA 60%,transparent);color:#141414}
+/* Month / year arrows: the glyph sits dead center in its button (all styles) */
+.pa{display:grid;place-items:center;line-height:1}
+/* Industrial: arrow keys seated inside their housing, with a small shadow and even 4px margins all round */
+:root[data-style=industrial] .pill:has(> .pa:last-child){padding-right:4px}
+:root[data-style=industrial] .pill .pa{box-shadow:2px 2px 3px rgba(0,0,0,.3),inset 1px 1px 1.5px color-mix(in srgb,var(--k-top) 30%,#fff),inset -2px -2px 5px var(--k-top)}
+:root[data-style=industrial] .pill .pa:active{box-shadow:inset .5px .5px 3px #000,inset -2px -2px 5px var(--k-top)}
