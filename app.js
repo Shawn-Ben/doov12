@@ -127,6 +127,8 @@ for (const d of $$('dialog')) {
   d.addEventListener('cancel', e => { e.preventDefault(); close(d); });
 }
 function picker(el, type) {
+  const w = document.createElement('label'); w.className = el.className + ' fpk'; el.className = 'f fpk-in'; el.before(w); w.append(el);
+  w.addEventListener('click', e => { if (e.target === w && el.type === type) try { el.showPicker(); } catch {} });
   el.addEventListener('focus', () => { if (el.type !== type) { el.type = type; try { el.showPicker(); } catch {} } });
   el.addEventListener('blur', () => { if (!el.value) el.type = 'text'; });
   return v => { el.type = v ? type : 'text'; el.value = v || ''; };
@@ -1031,7 +1033,7 @@ $('#inReply').onclick = async () => { const from = inNow?.from; close(inDlg); aw
 inDlg.addEventListener('close', () => { if (inNow) dismissNudge(); });
 
 // Events
-$$('.sec').forEach(b => b.addEventListener('click', () => setSec(b.dataset.sec)));
+$$('.sec[data-sec]').forEach(b => b.addEventListener('click', () => setSec(b.dataset.sec)));
 $$('.range').forEach(b => b.addEventListener('click', () => setRange(b.dataset.range)));
 $('#rPrev').onclick = () => shift(-1);
 $('#rNext').onclick = () => shift(1);
@@ -1114,6 +1116,80 @@ bnav.addEventListener('click', e => { if (S.nmin && !e.target.closest('#navMin')
     if (dy > 30 && !S.nmin) setNav(true); else if (dy < -20 && S.nmin) setNav(false);
   }, { passive: true });
 }
+
+// Minimize arrows: out of the way until wanted. Desktop: they appear when the pointer comes near the top or bottom edge (or over the bar).
+// Phones: they appear for a few seconds after a swipe up or down.
+{
+  const B = document.body, near = (c, on) => B.classList.toggle(c, on);
+  let raf = 0, peekT = 0;
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; near('near-t', e.clientY < 110); near('near-b', e.clientY > innerHeight - 130); });
+  }, { passive: true });
+  document.addEventListener('mouseleave', () => { near('near-t', false); near('near-b', false); });
+  const peek = () => { near('peek', true); clearTimeout(peekT); peekT = setTimeout(() => near('peek', false), 3000); };
+  let ty = null;
+  addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchmove', e => { if (ty !== null && Math.abs(e.touches[0].clientY - ty) > 24) { ty = null; peek(); } }, { passive: true });
+  addEventListener('scroll', () => { if (matchMedia('(pointer: coarse)').matches) peek(); }, { passive: true, capture: true });
+}
+
+// Bottom bar: pick which buttons it holds and their order (the + button). Pages first; shortcuts open things directly.
+const NAVS = {
+  calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'],
+  add: ['New task', 'i-plus', () => openForm()], timer: ['Focus timer', 'i-clock', () => $('#tmFsGo').click()],
+  search: ['Search', 'i-search', () => { $('#logoBtn').click(); setTimeout(() => $('#spQ')?.focus(), 300); }], side: ['Sidebar', 'i-menu', () => $('#logoBtn').click()],
+};
+const NAV_DEF = ['calendar', 'tasks', 'portfolio', 'friends'];
+const navMax = () => (matchMedia('(max-width: 700px)').matches ? 4 : 7);
+let navSel = load('doo.nav', null), navPend = '';
+if (!Array.isArray(navSel) || !navSel.length) navSel = NAV_DEF;
+navSel = navSel.filter(k => NAVS[k]);
+function drawNav() {
+  const on = navSel.slice(0, navMax());
+  for (const b of $$('.bnav .sec[data-sec]')) { const i = on.indexOf(b.dataset.sec); b.hidden = i < 0; b.style.order = i; }
+  $$('.bnav .nqa').forEach(b => b.remove());
+  on.forEach((k, i) => {
+    if (!NAVS[k][2]) return;
+    bnav.insertAdjacentHTML('beforeend', `<button class="sec nqa" type="button" data-qa="${k}" aria-label="${NAVS[k][0]}" title="${NAVS[k][0]}" style="order:${i}"><svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg></button>`);
+  });
+  $('#navAdd').style.order = 50; bnav.classList.toggle('many', on.length > 5);
+}
+bnav.addEventListener('click', e => { const b = e.target.closest('[data-qa]'); if (b) NAVS[b.dataset.qa][2](); });
+const saveNav = () => { keep('doo.nav', navSel); drawNav(); drawNavDlg(); };
+function drawNavDlg() {
+  const max = navMax(), n = navSel.length, full = n >= max;
+  $('#navSub').textContent = `Up to ${max} buttons on ${max === 4 ? 'phones' : 'computers'}. More pages are coming soon.`;
+  const icon = k => `<svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg>`;
+  $('#navList').innerHTML = navSel.map((k, i) => `<div class="nv-row${i >= max ? ' off' : ''}${navPend ? ' pick' : ''}" data-k="${k}">`
+    + (navPend ? `<button type="button" class="plain nv-swap" data-swap="${k}">${icon(k)}<span>${NAVS[k][0]}</span><small>Replace</small></button>`
+      : `<span class="nv-i">${icon(k)}</span><span class="nv-t">${NAVS[k][0]}${i >= max ? ' <small>(hidden on this screen)</small>' : ''}</span>`
+      + `<button type="button" class="ic" data-mv="-1" aria-label="Move ${NAVS[k][0]} left" ${i ? '' : 'disabled'}><svg><use href="#i-up"/></svg></button>`
+      + `<button type="button" class="ic nv-dn" data-mv="1" aria-label="Move ${NAVS[k][0]} right" ${i < n - 1 ? '' : 'disabled'}><svg><use href="#i-up"/></svg></button>`
+      + `<button type="button" class="ic x" data-rm aria-label="Remove ${NAVS[k][0]}" ${n > 1 ? '' : 'disabled'}>&times;</button>`)
+    + '</div>').join('');
+  const left = Object.keys(NAVS).filter(k => !navSel.includes(k));
+  $('#navAvail').innerHTML = left.length ? left.map(k => `<button type="button" class="chip nv-chip" data-add="${k}" aria-pressed="${navPend === k}">${icon(k)}${NAVS[k][0]}</button>`).join('')
+    : '<p class="hint left">Every button is already on the bar.</p>';
+  $('#navHint').hidden = !navPend && !full;
+  $('#navHint').textContent = navPend ? `Tap a button above to replace it with ${NAVS[navPend][0]}.` : `The bar is full (${max}). Pick a button below, then choose which one it replaces.`;
+}
+$('#navAdd').onclick = e => { e.stopPropagation(); navPend = ''; drawNavDlg(); show($('#navDlg')); };
+$('#navDlg').addEventListener('click', e => {
+  const row = e.target.closest('.nv-row'), k = row?.dataset.k, i = navSel.indexOf(k);
+  const sw = e.target.closest('[data-swap]'), add = e.target.closest('[data-add]');
+  if (sw) { navSel = navSel.map(x => (x === sw.dataset.swap ? navPend : x)); navPend = ''; return saveNav(); }
+  if (add) {
+    const a = add.dataset.add;
+    if (navSel.length < navMax()) { navSel = [...navSel, a]; navPend = ''; return saveNav(); }
+    navPend = navPend === a ? '' : a; return drawNavDlg();
+  }
+  if (e.target.closest('[data-mv]') && k) { const j = i + +e.target.closest('[data-mv]').dataset.mv; [navSel[i], navSel[j]] = [navSel[j], navSel[i]]; navSel = [...navSel]; return saveNav(); }
+  if (e.target.closest('[data-rm]') && k && navSel.length > 1) { navSel = navSel.filter(x => x !== k); return saveNav(); }
+  if (e.target.closest('#navReset')) { navSel = [...NAV_DEF]; navPend = ''; saveNav(); }
+});
+matchMedia('(max-width: 700px)').addEventListener?.('change', () => { drawNav(); if ($('#navDlg').open) drawNavDlg(); });
+drawNav();
 
 // Swipe right on a task card to mark it done (or not done). Friends' tasks and events can't be swiped.
 let cardSwiped = false;
@@ -1417,7 +1493,7 @@ function bgfx(t, host = $('main'), small = false) {
 }
 // Shared loop for canvas backgrounds: pauses while the app is hidden, draws once when motion is reduced
 function fxLoop(draw, fps) {
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = calm() && !document.documentElement.classList.contains('bgmo');
   let on = true, last = 0, id = 0;
   const tick = now => { if (!on) return; id = requestAnimationFrame(tick); if (document.hidden || now - last < 1000 / fps) return; last = now; draw(now); };
   if (still) draw(0); else id = requestAnimationFrame(tick);
@@ -1486,11 +1562,27 @@ function setBg(v) {
   bgfx(v);
   const fs = $('#tmFs'); if (fs && !fs.hidden) bgfx(v, fs);
 }
+// Reduce motion: the device asks for calm, so backgrounds stay still unless the person chooses to play them anyway
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function drawMo() {
+  const on = document.documentElement.classList.contains('bgmo');
+  $('#bgMo').hidden = !calm();
+  $('#bgMoT').textContent = on ? 'Your device is set to reduce motion, but backgrounds are playing.' : 'Your device is set to reduce motion, so backgrounds stay still.';
+  $('#bgMoBtn').textContent = on ? 'Keep them still' : 'Play them anyway';
+}
+$('#bgMoBtn').onclick = () => {
+  const on = document.documentElement.classList.toggle('bgmo');
+  try { localStorage.setItem('doo.bgmo', on ? '1' : ''); } catch {}
+  drawMo(); setBg(document.documentElement.dataset.bg);
+};
+try { document.documentElement.classList.toggle('bgmo', localStorage.getItem('doo.bgmo') === '1'); } catch {}
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', drawMo);
+drawMo();
 // Circle reveal: the new look spreads out from where you tapped (View Transitions where supported, an instant swap elsewhere)
 let tapAt = null;
 addEventListener('pointerdown', e => { tapAt = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
 function reveal(el, fn) {
-  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return fn();
+  if (!document.startViewTransition || calm()) return fn();
   const b = el?.getBoundingClientRect(), near = tapAt && Date.now() - tapAt.at < 15000;
   const x = near ? tapAt.x : b?.width ? b.left + b.width / 2 : innerWidth / 2, y = near ? tapAt.y : b?.height ? b.top + b.height / 2 : innerHeight / 2;
   const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
@@ -1498,7 +1590,12 @@ function reveal(el, fn) {
     { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
     { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
 }
-$('#themeSel').addEventListener('change', e => reveal(e.target, () => setTheme(e.target.value)));
+// A Scene color theme brings its own animation when no background is picked yet
+$('#themeSel').addEventListener('change', e => reveal(e.target, () => {
+  const t = e.target.value;
+  setTheme(t);
+  if (ANIM.includes(t) && document.documentElement.dataset.bg === 'none') setBg(t);
+}));
 $('#bgSel').addEventListener('change', e => reveal(e.target, () => setBg(e.target.value)));
 $('#youTh').innerHTML = '<option value="">Card color: default</option>' + [...$$('#themeSel optgroup')].map(g => `<optgroup label="${esc(g.label)}">${[...g.children].map(o => `<option value="${o.value}">${esc(o.textContent)}</option>`).join('')}</optgroup>`).join('');
 $('#youTh').addEventListener('change', e => api.patchMe({ card: e.target.value }).then(() => toast('Card color saved'), oops));
