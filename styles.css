@@ -1772,3 +1772,14 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 :root:is([data-style=pixel],[data-style=square]) .pf-back::after{display:none}
 :root[data-style=pixel] .pf-back::before,:root[data-style=square] .pf-back::before,:root[data-style=brutal] .pf-back::before{border:var(--fdo);border-bottom:0;top:-28px}
 :root:is([data-style=pixel],[data-style=square],[data-style=brutal]) .pf-new .pf-front{--fds:none}
+
+/* Friend card in the friend dialog: their photo, status and card style */
+.frcard{position:relative;overflow:hidden;isolation:isolate;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:22px 16px 18px;margin-bottom:6px;border-radius:20px;background:linear-gradient(135deg,var(--field),color-mix(in srgb,var(--field) 65%,var(--k-bg)))}
+.frcard > :not(.bgfx){position:relative;z-index:1}
+.frcard .fi{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;max-width:100%}
+.frcard .fi b{font-size:1.25em;overflow-wrap:anywhere}
+.frcard .fi small{white-space:normal;opacity:.85}
+.frc-st{display:inline-block;max-width:100%;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,currentColor 14%,transparent);font-weight:600;overflow-wrap:anywhere}
+.frc-st.none{opacity:.7;font-weight:400}
+:root[data-style=pixel] .frcard{border-radius:0}
+:root[data-style=industrial] .frcard{border-radius:10px}

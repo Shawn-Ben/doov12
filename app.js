@@ -928,9 +928,14 @@ function renderFrDlg() {
   if (!f || f.status !== 'friends') return close(frDlg);
   const n = s.notes.get(fid) || {}, p = s.profiles.get(fid) || { name: 'Friend' }, inb = s.inbound.get(fid) || {};
   $('#frCmp').setAttribute('aria-checked', String(S.cmp === fid));
-  $('#frAv').innerHTML = avS(p, 'lg');
-  $('#frName').textContent = p.name;
-  $('#frSince').textContent = [stText(p), classNow(p.sched), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
+  // Their friend card: photo, status and the card style they picked (animated scenes animate here too)
+  const th = THEMES.includes(p.card) ? p.card : '', card = $('#frCard');
+  card.className = 'frow frcard' + (th ? ' fth-' + th : '');
+  if (card.dataset.fx !== th) { card.dataset.fx = th; bgfx(th, card, true); }
+  $('#frAv').innerHTML = avS(p, 'xl');
+  $('#frCardName').textContent = p.name;
+  const st = stText(p); $('#frSt').textContent = st || 'No status set'; $('#frSt').classList.toggle('none', !st);
+  $('#frSince').textContent = [classNow(p.sched), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
   counters.renderFor(fid);
   $$('#frDlg .fn').forEach(x => (x.textContent = p.name));
   const rel = RELS.includes(n.rel) || n.rel === 'Custom' ? n.rel : 'Friend';
