@@ -1559,3 +1559,10 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
   .pf-memo::before{left:16px}
   .pf-card:hover .pf-paper{transform:translateY(-52px) rotate(-2deg)}
 }
+
+/* Pop-ups stay inside the screen's safe area (clear of the iPhone status bar and home bar), so the close button is always reachable */
+.dlg:not(.small){inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.dlg:not(.small) > .dlg-body,.dlg:not(.small) > form > .dlg-body{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* An opened folder with its own theme paints that theme's own background, so its text and buttons always sit on the colors they were made for
+   (instead of, say, Starry's pale text on the app's pink sheet) */
+.view.pf[class*="fth-"]{flex:1;margin:clamp(6px,1.4vw,14px);border-radius:22px;background:radial-gradient(var(--dots) 1.3px,transparent 1.8px) 0 0/24px 24px,var(--sheet-g,var(--sheet));color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.18);border:2px solid color-mix(in srgb,var(--ink) 12%,transparent)}

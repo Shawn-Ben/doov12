@@ -1136,15 +1136,24 @@ bnav.addEventListener('click', e => { if (S.nmin && !e.target.closest('#navMin')
 
 // No pull-to-refresh: a downward pull that starts where nothing above can scroll is cancelled (the reload button does this job).
 // CSS overscroll-behavior covers Android Chrome; this also covers iOS Safari and browsers that ignore it.
+// Only for the page itself in a browser tab: installed apps have no pull-to-refresh, and pop-ups, menus and the sidebar are left alone
+// (on iPhones, cancelling the first move of a touch cancels that whole scroll, which froze long forms).
 {
+  const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   let sx = 0, sy = 0, top = false;
   const atTop = el => { for (; el && el !== document.documentElement; el = el.parentElement) { if (el.scrollTop > 0) return false; } return (document.scrollingElement?.scrollTop || 0) <= 0; };
-  addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; top = e.touches.length === 1 && atTop(e.target); }, { passive: true });
-  addEventListener('touchmove', e => {
-    if (!top || !e.cancelable) return;
-    const t = e.touches[0], dy = t.clientY - sy, dx = t.clientX - sx;
-    if (dy > 0 && dy > Math.abs(dx)) e.preventDefault(); else if (dy < 0) top = false;
-  }, { passive: false });
+  if (!app) {
+    addEventListener('touchstart', e => {
+      const t = e.touches[0]; sx = t.clientX; sy = t.clientY;
+      top = e.touches.length === 1 && !document.querySelector('dialog[open]') && !e.target.closest?.('dialog, .menu, .sp, input, textarea, select') && (visualViewport?.offsetTop || 0) <= 0 && atTop(e.target);
+    }, { passive: true });
+    addEventListener('touchmove', e => {
+      if (!top || !e.cancelable) return;
+      const t = e.touches[0], dy = t.clientY - sy, dx = t.clientX - sx;
+      if (dy < 0 || Math.abs(dx) > Math.abs(dy)) { top = false; return; }
+      if (dy > 6) e.preventDefault();
+    }, { passive: false });
+  }
 }
 
 // Reload button beside the profile picture: fetch any new version first, then reload (no need to pull down)
