@@ -236,8 +236,9 @@ export function initSidebar(api) {
   });
   $('#spCd').addEventListener('click', async e => {
     const b = e.target.closest('[data-cdx]'); if (!b) return;
-    const c = cds().find(x => x.id === b.dataset.cdx); if (!c || !(await ask(`Delete the countdown to "${c.name}"?`))) return;
-    store.setPrefs({ cds: (store.prefs.cds || []).filter(x => x.id !== c.id) });
+    const all = store.prefs.cds || [], i = all.findIndex(x => x.id === b.dataset.cdx), c = all[i]; if (!c) return;
+    store.setPrefs({ cds: all.filter(x => x.id !== c.id) });
+    api.toast(`Countdown to ${c.name} deleted`, { label: 'Undo', fn: () => { const now = (store.prefs.cds || []).filter(x => x.id !== c.id); now.splice(Math.min(i, now.length), 0, c); store.setPrefs({ cds: now }); } });
   });
 
   // Friends quick list
@@ -611,9 +612,14 @@ export function initSidebar(api) {
     else if (b.dataset.cedit) openCkEd(b.dataset.cedit);
     else if (b.dataset.cdel) {
       const ps = cps(), p = ps.find(x => x.id === b.dataset.cdel); if (!p) return;
-      if (!(await ask(`Delete the clock preset “${p.n}”?`, { title: 'Delete clock preset' }))) return;
-      if (curCk().id === p.id) keep('doo.ckSel', 'sys');
-      saveCps(ps.filter(x => x.id !== p.id)); drawCkSel(); drawCkList(); tickClock(); api.toast(`Clock preset “${p.n}” deleted`);
+      const i = ps.indexOf(p), was = curCk().id === p.id;
+      if (was) keep('doo.ckSel', 'sys');
+      saveCps(ps.filter(x => x.id !== p.id)); drawCkSel(); drawCkList(); tickClock();
+      api.toast(`Clock preset “${p.n}” deleted`, { label: 'Undo', fn: () => {
+        const now = cps().filter(x => x.id !== p.id); now.splice(Math.min(i, now.length), 0, p); saveCps(now);
+        if (was) keep('doo.ckSel', p.id);
+        drawCkSel(); drawCkList(); tickClock();
+      } });
     }
   });
   // Editor: name and time zone (not for Default), format, seconds, clock face and an optional look

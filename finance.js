@@ -64,7 +64,8 @@ export function initFinance(api) {
   const funds = () => (social.on ? social.s?.funds || [] : []).slice().sort((a, b) => (a.target || '').localeCompare(b.target || '') || (a.at || 0) - (b.at || 0));
   const fundById = id => funds().find(f => f.id === id) || null;
   const invites = () => (social.on ? social.s?.finv || [] : []).filter(f => !(f.members || []).includes(me()));
-  const cons = id => social.s?.fcon.get(id) || [];
+  const hid = new Set(); // contributions waiting out their Undo window
+  const cons = id => (social.s?.fcon.get(id) || []).filter(c => !hid.has(c.id));
   const LKEY = () => 'doo.money.' + (store.uid || 'local');
   const localMoney = () => { try { return JSON.parse(localStorage.getItem(LKEY())) || []; } catch { return []; } };
   const moneyAll = () => (social.on ? social.s?.money || [] : localMoney());
@@ -338,12 +339,21 @@ export function initFinance(api) {
   $('#fnHist').addEventListener('click', async e => {
     const b = e.target.closest('[data-cdel]'), f = fundById(HF); if (!b || !f) return;
     const x = cons(f.id).find(c => c.id === b.dataset.cdel); if (!x) return;
-    if (!(await ask(`Remove this ${money(x.amt, f.cur)} contribution${x.uid === me() ? '' : ` from ${nm(x.uid)}`}?`, { ok: 'Remove' }))) return;
-    try {
-      await social.delContrib(f.id, x.id);
-      if (x.uid === me() && moneyAll().some(m => m.id === 'fc_' + x.id)) await delMoney('fc_' + x.id).catch(() => {});
-      toast('Contribution removed');
-    } catch (err) { console.warn('[Bukas] remove contribution', err); oops(); }
+    // Hide it now; remove it for real once the Undo toast is gone (anyone's contribution can come back this way)
+    hid.add(x.id); render(); api.render();
+    let undone = false;
+    const commit = async () => {
+      clearTimeout(t); removeEventListener('pagehide', commit);
+      if (undone || !hid.has(x.id)) return;
+      try {
+        await social.delContrib(f.id, x.id);
+        if (x.uid === me() && moneyAll().some(m => m.id === 'fc_' + x.id)) await delMoney('fc_' + x.id).catch(() => {});
+      } catch (err) { console.warn('[Bukas] remove contribution', err); oops(); }
+      hid.delete(x.id); render(); api.render();
+    };
+    const t = setTimeout(commit, 6500);
+    addEventListener('pagehide', commit);
+    toast(`${money(x.amt, f.cur)} contribution removed`, { label: 'Undo', fn: () => { undone = true; clearTimeout(t); removeEventListener('pagehide', commit); hid.delete(x.id); render(); api.render(); } });
   });
 
   // ---------- Members, roles, invites ----------
@@ -491,7 +501,6 @@ export function initFinance(api) {
   $('#fnEntDel').onclick = async () => {
     const x = EE; if (!x) return;
     close(edlg);
-    if (!(await ask(`Delete this ${money(x.amt, myCur())} ${x.kind === 'in' ? 'income' : 'expense'}?`, { ok: 'Delete' }))) return;
     try { await delMoney(x.id); toast('Entry deleted', { label: 'Undo', fn: () => putMoney(x).catch(oops) }); } catch (err) { console.warn('[Bukas] budget', err); oops(); }
   };
 

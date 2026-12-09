@@ -16,19 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
 <link rel="stylesheet" href="styles.css">
-<script>try{var d=document.documentElement,t=localStorage.getItem('doo.theme')||'default',st=localStorage.getItem('doo.style')||'original';if(t==='pixel'){t='retro';st='pixel'}d.dataset.theme=t;d.dataset.style=st}catch(e){}</script>
-<script>(function () { // Self-heal: right after an update, an old offline copy can mix old scripts with the new page. If the app fails to start, reload once on the new version.
-  var failed = false, sw = navigator.serviceWorker;
-  addEventListener('error', function (e) { if (e.filename && e.filename.indexOf(location.origin) === 0) failed = true; });
-  if (!sw) return;
-  function go() { try { if (sessionStorage.getItem('bukas.heal')) return; sessionStorage.setItem('bukas.heal', '1'); sessionStorage.setItem('bukas.ptr', '1'); } catch (e) {} location.reload(); }
-  sw.addEventListener('controllerchange', function () { if (failed) go(); });
-  setTimeout(function () {
-    if (!failed) { try { sessionStorage.removeItem('bukas.heal'); } catch (e) {} return; }
-    sw.getRegistration().then(function (r) { return r && r.update(); }).catch(function () {});
-    setTimeout(go, 3500); // fallback if the new version was already in charge
-  }, 1500);
-})();</script>
+<script src="boot.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body data-auth="wait">
@@ -45,34 +33,7 @@
     <source src="splash/loader.mp4" type="video/mp4">
   </video>
 </div>
-<script>
-(function () {
-  var s = document.getElementById('splash'), intro = s.querySelector('.intro'), loop = s.querySelector('.loop');
-  var done = false, looping = false;
-  var ready = function () { return document.body.dataset.auth !== 'wait'; }; // app.js sets "in" or "out"
-  function hide() { if (done) return; done = true; s.classList.add('out'); setTimeout(function () { s.remove(); }, 400); }
-  function next() { // after the intro: leave, or loop the loader until the app is ready
-    if (done || looping) return;
-    if (ready()) return hide();
-    looping = true;
-    loop.addEventListener('playing', function () { s.classList.add('looping'); }, { once: true });
-    loop.addEventListener('error', hide, true);
-    var p = loop.play(); if (p && p.catch) p.catch(hide);
-    new MutationObserver(function () { if (ready()) hide(); }).observe(document.body, { attributes: true, attributeFilter: ['data-auth'] });
-    setTimeout(hide, 15000); // safety net
-  }
-  var ptr = false; try { ptr = sessionStorage.getItem('bukas.ptr'); sessionStorage.removeItem('bukas.ptr'); } catch (e) {}
-  if (ptr || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { s.remove(); return; } // pull-to-refresh reload: no splash
-  intro.addEventListener('timeupdate', function () { // still loading halfway through: fetch the loop now
-    if (intro.currentTime > 0.8 && !ready() && loop.preload !== 'auto') { loop.preload = 'auto'; loop.load(); }
-  });
-  intro.addEventListener('ended', next);
-  intro.addEventListener('error', next, true); // a <source> failed to load
-  s.addEventListener('click', hide);
-  setTimeout(next, 3000); // never wait on a slow intro
-  var p = intro.play && intro.play(); if (p && p.catch) p.catch(hide); // autoplay blocked (e.g. iOS Low Power Mode)
-})();
-</script>
+<script src="splash.js"></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></symbol><symbol id="i-reload" viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></symbol><symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></symbol>
   <!-- Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2026 Fonticons, Inc. -->

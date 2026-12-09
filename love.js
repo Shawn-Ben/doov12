@@ -282,8 +282,9 @@ export function initLove(api) {
         for (const x of items.filter(i => i.folder === ed.id)) await social.putLoveItem(p.id, { ...x, folder: '' });
         await social.delLoveItem(p.id, ed.id); fsel[ed.sec] = ''; close(dlg); render(); return;
       }
-      if (!(await ask(`Delete "${ed.title || 'this'}"?`))) return;
-      await social.delLoveItem(p.id, ed.id); close(dlg);
+      const gone = { ...ed }, lid = p.id;
+      await social.delLoveItem(lid, gone.id); close(dlg);
+      toast(`“${gone.title || 'It'}” deleted`, { label: 'Undo', fn: () => social.putLoveItem(lid, gone).catch(oops) });
     } catch (x) { console.warn(x); oops(); }
   };
 

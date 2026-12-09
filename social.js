@@ -163,6 +163,7 @@ export const social = {
   comments: (id, cb) => F.onSnapshot(F.query(col('shared', id, 'comments'), F.limit(200)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at)), warn),
   async comment(id, text) { const cid = descId(); await F.setDoc(ref('shared', id, 'comments', cid), { from: me, text, at: Date.now() }); return cid; },
   uncomment: (id, cid) => F.deleteDoc(ref('shared', id, 'comments', cid)),
+  putComment: (id, c) => F.setDoc(ref('shared', id, 'comments', c.id), { from: c.from, text: c.text, at: c.at }), // Undo a delete
 
   // Attachments (small files stored as data URLs)
   fileRef: (owner, fid) => (owner.sh ? ref('shared', owner.sh, 'files', fid) : ref('users', owner.uid, 'files', fid)),

@@ -249,12 +249,22 @@ export function initFolders(api) {
   });
   $('#fsDel').onclick = async () => {
     const f = byId(open); if (!f || !SE) return;
-    if (!(await ask(`Delete the section "${SE.name}"? Its tasks stay in the folder.`))) return;
+    const sec = SE, i = (f.sections || []).findIndex(x => x.id === sec.id);
+    const moved = api.pool(true).filter(o => o.src === 'own' && o.t.folder === f.id && o.t.fsec === sec.id).map(o => o.t.id);
     try {
-      await put({ ...f, sections: (f.sections || []).filter(x => x.id !== SE.id), updated: Date.now() });
-      for (const o of api.pool(true)) if (o.src === 'own' && o.t.folder === f.id && o.t.fsec === SE.id) store.put({ ...o.t, fsec: '', updated: Date.now() });
+      await put({ ...f, sections: (f.sections || []).filter(x => x.id !== sec.id), updated: Date.now() });
+      for (const id of moved) { const t = store.get(id); if (t) store.put({ ...t, fsec: '', updated: Date.now() }); }
     } catch (x) { console.warn(x); return oops(); }
     close(sdlg); render();
+    toast(`Section “${sec.name}” deleted. Its tasks stay in the folder.`, { label: 'Undo', fn: async () => {
+      const g = byId(f.id); if (!g) return;
+      const secs = (g.sections || []).filter(x => x.id !== sec.id); secs.splice(Math.min(i, secs.length), 0, sec);
+      try {
+        await put({ ...g, sections: secs, updated: Date.now() });
+        for (const id of moved) { const t = store.get(id); if (t && t.folder === f.id && !t.fsec) store.put({ ...t, fsec: sec.id, updated: Date.now() }); }
+        render();
+      } catch (x) { console.warn(x); oops(); }
+    } });
   };
 
   // ---------- New / edit folder ----------

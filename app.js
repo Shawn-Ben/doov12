@@ -1815,8 +1815,8 @@ $('#preList').addEventListener('click', async e => {
   else if (b.dataset.pedit) openPreEd(+b.dataset.pedit);
   else if (b.dataset.pdel) {
     const i = +b.dataset.pdel, p = ps[i]; if (!p) return;
-    if (!(await ask(`Delete the preset “${p.n}”?`, { title: 'Delete preset' }))) return;
-    ps.splice(i, 1); savePresets(ps); toast(`Preset “${p.n}” deleted`);
+    ps.splice(i, 1); savePresets(ps);
+    toast(`Preset “${p.n}” deleted`, { label: 'Undo', fn: () => { const now = presets(); now.splice(Math.min(i, now.length), 0, p); savePresets(now); } });
   }
 });
 // Reorder: drag the grip (mouse or touch), or focus it and press the arrow keys

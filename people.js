@@ -103,11 +103,11 @@ export function initPeople(api) {
   $('#invShare').onclick = () => navigator.share?.({ title: 'Add me on Bukas', text: `Add me on Bukas: I'm ${S.user.name}`, url: $('#invUrl').value }).catch(() => {});
 
   /* ---------- Comments on Set tasks ---------- */
-  let comId = null, comOff = null;
+  let comId = null, comOff = null, coms = [];
   function openComments(id) {
     const t = social.s?.shared.find(x => x.id === id); if (!t) return toast("That Set task isn't here anymore.");
     comId = id; $('#comSub').textContent = t.name; $('#comList').innerHTML = '<p class="hint">Loading…</p>'; $('#comForm').reset();
-    comOff?.(); comOff = social.comments(id, renderComments);
+    comOff?.(); comOff = social.comments(id, list => { coms = list; renderComments(list); });
     show($('#comDlg')); setTimeout(() => $('#comForm').text.focus(), 200);
   }
   function renderComments(list) {
@@ -119,7 +119,11 @@ export function initPeople(api) {
     el.scrollTop = el.scrollHeight;
   }
   $('#comDlg').addEventListener('close', () => { comOff?.(); comOff = null; comId = null; });
-  $('#comList').addEventListener('click', async e => { const b = e.target.closest('[data-cdel]'); if (b && (await ask('Delete your comment?'))) social.uncomment(comId, b.dataset.cdel).catch(oops); });
+  $('#comList').addEventListener('click', e => {
+    const b = e.target.closest('[data-cdel]'); if (!b) return;
+    const tid = comId, c = coms.find(x => x.id === b.dataset.cdel); if (!c) return;
+    social.uncomment(tid, c.id).then(() => toast('Comment deleted', { label: 'Undo', fn: () => social.putComment(tid, c).catch(oops) }), oops);
+  });
   $('#comForm').addEventListener('submit', e => {
     e.preventDefault(); const f = e.target, text = f.text.value.trim(); if (!text || !comId) return;
     const id = comId;

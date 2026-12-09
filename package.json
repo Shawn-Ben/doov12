@@ -3,9 +3,14 @@
   "private": true,
   "type": "module",
   "description": "Bukas to-do + calendar PWA. The site is static; only /api needs these packages.",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "firebase-admin": "^13.0.0",
     "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
   }
 }
