@@ -94,6 +94,16 @@ service cloud.firestore {
       match /push/{id} {
         allow read, write: if signedIn() && uid == me();
       }
+      // Finance: my own income and expense log (private)
+      match /money/{id} {
+        allow read, delete: if signedIn() && uid == me();
+        allow create, update: if signedIn() && uid == me()
+          && request.resource.data.kind in ['in', 'out']
+          && request.resource.data.amt is number && request.resource.data.amt > 0 && request.resource.data.amt <= 1000000000
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && request.resource.data.cat is string && request.resource.data.cat.size() <= 30
+          && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 80));
+      }
       // Nudges: friends write, you read and clear
       match /nudges/{id} {
         allow read, delete: if signedIn() && uid == me();
@@ -220,6 +230,107 @@ service cloud.firestore {
           || (me() == resource.data.friend && (request.resource.data.members == resource.data.members
             || request.resource.data.members == [resource.data.owner])));
       allow delete: if signedIn() && resource.data.owner == me();
+    }
+
+    // Finance: sinking funds (personal, or a group). roles{uid: Owner|Admin|Treasurer|Member}; quota is split evenly.
+    // Owner/Admin change the plan and invite friends; Owner hands over ownership; kicked people go in banned.
+    // rt names the person a role / kick / invite change is about; jc is the code a joiner used.
+    function fdpath(id) { return /databases/$(database)/documents/funds/$(id); }
+    function fcpath(c) { return /databases/$(database)/documents/fundCodes/$(c); }
+    function fundOf(id) { return get(fdpath(id)).data; }
+    function canKickR(r, tr) { return tr != 'Owner' && (r == 'Owner' || (r == 'Admin' && tr != 'Admin')); }
+    match /funds/{id} {
+      function okFund(d) {
+        return d.name is string && d.name.size() > 0 && d.name.size() <= 40
+          && d.quota is number && d.quota > 0 && d.quota <= 1000000000
+          && d.freq in ['Weekly', 'Monthly'] && d.cur is string && d.cur.size() <= 4
+          && d.start is string && d.start.size() == 10 && d.target is string && d.target.size() == 10 && d.target > d.start
+          && d.code is string && d.code.size() == 6 && d.roles is map
+          && d.members is list && d.members.size() <= 50 && d.invited is list && d.invited.size() <= 30
+          && d.banned is list && d.banned.size() <= 200;
+      }
+      function roleOk(o, n, r, t) {
+        let was = o.roles.get(t, ''); let now = n.roles.get(t, ''); let ch = n.roles.diff(o.roles).affectedKeys();
+        return (now == 'Owner' && r == 'Owner' && ch.hasOnly([t, me()]) && n.roles.get(me(), '') == 'Admin')
+          || (now in ['Admin', 'Treasurer', 'Member'] && was != 'Owner' && ch.hasOnly([t])
+            && (r == 'Owner' || (r == 'Admin' && was != 'Admin' && now in ['Treasurer', 'Member'])));
+      }
+      allow read: if signedIn() && (me() in resource.data.members || me() in resource.data.invited);
+      allow create: if signedIn() && okFund(request.resource.data)
+        && request.resource.data.members == [me()] && request.resource.data.roles.keys().hasOnly([me()]) && request.resource.data.roles[me()] == 'Owner'
+        && request.resource.data.invited == [] && request.resource.data.banned == []
+        && getAfter(fcpath(request.resource.data.code)).data.fund == id;
+      allow update: if signedIn() && okFund(request.resource.data) && request.resource.data.code == resource.data.code && (
+        // Owner/Admin: the plan
+        (resource.data.roles.get(me(), '') in ['Owner', 'Admin']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'quota', 'target', 'freq', 'updated']))
+        // a role change
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles', 'rt', 'updated'])
+          && request.resource.data.rt != me() && request.resource.data.rt in resource.data.members
+          && roleOk(resource.data, request.resource.data, resource.data.roles.get(me(), ''), request.resource.data.rt))
+        // kick: out of the fund and can't rejoin
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'roles', 'banned', 'rt', 'updated'])
+          && request.resource.data.rt != me() && request.resource.data.rt in resource.data.members
+          && canKickR(resource.data.roles.get(me(), ''), resource.data.roles.get(request.resource.data.rt, ''))
+          && request.resource.data.members == resource.data.members.removeAll([request.resource.data.rt])
+          && !(request.resource.data.rt in request.resource.data.roles)
+          && request.resource.data.roles.diff(resource.data.roles).affectedKeys().hasOnly([request.resource.data.rt])
+          && request.resource.data.banned == resource.data.banned.concat([request.resource.data.rt]))
+        // leave (the Owner hands over ownership or deletes instead)
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'roles', 'updated'])
+          && me() in resource.data.members && resource.data.roles.get(me(), '') != 'Owner'
+          && request.resource.data.members == resource.data.members.removeAll([me()])
+          && !(me() in request.resource.data.roles)
+          && request.resource.data.roles.diff(resource.data.roles).affectedKeys().hasOnly([me()]))
+        // join with an invite or the group code
+        || (!(me() in resource.data.members) && !(me() in resource.data.banned) && resource.data.members.size() < 50
+          && (me() in resource.data.invited
+            || (request.resource.data.get('jc', '') != '' && get(fcpath(request.resource.data.jc)).data.fund == id))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'roles', 'invited', 'jc', 'updated'])
+          && request.resource.data.members == resource.data.members.concat([me()])
+          && request.resource.data.roles.diff(resource.data.roles).affectedKeys().hasOnly([me()])
+          && request.resource.data.roles[me()] == 'Member'
+          && request.resource.data.invited == resource.data.invited.removeAll([me()]))
+        // Owner/Admin invite a friend, or take an invite back
+        || (resource.data.roles.get(me(), '') in ['Owner', 'Admin']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invited', 'rt', 'updated'])
+          && ((request.resource.data.invited == resource.data.invited.concat([request.resource.data.rt])
+              && isFriend(me(), request.resource.data.rt) && !(request.resource.data.rt in resource.data.members)
+              && !(request.resource.data.rt in resource.data.invited) && !(request.resource.data.rt in resource.data.banned))
+            || request.resource.data.invited == resource.data.invited.removeAll([request.resource.data.rt])))
+        // decline an invite
+        || (me() in resource.data.invited
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invited', 'updated'])
+          && request.resource.data.invited == resource.data.invited.removeAll([me()])));
+      allow delete: if signedIn() && resource.data.roles.get(me(), '') == 'Owner';
+
+      // Contributions: log your own; the Owner, Admins and the Treasurer can log for (and remove) anyone's
+      match /contribs/{cid} {
+        allow read: if signedIn() && me() in fundOf(id).members;
+        allow create: if signedIn() && me() in fundOf(id).members && request.resource.data.by == me()
+          && request.resource.data.uid in fundOf(id).members
+          && (request.resource.data.uid == me() || fundOf(id).roles.get(me(), '') in ['Owner', 'Admin', 'Treasurer'])
+          && request.resource.data.keys().hasOnly(['uid', 'by', 'amt', 'at', 'date', 'note'])
+          && request.resource.data.amt is number && request.resource.data.amt > 0 && request.resource.data.amt <= 1000000000
+          && request.resource.data.at is number
+          && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 80));
+        allow delete: if signedIn() && me() in fundOf(id).members
+          && ((resource.data.uid == me() && resource.data.by == me())
+            || fundOf(id).roles.get(me(), '') in ['Owner', 'Admin', 'Treasurer']);
+      }
+    }
+    // Group codes: look one up to join (no listing). name is shown before you join.
+    match /fundCodes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['fund', 'name'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && getAfter(fdpath(request.resource.data.fund)).data.roles.get(me(), '') == 'Owner'
+        && getAfter(fdpath(request.resource.data.fund)).data.code == code;
+      allow update: if signedIn() && request.resource.data.keys().hasOnly(['fund', 'name'])
+        && request.resource.data.fund == resource.data.fund
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && fundOf(resource.data.fund).roles.get(me(), '') in ['Owner', 'Admin'];
+      allow delete: if signedIn() && fundOf(resource.data.fund).roles.get(me(), '') == 'Owner';
     }
 
     // Reports: write-only for users, reviewed in the Firebase console

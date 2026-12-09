@@ -90,12 +90,13 @@ export function initSidebar(api) {
   // Widgets: the user picks which sections show (most people use only a few)
   const WIDGETS = { search: ['🔎', 'Search', 'Find any task'], today: ['✅', "Today's progress", 'How much of today is done'], stats: ['📊', 'This week', 'Your week at a glance'],
     cal: ['📅', 'Calendar', 'A small month calendar'], filter: ['🧹', 'Filter tasks', 'Show only some types or people'], up: ['⏰', 'Upcoming deadlines', 'The next 5 deadlines'],
-    cd: ['⏳', 'Countdowns', 'Days left until your events'], late: ['⚠️', 'Overdue', 'Tasks past their deadline'], timer: ['⏱', 'Focus timer', 'Pomodoro or a custom timer'], clock: ['🕒', 'Clock', 'The time here or anywhere, full screen too'],
+    cd: ['⏳', 'Countdowns', 'Days left until your events'], late: ['⚠️', 'Overdue', 'Tasks past their deadline'], timer: ['⏱', 'Focus timer', 'Pomodoro or a custom timer'], clock: ['🕒', 'Clock', 'The time here or anywhere, full screen too'], fin: ['🐷', 'Savings', 'Your funds and what’s left this month'],
     arch: ['🗄', 'Archive', 'Done tasks after 7 days'], friends: ['👥', 'Friends', "Show or hide friends' tasks"] };
   let wOn = load('doo.spw', null);
   if (!Array.isArray(wOn)) wOn = ['search', 'up', 'cd', 'timer', 'clock'];
   else if (!load('doo.spw.ck', false)) { if (!wOn.includes('clock')) wOn = [...wOn, 'clock']; keep('doo.spw', wOn); } // the new clock shows up once; remove it like any widget
   keep('doo.spw.ck', true);
+  if (!load('doo.spw.fn', false)) { if (!wOn.includes('fin')) wOn = [...wOn, 'fin']; keep('doo.spw', wOn); keep('doo.spw.fn', true); } // the new Savings widget shows up once
   function applyW() {
     $$('.sps', body).forEach(s => s.classList.toggle('off', !wOn.includes(s.dataset.s)));
     $('#wList').innerHTML = Object.entries(WIDGETS).map(([k, [i, t, d]]) => `<button type="button" class="w-row tog" role="switch" data-w="${k}" aria-checked="${wOn.includes(k)}"><span class="w-i" aria-hidden="true">${i}</span><span class="w-t"><b>${esc(t)}</b><small>${esc(d)}</small></span><i aria-hidden="true"></i></button>`).join('');

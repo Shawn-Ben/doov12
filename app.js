@@ -8,6 +8,7 @@ import { initCounters } from './counters.js';
 import { initTour } from './tour.js';
 import { initFolders } from './folders.js';
 import { initLove } from './love.js';
+import { initFinance } from './finance.js';
 import { pushState, enablePush, disablePush, refreshPush, notify, localNote } from './push.js';
 import {
   $, $$, TYPES, EVENTS, EVC, STATUS, STEMO, stText, MONTHS, DOW, PRI, PNAME, HEX, IMG, LONG, LONGW, SHORT,
@@ -24,7 +25,7 @@ const RELS = ['Friend', 'Sibling', 'Parent', 'Boyfriend', 'Girlfriend', 'Relativ
 const NUDGES = ['Did you finish it? 👀', 'You got this! 💪', "Let's study together 📚", "Don't forget the deadline ⏰", 'Good luck! 🍀'];
 const QUIET = ['dnd', 'sleeping']; // statuses that hold nudges and pop-ups
 const PAGE = 12, DPAGE = 6, FPAGE = 8, MAXF = 7, ARCH_DAYS = 7;
-let folders = null, love = null; // Portfolio + Love pages (set up after the api exists)
+let folders = null, love = null, fin = null; // Portfolio, Love and Finance pages (set up after the api exists)
 const F0 = { types: [], pri: [], from: '', to: '', state: 'all', src: [] };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -61,7 +62,7 @@ function pool(withArch = false) {
 }
 const archived = () => pool(true).filter(o => o.src !== 'fr' && o.t.archived);
 // The calendar also shows class times from Course folders (only when the folder has "Show on my calendar" on)
-const calPool = () => [...pool().filter(fPass), ...(folders?.classes() || [])];
+const calPool = () => [...pool().filter(fPass), ...(folders?.classes() || []), ...(fin?.dues() || [])];
 const keyOf = o => `${o.src}:${o.fid || ''}:${o.t.id}`;
 const byKey = k => pool(true).find(o => keyOf(o) === k);
 const byId = id => pool(true).find(o => o.t.id === id);
@@ -138,8 +139,9 @@ const waitFor = (fn, ms = 4000) => new Promise(res => { const t0 = Date.now(); (
 function setSec(sec) {
   S.sec = sec; saveUI();
   $$('.sec').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === sec));
-  for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love']) $('#' + s).hidden = sec !== s;
+  for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love', 'finance']) $('#' + s).hidden = sec !== s;
   if (sec !== 'portfolio') folders?.reset();
+  if (sec !== 'finance') fin?.reset();
   scrollTo(0, 0);
   render();
 }
@@ -203,7 +205,8 @@ function render() {
   const on = fOn();
   $('#fDot').hidden = !on; $('#fBar').hidden = !on; $('#fBarC').hidden = !on;
   if (S.sec === 'tasks') renderTasks(); else if (S.sec === 'calendar') renderCal(); else if (S.sec === 'friends') renderFriends();
-  else if (S.sec === 'portfolio') folders?.render(); else love?.render();
+  else if (S.sec === 'portfolio') folders?.render(); else if (S.sec === 'finance') fin?.render(); else love?.render();
+  fin?.widget();
   if (S.sec !== 'love') love?.render(); // keeps the partner's page listener in step even when the page is closed
   sb.render();
 }
@@ -374,6 +377,7 @@ const repLabel = t => {
 const mins = m => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim() : m + ' min');
 const fsize = n => (n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
 function dcard({ o, d, done }) {
+  if (o.src === 'fin') return fin.dcard(o); // a fund payment day or goal date: read only
   if (o.src === 'cls') { // a class time from a Course folder: read only
     const f = folders.byId(o.fd);
     return `<article class="dcard cls"><h3>📚 ${esc(o.t.name)}</h3>${folders.badge({ folder: o.fd })}<p>Class: ${fmtTime(o.t.time)} – ${fmtTime(o.t.clsTo)}</p>`
@@ -1104,6 +1108,7 @@ $('#detList').addEventListener('click', async e => {
   }
 });
 $('#detList').addEventListener('click', e => { const b = e.target.closest('[data-fopen]'); if (!b) return; close(detDlg); setSec('portfolio'); folders.openId(b.dataset.fopen); });
+$('#detList').addEventListener('click', e => { const b = e.target.closest('[data-finopen]'); if (!b) return; close(detDlg); setSec('finance'); fin.openId(b.dataset.finopen); });
 $('#detAdd').onclick = () => { const k = ymd(S.det.date); close(detDlg); setTimeout(() => openForm(null, k), 170); };
 $('#goTasks').onclick = () => { const d = S.det?.date; close(detDlg); if (d) goDay(d); };
 swipe($('#calendar'), d => plan.dragging() || calShift(d));
@@ -1193,7 +1198,7 @@ $('#rlBtn').onclick = async () => {
 
 // Bottom bar: pick which buttons it holds and their order (the + button). Pages first; shortcuts open things directly.
 const NAVS = {
-  calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'],
+  calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'], finance: ['Finance', 'i-coin'],
   add: ['New task', 'i-plus', () => openForm()], timer: ['Focus timer', 'i-clock', () => $('#tmFsGo').click()],
   search: ['Search', 'i-search', () => { $('#logoBtn').click(); setTimeout(() => $('#spQ')?.focus(), 300); }], side: ['Sidebar', 'i-menu', () => $('#logoBtn').click()],
 };
@@ -1906,6 +1911,7 @@ async function handleOpen(o = opening) {
   }
   if (o.open === 'friends' || o.open === 'nudges') { setSec('friends'); return popups(); }
   if (o.open === 'today') return goDay(T.today);
+  if (o.open === 'finance') { setSec('finance'); return fin?.openId(o.id || null); }
   if (o.open === 'session') return people.checkSessions(o.id);
   if ((o.open === 'task' || o.open === 'comments') && o.id) {
     const x = await waitFor(() => byId(o.id)); if (!x) return toast("That task isn't here anymore.");
@@ -1933,6 +1939,7 @@ function remind() {
     }
   }
   keep('doo.rem', [...sent].slice(-100));
+  fin?.remind();
 }
 // Done tasks move to the Archive 7 days after they were finished
 let archiving = false;
@@ -1971,6 +1978,7 @@ const people = initPeople(api);
 const counters = initCounters(api);
 folders = initFolders(api);
 love = initLove(api);
+fin = initFinance(api);
 
 // Boot
 { let b = null; try { b = localStorage.getItem('doo.bg'); } catch {} document.documentElement.dataset.bg = b ?? (ANIM.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'none'); }
@@ -1992,6 +2000,7 @@ social.subscribe(st => {
   $('#reqN').hidden = !n; $('#reqN').textContent = n;
   const lv = st ? (st.love || []).filter(p => p.by !== S.user?.uid && !p.ok?.[S.user?.uid]).length : 0; // partner invites waiting
   $('#lvN').hidden = !lv; $('#lvN').textContent = lv;
+  const fv = fin?.badge() || 0; $('#finN').hidden = !fv; $('#finN').textContent = fv; // fund invites waiting
   renderNav();
   render(); if (S.det && detDlg.open) renderDet();
   people.onSocial(); counters.onSocial();

@@ -105,6 +105,7 @@
   <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3.3 2 2 3.3l3.2 3.2C3.4 7.9 2.2 9.9 1.5 12c1.2 2.8 5 7 10.5 7 1.9 0 3.6-.5 5-1.3l3.7 3.7 1.3-1.3L3.3 2zM12 16.5A4.5 4.5 0 0 1 7.5 12c0-.8.2-1.5.5-2.1l1.7 1.7V12a2.3 2.3 0 0 0 2.3 2.3h.4l1.7 1.7c-.6.3-1.3.5-2.1.5zm10.5-4.5C21.3 9.2 17.5 5 12 5c-1.3 0-2.6.2-3.7.7l2 2a4.5 4.5 0 0 1 6 6l2.8 2.8c1.6-1.3 2.8-2.9 3.4-4.5z"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></symbol>
   <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><path d="M21 18v1c0 1.1-.9 2-2 2H5a2 2 0 0 1-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9zm-9-2h10V8H12v8zm4-2.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></symbol>
   <symbol id="i-cake" viewBox="0 0 24 24"><path d="M12 6a2 2 0 0 0 2-2c0-.38-.1-.73-.29-1.03L12 0l-1.71 2.97A2 2 0 0 0 12 6zm6 3h-5V7h-2v2H6a3 3 0 0 0-3 3v1.54A1.96 1.96 0 0 0 6.34 14.9l2.14-2.13 2.14 2.13c.74.74 2.02.74 2.76 0l2.14-2.13 2.14 2.13A1.96 1.96 0 0 0 21 13.54V12a3 3 0 0 0-3-3zm-1 7.1-1.14-1.14L12 18.83l-3.86-3.87L7 16.1V21h10v-4.9z"/></symbol>
 </svg>
 
@@ -222,6 +223,10 @@
       <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Overdue <b class="num red" id="lateN"></b><svg><use href="#i-chev"/></svg></button></div>
       <div class="sps-b"><div class="sp-list" id="spLate"></div></div>
     </section>
+    <section class="sps" data-s="fin">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Savings<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b"><div class="fin-w" id="finW"></div></div>
+    </section>
     <section class="sps" data-s="timer">
       <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Focus timer<svg><use href="#i-chev"/></svg></button></div>
       <div class="sps-b">
@@ -333,6 +338,7 @@
   </section>
   <section id="portfolio" class="view pf" hidden></section>
   <section id="love" class="view lv" hidden></section>
+  <section id="finance" class="view fin" hidden></section>
 </main>
 
 <nav class="bnav" role="tablist" aria-label="Sections">
@@ -341,6 +347,7 @@
   <button class="sec" role="tab" data-sec="portfolio" aria-label="Portfolio" title="Portfolio"><svg><use href="#i-book"/></svg></button>
   <button class="sec" role="tab" data-sec="friends" aria-label="Friends" title="Friends"><svg><use href="#i-users"/></svg><b class="dotn" id="reqN" hidden></b></button>
   <button class="sec" role="tab" data-sec="love" aria-label="Love" title="Love"><svg><use href="#i-hearts"/></svg><b class="dotn" id="lvN" hidden></b></button>
+  <button class="sec" role="tab" data-sec="finance" aria-label="Finance" title="Finance"><svg><use href="#i-coin"/></svg><b class="dotn" id="finN" hidden></b></button>
   <button class="nadd" id="navAdd" type="button" aria-label="Customize the bottom bar" title="Customize"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
   <div class="npins" id="nPins" hidden></div>
   <button class="nmin" id="navMin" type="button" aria-label="Minimize navigation bar" aria-expanded="true" title="Minimize"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
@@ -421,6 +428,110 @@
     <h3 class="nv-h">Add a button</h3>
     <div class="nv-add" id="navAvail"></div>
     <button type="button" class="link plain" id="navReset">Reset to default</button>
+  </div>
+</dialog>
+
+<!-- Finance -->
+<dialog class="dlg small2" id="fnFundDlg" aria-labelledby="fnFundT">
+  <form class="dlg-body" id="fnFundForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="fnFundT">New sinking fund</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <label class="lbl" for="fnName">Name</label>
+    <input class="f" id="fnName" maxlength="40" placeholder="e.g. Siargao 2027, New laptop">
+    <label class="lbl" for="fnQuota">Goal amount <small>(the whole group's total)</small></label>
+    <span class="fin-money"><span id="fnCur1" aria-hidden="true">₱</span><input class="f" id="fnQuota" type="number" inputmode="decimal" min="1" step="0.01" placeholder="e.g. 12000"></span>
+    <span class="lbl">How often you pay in</span>
+    <div class="seg" id="fnFreq" role="group" aria-label="How often"><button type="button" data-v="Weekly">Weekly</button><button type="button" data-v="Monthly">Monthly</button></div>
+    <div class="fin-2">
+      <div><label class="lbl" for="fnStart">First payment</label><input class="f" id="fnStart" type="date"><small class="hint" id="fnStartH" hidden>Can't change after it starts</small></div>
+      <div><label class="lbl" for="fnTarget">Goal date</label><input class="f" id="fnTarget" type="date"></div>
+    </div>
+    <p class="fin-prev" id="fnPrev" aria-live="polite"></p>
+    <p class="err" role="alert" id="fnFundErr"></p>
+    <div class="dlg-actions"><button class="btn" type="submit" id="fnFundOk">Create fund</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="fnJoinDlg" aria-labelledby="fnJoinT">
+  <form class="dlg-body" id="fnJoinForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="fnJoinT">Enter group code</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <input class="f fin-codein" id="fnCode" maxlength="8" placeholder="B7WX4Q" autocapitalize="characters" spellcheck="false" aria-label="Group code">
+    <p class="hint">Ask the person who made the fund for its 6-letter code. It's on the fund's page.</p>
+    <p class="err" role="alert" id="fnJoinErr"></p>
+    <div class="dlg-actions"><button class="btn" type="submit" id="fnJoinOk">Find fund</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="fnAddDlg" aria-labelledby="fnAddT">
+  <form class="dlg-body" id="fnAddForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="fnAddT">Add contribution</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="fin-dsub" id="fnAddSub"></p>
+    <div id="fnForW" hidden><label class="lbl" for="fnFor">For</label><select class="f" id="fnFor"></select></div>
+    <label class="lbl" for="fnAmt">Amount</label>
+    <span class="fin-money"><span id="fnCur2" aria-hidden="true">₱</span><input class="f" id="fnAmt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0"></span>
+    <div class="fin-quick" id="fnQuick"></div>
+    <input class="f" id="fnNote" maxlength="80" placeholder="Note (optional), e.g. GCash" aria-label="Note">
+    <button type="button" class="w-row tog" role="switch" id="fnAlso" aria-checked="true"><span class="w-t"><b>Count it in my budget</b><small>Adds it to this month's spending as 🐷 Savings</small></span><i aria-hidden="true"></i></button>
+    <p class="err" role="alert" id="fnAddErr"></p>
+    <div class="dlg-actions"><button class="btn" type="submit" id="fnAddOk">Add</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="fnHistDlg" aria-labelledby="fnHistT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="fnHistT">Contributions</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="fin-dsub" id="fnHistSub"></p>
+    <ul class="fin-rows fin-dl" id="fnHist"></ul>
+  </div>
+</dialog>
+
+<dialog class="dlg mid" id="fnMemDlg" aria-labelledby="fnMemT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="fnMemT">Members</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="fin-dsub" id="fnMemSub"></p>
+    <ul class="fin-rows fin-dl" id="fnMem"></ul>
+    <div id="fnInvW" hidden>
+      <h3 class="fin-dh">Invite friends</h3>
+      <ul class="fin-rows fin-dl" id="fnInv"></ul>
+      <h3 class="fin-dh">Or share the group code</h3>
+      <button type="button" class="fin-bigcode plain" id="fnMemCopy" aria-label="Copy the group code"><b id="fnMemCode"></b><small><svg aria-hidden="true"><use href="#i-copy"/></svg>Tap to copy</small></button>
+      <p class="hint">Anyone with the code can join, even if they aren't your friend on Bukas yet. People you remove can't rejoin.</p>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="fnEntDlg" aria-labelledby="fnEntT">
+  <form class="dlg-body" id="fnEntForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="fnEntT">Money out</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="seg" id="fnKind" role="group" aria-label="Kind"><button type="button" data-v="out">− Expense</button><button type="button" data-v="in">+ Income</button></div>
+    <label class="lbl" for="fnEAmt">Amount</label>
+    <span class="fin-money"><span id="fnCur3" aria-hidden="true">₱</span><input class="f" id="fnEAmt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0"></span>
+    <span class="lbl">Category</span>
+    <div class="fin-cats" id="fnCats" role="group" aria-label="Category"></div>
+    <input class="f" id="fnENote" maxlength="80" placeholder="What was it? (optional)" aria-label="Note">
+    <label class="lbl" for="fnEDate">Date</label>
+    <input class="f" id="fnEDate" type="date">
+    <p class="hint" id="fnEntFc" hidden>This came from a fund contribution. Changing it here only changes your budget.</p>
+    <p class="err" role="alert" id="fnEntErr"></p>
+    <div class="dlg-actions"><button class="btn danger" type="button" id="fnEntDel" hidden>Delete</button><button class="btn" type="submit" id="fnEntOk">Add expense</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="fnLimDlg" aria-labelledby="fnLimT">
+  <form class="dlg-body" id="fnLimForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="fnLimT">Monthly limits</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="hint">A cap per category, each month. Leave one empty for no limit. You get a heads-up at 80%.</p>
+    <div class="fin-lrows" id="fnLims"></div>
+    <div class="dlg-actions"><button class="btn" type="submit">Save limits</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="fnSetDlg" aria-labelledby="fnSetT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="fnSetT">Finance settings</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <label class="lbl" for="fnCurSel">Currency</label>
+    <select class="f" id="fnCurSel"></select>
+    <p class="hint">For your budget and new funds. A group fund keeps the currency it was made with.</p>
+    <button type="button" class="w-row tog" role="switch" id="fnFcSw" aria-checked="true"><span class="w-t"><b>Fund contributions count as spending</b><small>What you put into a fund shows in your budget as 🐷 Savings</small></span><i aria-hidden="true"></i></button>
   </div>
 </dialog>
 
