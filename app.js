@@ -9,12 +9,15 @@ import { initTour } from './tour.js';
 import { initFolders } from './folders.js';
 import { initLove } from './love.js';
 import { initFinance } from './finance.js';
+import { initDrag } from './drag.js';
 import { pushState, enablePush, disablePush, refreshPush, notify, localNote } from './push.js';
 import {
   $, $$, TYPES, EVENTS, EVC, STATUS, STEMO, stText, MONTHS, DOW, PRI, PNAME, HEX, IMG, LONG, LONGW, SHORT,
   esc, low, mid, parse, ymd, addD, diff, fmt, fmtTime, newId, weekOf, T, repeats, occs, doneAt, pick, prio,
   tone, evColor, label, catOf, catsFrom, dueText, av, avS, bdayIn, asMine, doneState, safeUrl, hostOf, DURS, durText, markable,
- ask, classNow } from './util.js';
+ ask, classNow, spanAt, spanList, spanText, occKey, oneSpan } from './util.js';
+import { miniCal } from './minical.js';
+import { initTypes } from './types.js';
 
 // Constants
 const PLURAL = { Activity: 'activities', Homework: 'homework', Quiz: 'quizzes', Study: 'study sessions', Defence: 'defences', Personal: 'personal tasks' };
@@ -35,11 +38,11 @@ const ui = load('doo.ui', {});
 const S = {
   sec: ['calendar', 'friends', 'portfolio', 'love'].includes(ui.sec) ? ui.sec : 'tasks', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
   sort: ui.sort === 'asc' ? 'asc' : 'desc', tview: !!ui.tview, wk: 0, dd: T.today,
-  nmin: !!ui.nmin, hmin: !!ui.hmin, cview: ['week', 'year'].includes(ui.cview) ? ui.cview : 'month', cw: weekOf(T.today)[0],
+  nmin: !!ui.nmin, hmin: !!ui.hmin, ctg: !!ui.ctg, cview: ['week', 'year'].includes(ui.cview) ? ui.cview : 'month', cw: weekOf(T.today)[0],
   y: T.today.getFullYear(), m: T.today.getMonth(), yy: T.today.getFullYear(), cy: T.today.getFullYear(), cm: T.today.getMonth(),
   page: 1, fpage: 1, tasks: [], soc: null, edit: null, det: null, user: null, fr: null, flt: { ...F0, ...load('doo.flt', {}) },
 };
-const saveUI = () => keep('doo.ui', { sec: S.sec, range: S.range, sort: S.sort, tview: S.tview, cview: S.cview, nmin: S.nmin, hmin: S.hmin });
+const saveUI = () => keep('doo.ui', { sec: S.sec, range: S.range, sort: S.sort, tview: S.tview, cview: S.cview, ctg: S.ctg, nmin: S.nmin, hmin: S.hmin });
 
 const grid = $('#grid'), cal = $('#calGrid'), form = $('#itemForm'), F = form.elements;
 const itemDlg = $('#itemDlg'), detDlg = $('#detDlg'), frDlg = $('#frDlg'), fltDlg = $('#fltDlg'), picDlg = $('#picDlg'), pwDlg = $('#pwDlg'), unDlg = $('#unDlg');
@@ -215,7 +218,8 @@ function render() {
 function card(x, i, prev) {
   const t = x.t, k = tone(t), who = x.src !== 'own' ? S.soc?.profiles.get(x.fid) : null, g = x.done ? 0 : x.p;
   const extra = x.src === 'sh' ? progText(x) : ''; // the friend's name is in the pill now
-  const due = dueText(x.d, x.n) + (t.time ? ', ' + fmtTime(t.time) : '');
+  const sp = x.d && spanAt(t, x.d), long = sp && sp.e > sp.f; // a multi-day task shows its days
+  const due = (long ? spanText(sp) : dueText(x.d, x.n)) + (t.time ? ', ' + fmtTime(t.time) : '');
   const subs = t.subs?.length ? ` · ☑ ${t.subs.filter(s => s.done).length}/${t.subs.length}` : '';
   const sw = x.src !== 'fr' && markable(t) ? ` data-sw aria-description="Swipe right to mark ${x.done ? 'not done' : 'done'}"` : '';
   // Friend's task: their avatar + name in a pill, so it's obvious where it came from
@@ -254,6 +258,10 @@ function renderTasks(dir) {
   grid.hidden = tg; $('#tgWrap').hidden = !tg;
   $('#empty').hidden = list.length > 0;
   $('#empty').textContent = fOn() ? 'No tasks match your filters.' : 'Nothing to do here. Tap + to add an item.';
+  $('#tgTip').hidden = !list.length;
+  $('#tgTip').textContent = tg
+    ? `Tip: drag a task to move it, or drag its top or bottom edge to change the time.${S.range === 'day' ? ' Drop it on a day in the strip below to change the day.' : ''} On a phone, press and hold it first. Keyboard: Shift + arrow keys.`
+    : 'Tip: drag a card onto a day to move it (on a phone, press and hold it first). Keyboard: Shift + ← or →.';
   if (tg) { $('#pager').hidden = true; plan.renderGrid(list, a, b); if (dir) slide($('#tg'), dir); return; }
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   S.page = Math.min(S.page, pages);
@@ -286,9 +294,27 @@ function cmpMark(cmp, d) {
   const me = cmp.me.has(d.getDate()), them = cmp.them.has(d.getDate());
   return [me && them ? ' c-both' : me ? ' c-me' : them ? ' c-them' : ' c-free', them ? `<span class="c-av">${av(cmp.p, 'mini')}</span>` : '', !me && !them];
 }
+const calTG = () => S.cview === 'week' && S.ctg; // Calendar week as a time grid
+const CAL_TIPS = {
+  grid: 'Tip: drag a task to move it, or drag its top or bottom edge to change the time. On a phone, press and hold it first. Keyboard: Shift + arrow keys.',
+  week: 'Tip: drag a task to another day, or press and hold a day and drag it to move all its tasks.',
+  day: 'Tip: press and hold a day, then drag it to another day to move its tasks.',
+};
 function renderCal(dir) {
   syncPicks();
-  cal.className = 'cal-grid cv-' + S.cview; $('#calendar').dataset.cv = S.cview;
+  const tg = calTG(); $('#calendar').dataset.cv = S.cview;
+  $('#ctgBtn').hidden = S.cview !== 'week';
+  $('#ctgBtn span').textContent = tg ? 'Day list' : 'Time grid'; $('#ctgBtn').setAttribute('aria-pressed', String(tg));
+  cal.hidden = tg; $('#ctgWrap').hidden = !tg; $('#calendar').classList.toggle('ctg-on', tg);
+  $('#calTip').textContent = CAL_TIPS[tg ? 'grid' : S.cview === 'week' ? 'week' : 'day'];
+  if (tg) {
+    const a = S.cw, b = addD(a, 6);
+    const list = calPool().map(o => { const d = pick(o.t, a, b).d; return { ...o, d, p: prio(o.t, d) }; }).filter(x => !S.flt.pri.length || S.flt.pri.includes(x.p));
+    plan.renderGrid(list, a, b, $('#ctg'));
+    if (dir) slide($('#ctg'), dir);
+    return;
+  }
+  cal.className = 'cal-grid cv-' + S.cview;
   if (S.cview === 'year') renderYear(); else if (S.cview === 'week') renderWeek(); else renderMonth();
   if (dir) slide(cal, dir);
 }
@@ -316,7 +342,7 @@ function renderWeek() {
     const list = (c?.list || []).sort((x, y) => x.p - y.p || (x.o.t.time || '~').localeCompare(y.o.t.time || '~') || x.o.t.name.localeCompare(y.o.t.name));
     const chips = list.slice(0, 8).map(({ o, p }) => {
       const tn = tone(o.t);
-      return `<span class="wkc p${p}${tn ? ' t-' + tn : ''}${o.src === 'fr' ? ' src-fr' : ''}"${tn === 'ev-custom' ? ` style="--evc:${evColor(o.t)}"` : ''}>${o.t.time ? `<small>${fmtTime(o.t.time)}</small> ` : ''}${esc(o.t.name)}</span>`;
+      return `<span class="wkc p${p}${tn ? ' t-' + tn : ''}${o.src === 'fr' ? ' src-fr' : ''}${api.drag.why(o, true) ? '' : ' mv'}" data-k="${esc(keyOf(o))}"${tn === 'ev-custom' ? ` style="--evc:${evColor(o.t)}"` : ''}>${o.t.time ? `<small>${fmtTime(o.t.time)}</small> ` : ''}${esc(o.t.name)}</span>`;
     }).join('') + (list.length > 8 ? `<span class="wkm">+${list.length - 8} more</span>` : '');
     const [cc, ca, free] = cmpMark(cmp, d);
     h += `<button class="day wk${+d === +T.today ? ' today' : ''}${i === 0 || i === 6 ? ' we' : ''}${cc}" data-d="${d.getDate()}" data-date="${k}" aria-label="${fmt(d, LONGW)}${list.length ? `, ${list.length} item${list.length > 1 ? 's' : ''}` : ''}${free ? ', both free' : ''}">`
@@ -369,6 +395,11 @@ function renderDet() {
 }
 const repLabel = t => {
   const r = t.repeat || 'never';
+  if (r === 'dates') { // picked dates and multi-day spans
+    const l = spanList(t), days = s => Math.round((parse(s.e) - parse(s.f)) / 864e5) + 1;
+    if (l.length === 1) return l[0].e > l[0].f ? `${spanText(l[0])} (${days(l[0])} days)` : 'Once, ' + spanText(l[0]);
+    return `${l.length} picked dates: ` + l.slice(0, 4).map(spanText).join(', ') + (l.length > 4 ? '…' : '');
+  }
   let s = r === 'custom' ? `Every ${t.every || 1} day${(t.every || 1) > 1 ? 's' : ''}`
     : r === 'days' ? 'Every ' + ([...(t.days || [])].sort().map(i => DOW[i]).join(', ') || 'week') : RLBL[r] || 'Never';
   if (r !== 'never' && t.until) s += ' · stops ' + fmt(parse(t.until), SHORT);
@@ -433,14 +464,16 @@ async function saveTask(o, patch) {
 // Done state: own tasks in the task, Set tasks per member in mdone[uid]
 let pend = null;
 function askDone(o, occ) {
+  if (occ && repeats(o.t)) occ = occKey(o.t, parse(occ)); // a multi-day task is checked off once, under its first day
   const done = doneAt(o.t, occ ? parse(occ) : null);
   if (done) return setDone(o, occ, false);
-  if (!repeats(o.t)) return setDone(o, occ, true);
+  if (!repeats(o.t) || oneSpan(o.t)) return setDone(o, occ, true);
   pend = { o, occ }; $('#doneSub').textContent = `${o.t.name} · ${fmt(parse(occ), SHORT)}`; show(doneDlg);
 }
 doneDlg.addEventListener('click', e => { const b = e.target.closest('[data-done]'); if (b && pend) { setDone(pend.o, pend.occ, true, b.dataset.done); pend = null; close(doneDlg); } });
 async function setDone(o, occ, val, scope) {
   const t = { ...o.t };
+  if (occ && repeats(t)) occ = occKey(t, parse(occ));
   if (!repeats(t)) { t.done = val; t.doneTs = val ? Date.now() : 0; if (!val) t.archived = false; }
   else if (val) {
     if (scope === 'future') t.doneFrom = t.doneFrom && t.doneFrom < occ ? t.doneFrom : occ;
@@ -448,7 +481,7 @@ async function setDone(o, occ, val, scope) {
   } else {
     t.doneOn = (t.doneOn || []).filter(x => x !== occ);
     if (t.doneFrom && occ >= t.doneFrom) {
-      const kept = occs(t, parse(t.doneFrom), addD(parse(occ), -1)).map(ymd);
+      const kept = occs(t, parse(t.doneFrom), addD(parse(occ), -1)).map(d => occKey(t, d));
       t.doneOn = [...new Set([...t.doneOn, ...kept])]; t.doneFrom = ymd(addD(parse(occ), 1));
     }
   }
@@ -505,17 +538,20 @@ async function delTask(o) {
 }
 
 // Add / edit form
-const setDue = picker(F.due, 'date'), setTime = picker(F.time, 'time'), setUntil = picker(F.until, 'date');
+const setDue = picker(F.due, 'date'), setTime = picker(F.time, 'time');
 let tyCol = EVC[0], shareSel = new Set(), subEd = [], fileEd = { keep: [], add: [] };
 const syncPri = () => { $('#escRow').hidden = !(PRI[F.priority.value] > 1); };
 F.priority.addEventListener('change', syncPri);
 F.dur.innerHTML = '<option value="">Duration: none</option>' + DURS.map(m => `<option value="${m}">Takes ${durText(m)}</option>`).join('');
 $('#tyPal').innerHTML = EVC.map(c => `<button type="button" role="radio" class="sw" data-c="${c}" style="--sw:${c}" aria-label="Color ${c}"></button>`).join('');
 $('#dayPick').innerHTML = DOW.map((d, i) => `<button type="button" class="chip" data-dw="${i}" aria-pressed="false">${d}</button>`).join('');
-function typeOptions(extra) {
+// cur: the value the task already has (a hidden built-in still shows for a task that uses it)
+function typeOptions(extra, cur = '') {
   const saved = [...store.types]; if (extra && !saved.some(c => low(c.name) === low(extra.name))) saved.push(extra);
+  const hid = new Set(store.prefs.hideTypes || []), on = (name, v) => !hid.has(name) || v === cur;
   F.type.innerHTML = '<option value="" disabled hidden>Type of task</option>'
-    + TYPES.map(x => `<option>${x}</option>`).join('') + '<option value="__b">Birthday</option><option value="__h">Holiday</option>'
+    + TYPES.filter(x => on(x, x)).map(x => `<option>${x}</option>`).join('')
+    + (on('Birthday', '__b') ? '<option value="__b">Birthday</option>' : '') + (on('Holiday', '__h') ? '<option value="__h">Holiday</option>' : '')
     + saved.map(c => `<option value="c:${esc(c.name)}">${esc(c.name)}</option>`).join('') + '<option value="__c">Custom…</option>';
 }
 const savedType = name => store.types.find(c => low(c.name) === low(name));
@@ -534,18 +570,57 @@ F.type.addEventListener('change', () => {
   syncType(); if (v === '__c') F.typeC.focus();
 });
 $('#tyPal').addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) { tyCol = b.dataset.c; syncType(); } });
+// Same choices as in the Task types window: move its tasks to a built-in type, or keep the label on them
 $('#tyForget').onclick = () => {
-  const n = F.type.value.slice(2); store.setTypes(store.types.filter(c => low(c.name) !== low(n)));
-  typeOptions(); F.type.value = ''; syncType(); toast(`Removed "${n}" from your types`);
+  const n = F.type.value.slice(2);
+  types.remove(n, () => { typeOptions(null, F.type.value); if (![...F.type.options].some(x => x.value === 'c:' + n)) F.type.value = ''; syncType(); });
 };
+
+// Repeat: the mini calendar previews the repeats (tap a day = the last one) or, for Pick dates, holds the picked days
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const ruleNow = () => ({ due: ISO.test(F.due.value) ? F.due.value : '', repeat: F.repeat.value, every: +F.every.value || 1, days: $$('#dayPick [aria-pressed=true]').map(b => +b.dataset.dw) });
+// Dots on the mini calendar: your tasks and Set tasks on those days (not the one being edited)
+function calMarks(a, b) {
+  const m = new Map(), id = S.edit?.t?.id;
+  for (const o of pool()) {
+    if (o.src === 'fr' || o.t.id === id) continue;
+    for (const d of occs(o.t, a, b, 31)) { const k = ymd(d); if (!m.has(k)) m.set(k, []); m.get(k).push(o.t.name); }
+  }
+  return m;
+}
+const mc = miniCal($('#mcal'), {
+  marks: calMarks,
+  onPick() {
+    $('#mcal').classList.remove('bad'); $('#repHint').hidden = true;
+    if (F.repeat.value === 'dates') { const f = mc.first(); if (f && f !== F.due.value) setDue(f); F.until.value = mc.last(); }
+    else F.until.value = mc.until();
+  },
+});
 function syncRepeat() {
   const r = F.repeat.value;
-  F.every.hidden = r !== 'custom'; $('#dayPick').hidden = r !== 'days'; F.until.hidden = r === 'never';
-  if (r === 'days' && !$('#dayPick [aria-pressed=true]')) { const d = /^\d{4}-\d{2}-\d{2}$/.test(F.due.value) ? parse(F.due.value).getDay() : T.today.getDay(); $(`#dayPick [data-dw="${d}"]`).setAttribute('aria-pressed', 'true'); }
-  $('#repHint').hidden = true;
+  F.every.hidden = r !== 'custom'; $('#dayPick').hidden = r !== 'days'; $('#mcal').hidden = r === 'never';
+  if (r === 'days' && !$('#dayPick [aria-pressed=true]')) { const d = ISO.test(F.due.value) ? parse(F.due.value).getDay() : T.today.getDay(); $(`#dayPick [data-dw="${d}"]`).setAttribute('aria-pressed', 'true'); }
+  $('#repHint').hidden = true; $('#mcal').classList.remove('bad');
+  if (r === 'dates') {
+    // Switching to Pick dates starts from the deadline
+    if (!mc.dates().length && ISO.test(F.due.value)) mc.set({ mode: 'dates', dates: [F.due.value] });
+    else mc.set({ mode: 'dates' });
+    F.until.value = mc.last();
+  } else if (r !== 'never') {
+    if (F.until.value && ISO.test(F.due.value) && F.until.value < F.due.value) F.until.value = '';
+    mc.set({ mode: 'rule', rule: ruleNow(), until: F.until.value });
+  }
 }
 F.repeat.addEventListener('change', syncRepeat);
-$('#dayPick').addEventListener('click', e => { const b = e.target.closest('[data-dw]'); if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); });
+$('#dayPick').addEventListener('click', e => { const b = e.target.closest('[data-dw]'); if (!b) return; b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); if (!$('#mcal').hidden) mc.set({ rule: ruleNow() }); });
+F.every.addEventListener('input', () => { if (F.repeat.value === 'custom') mc.set({ rule: ruleNow() }); });
+// A new deadline moves the calendar's preview (a Pick dates task with nothing picked yet starts there)
+F.due.addEventListener('change', () => {
+  const r = F.repeat.value; if (r === 'never') return;
+  if (r === 'dates') { if (!mc.dates().length && ISO.test(F.due.value)) { mc.set({ dates: [F.due.value], at: F.due.value }); F.until.value = mc.last(); } return; }
+  if (F.until.value && ISO.test(F.due.value) && F.until.value < F.due.value) F.until.value = '';
+  mc.set({ rule: ruleNow(), until: F.until.value, ...(ISO.test(F.due.value) ? { at: F.due.value } : {}) });
+});
 form.addEventListener('input', e => e.target.classList?.remove('bad'));
 // Share picker: circles select their members
 const circles = () => (store.prefs.circles || []).map(c => ({ ...c, members: (c.members || []).filter(isFriend) })).filter(c => c.members.length);
@@ -628,14 +703,24 @@ function openForm(o = null, date = '', opts = {}) {
     const n = v.event === 'custom' ? v.eventName || v.type : v.type;
     tyCol = HEX.test(v.eventColor) ? v.eventColor : savedType(n)?.color || EVC[0]; extra = { name: n, color: tyCol }; tv = 'c:' + n;
   }
-  typeOptions(extra); F.type.value = tv; F.typeC.value = '';
+  typeOptions(extra, tv); F.type.value = tv; F.typeC.value = '';
   F.name.value = v.name; F.location.value = v.location || '';
   F.priority.value = v.priority || ''; F.escalate.checked = !!v.escalate; syncPri();
+  // "Every N days" is gone from the menu; a task that already uses it keeps it (shown only for that task)
+  F.repeat.querySelector('[data-legacy]')?.remove();
+  if (v.repeat === 'custom') { const op = new Option('Repeat: Every N days', 'custom'); op.dataset.legacy = '1'; F.repeat.add(op); }
   F.repeat.value = REP_OK.includes(v.repeat) ? v.repeat : 'never'; F.every.value = v.every || ''; F.notes.value = v.notes || '';
-  F.dur.value = DURS.includes(+v.dur) ? String(v.dur) : ''; F.links.value = (v.links || []).join('\n');
+  // A length set by stretching the task on the time grid (like 75 min) gets its own option so saving keeps it
+  F.dur.querySelector('[data-own]')?.remove();
+  if (+v.dur > 0 && !DURS.includes(+v.dur)) {
+    const op = new Option(`Takes ${durText(+v.dur)}`, String(+v.dur)); op.dataset.own = '1';
+    F.dur.insertBefore(op, [...F.dur.options].find(x => +x.value > +v.dur) || null);
+  }
+  F.dur.value = +v.dur > 0 ? String(+v.dur) : ''; F.links.value = (v.links || []).join('\n');
   F.markable.checked = markable(v);
   $$('#dayPick [data-dw]').forEach(b => b.setAttribute('aria-pressed', String((v.days || []).includes(+b.dataset.dw))));
-  setDue(t ? t.due || '' : v.due || date); setTime(v.time || ''); setUntil(v.until || '');
+  setDue(t ? t.due || '' : v.due || date); setTime(v.time || ''); F.until.value = v.until || '';
+  mc.set({ mode: v.repeat === 'dates' ? 'dates' : 'rule', dates: v.repeat === 'dates' ? v.dates || [] : [], until: v.until || '', rule: null, at: ISO.test(F.due.value) ? F.due.value : ymd(T.today) });
   shareSel = new Set(t ? others(t) : opts.share || []); renderShare(t);
   F.folder.innerHTML = folders.options(v.folder || ''); F.folder.value = folders.byId(v.folder) ? v.folder : ''; syncSec(v.fsec || '');
   subEd = (v.subs || []).map(s => ({ ...s })); renderSubEd();
@@ -667,11 +752,11 @@ F.folder.addEventListener('change', () => {
   add.slice(0, Math.max(0, MAXF - shareSel.size)).forEach(m => shareSel.add(m)); renderShare(S.edit?.t);
   toast(`Shared with the folder's members: ${add.map(fname).join(', ')}`);
 });
-const REP_OK = ['never', 'daily', 'weekly', 'monthly', 'yearly', 'days', 'custom'];
+const REP_OK = ['never', 'daily', 'weekly', 'monthly', 'yearly', 'days', 'dates', 'custom'];
 // Build a full task from fields (quick add, birthday shortcut, imports)
 function newTask(f) {
   const now = Date.now();
-  const t = { id: newId(), name: '', type: 'Activity', location: '', due: '', time: '', repeat: 'never', every: null, days: [], until: '', priority: '', escalate: false,
+  const t = { id: newId(), name: '', type: 'Activity', location: '', due: '', time: '', repeat: 'never', every: null, days: [], dates: [], until: '', priority: '', escalate: false,
     event: '', eventName: '', eventColor: '', notes: '', subs: [], links: [], files: [], dur: 0, created: now, updated: now, done: false, doneOn: [], doneFrom: '', doneTs: 0, ...f };
   t.cat = catOf(t); return t;
 }
@@ -688,16 +773,20 @@ async function moveFiles(from, to, files, cat) {
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
-  const ty = F.type.value, d = /^\d{4}-\d{2}-\d{2}$/.test(F.due.value) ? F.due.value : '', r = F.repeat.value;
-  const until = r !== 'never' && /^\d{4}-\d{2}-\d{2}$/.test(F.until.value) ? F.until.value : '';
+  const ty = F.type.value, r = F.repeat.value, picked = r === 'dates' ? mc.dates() : [];
+  // Pick dates: the deadline is the first picked day and the last one ends the repeats
+  const d = r === 'dates' ? mc.first() : /^\d{4}-\d{2}-\d{2}$/.test(F.due.value) ? F.due.value : '';
+  const until = r === 'dates' ? mc.last() : r !== 'never' && /^\d{4}-\d{2}-\d{2}$/.test(F.until.value) ? F.until.value : '';
   const bad = [];
   if (!F.name.value.trim()) bad.push(F.name);
   if (!ty) bad.push(F.type);
   if (ty === '__c' && !F.typeC.value.trim()) bad.push(F.typeC);
-  if (r !== 'never' && !d) { bad.push(F.due); $('#repHint').hidden = false; }
-  if (until && d && until < d) bad.push(F.until);
+  if (r === 'dates' && !d) { bad.push($('#mcal')); $('#repHint').textContent = 'Pick at least one day on the calendar.'; $('#repHint').hidden = false; }
+  else if (r !== 'never' && !d) { bad.push(F.due); $('#repHint').textContent = 'Repeats need a deadline.'; $('#repHint').hidden = false; }
+  if (until && d && until < d) bad.push($('#mcal'));
   $$('.f', form).forEach(el => el.classList.toggle('bad', bad.includes(el)));
-  if (bad.length) return bad[0].focus();
+  $('#mcal').classList.toggle('bad', bad.includes($('#mcal')));
+  if (bad.length) { const b = bad[0]; return b.id === 'mcal' ? (b.querySelector('.mc-d[tabindex="0"]') || b).focus() : b.focus(); }
 
   // Type → fields
   let type = ty, event = '', eventName = '', eventColor = '';
@@ -718,7 +807,7 @@ form.addEventListener('submit', async e => {
     id: prev?.id || newId(), name: F.name.value.trim(), type, location: F.location.value.trim(), due: d,
     time: /^\d{2}:\d{2}$/.test(F.time.value) ? F.time.value : '', dur: +F.dur.value || 0,
     repeat: d ? r : 'never', every: r === 'custom' ? Math.min(365, Math.max(1, +F.every.value || 1)) : null,
-    days: r === 'days' ? $$('#dayPick [aria-pressed=true]').map(b => +b.dataset.dw) : [], until: d ? until : '',
+    days: r === 'days' ? $$('#dayPick [aria-pressed=true]').map(b => +b.dataset.dw) : [], dates: d ? picked : [], until: d ? until : '',
     priority: F.priority.value, escalate: PRI[F.priority.value] > 1 && F.escalate.checked, event, eventName, eventColor, markable: F.markable.checked,
     notes: F.notes.value.trim(), subs: subEd.filter(s => s.text.trim()).map(s => ({ id: s.id, text: s.text.trim().slice(0, 120), done: !!s.done, who: s.who || '' })),
     links: [...new Set(F.links.value.split(/\s*\n\s*/).map(safeUrl).filter(Boolean))].slice(0, 10),
@@ -1082,7 +1171,13 @@ $('#picks').addEventListener('click', e => {
 });
 $('#cvSeg').addEventListener('click', e => { const b = e.target.closest('[data-cv]'); if (b) setCview(b.dataset.cv); });
 $('#addBtn').onclick = () => openForm(null, S.range === 'day' ? ymd(S.dd) : '');
-grid.addEventListener('click', e => { const c = e.target.closest('.card'); if (cardSwiped) { cardSwiped = false; return; } if (c) openTask(c.dataset.k, c.dataset.o); });
+grid.addEventListener('click', e => { const c = e.target.closest('.card'); if (cardSwiped) { cardSwiped = false; return; } if (api.drag.busy()) return; if (c) openTask(c.dataset.k, c.dataset.o); });
+$('#ctgBtn').onclick = () => { S.ctg = !S.ctg; saveUI(); renderCal(); };
+// Calendar time grid: tasks open their details; class times and fund dates open that day
+$('#ctg').addEventListener('click', e => {
+  const b = e.target.closest('[data-k]'); if (!b || api.drag.busy()) return;
+  if (byKey(b.dataset.k)) openTask(b.dataset.k, b.dataset.o); else openDay(parse(b.dataset.o));
+});
 const dayAt = e => { const d = e.target.closest('[data-date]'); return d && parse(d.dataset.date); };
 cal.addEventListener('click', e => {
   if (plan.dragging()) return;
@@ -1111,7 +1206,12 @@ $('#detList').addEventListener('click', e => { const b = e.target.closest('[data
 $('#detList').addEventListener('click', e => { const b = e.target.closest('[data-finopen]'); if (!b) return; close(detDlg); setSec('finance'); fin.openId(b.dataset.finopen); });
 $('#detAdd').onclick = () => { const k = ymd(S.det.date); close(detDlg); setTimeout(() => openForm(null, k), 170); };
 $('#goTasks').onclick = () => { const d = S.det?.date; close(detDlg); if (d) goDay(d); };
-swipe($('#calendar'), d => plan.dragging() || calShift(d));
+swipe($('#calendar'), (d, el) => {
+  if (plan.dragging() || api.drag.busy()) return;
+  const w = $('#ctgWrap'); // the week time grid scrolls sideways on small screens
+  if (el?.closest?.('#ctgWrap') && w.scrollWidth > w.clientWidth + 2) return;
+  calShift(d);
+});
 // Bottom bar: minimize to a thin line with an up arrow (remembered), tap or swipe up to bring it back
 const bnav = $('.bnav');
 function setNav(min) {
@@ -1263,7 +1363,7 @@ let cardSwiped = false;
     c = el; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; lock = '';
   }, { passive: true });
   grid.addEventListener('touchmove', e => {
-    if (!c) return;
+    if (!c || api.drag.active()) return; // a held card is being dragged to a day, not swiped
     const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
     if (!lock) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; lock = mx > 0 && mx > Math.abs(my) * 1.3 ? 'x' : 'no'; }
     if (lock !== 'x') return;
@@ -1283,6 +1383,7 @@ let cardSwiped = false;
 
 swipe($('#panel'), (d, el) => {
   if (cardSwiped) { cardSwiped = false; return; }
+  if (api.drag.busy()) return;
   const w = $('#tgWrap'); // let the time grid scroll sideways on small screens
   if (timeGrid() && el?.closest?.('#tgWrap') && w.scrollWidth > w.clientWidth + 2) return;
   shift(d);
@@ -1291,7 +1392,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !menu.hidden) return closeMenu(true);
   if (e.key === 'Escape' && sb.isOpen()) return sb.close();
   if (document.body.dataset.auth !== 'in' || document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.sec !== 'friends') (S.sec === 'calendar' ? calShift : shift)(e.key === 'ArrowRight' ? 1 : -1);
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.sec !== 'friends' && !e.shiftKey) (S.sec === 'calendar' ? calShift : shift)(e.key === 'ArrowRight' ? 1 : -1); // Shift+arrows reschedule a focused task instead
   else if (e.key === 'n' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openForm(); }
   else if (e.key === 'q' && !e.ctrlKey && !e.metaKey && S.sec === 'tasks') { e.preventDefault(); $('#qaForm').q.focus(); }
   else if (e.key === 'f' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); toggleFull(); }
@@ -1392,6 +1493,7 @@ function doAct(a, b) {
   else if (a === 'rec') newRecovery(true);
   else if (a === 'full') toggleFull();
   else if (a === 'tour') tour.open();
+  else if (a === 'types') types.open();
 }
 // Full screen (hides the browser's bars). iPhone Safari only allows it for videos, so explain the Home Screen app instead.
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -1971,6 +2073,9 @@ const api = {
   openSession: () => people.openSession(),
   openNudge: fid => openNudge(fid),
 };
+api.drag = initDrag(api);
+const types = initTypes(api); // Task types window (profile menu + Tasks toolbar)
+$('#tyBtn').onclick = () => types.open();
 const sb = initSidebar(api);
 api.sb = sb;
 const plan = initPlan(api);

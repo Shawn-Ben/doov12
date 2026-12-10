@@ -31,22 +31,29 @@ export function buildICS(tasks, { name = 'Bukas', host = 'doo.app' } = {}) {
   for (const t of tasks) {
     if (!t?.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due) || t.archived) continue;
     const done = !!t.done && (t.repeat || 'never') === 'never' && t.markable !== false && !(t.markable === undefined && (t.event === 'birthday' || t.event === 'holiday'));
-    L.push('BEGIN:VEVENT', `UID:${esc(t.id)}@${host}`, `DTSTAMP:${now}`);
-    if (/^\d{2}:\d{2}$/.test(t.time || '')) {
-      const [y, m, d] = t.due.split('-').map(Number), [h, mi] = t.time.split(':').map(Number);
-      const a = new Date(y, m - 1, d, h, mi), b = new Date(a.getTime() + (+t.dur || 30) * 60e3);
-      const loc = x => `${x.getFullYear()}${pad(x.getMonth() + 1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
-      L.push(`DTSTART:${loc(a)}`, `DTEND:${loc(b)}`);
-    } else {
-      const [y, m, d] = t.due.split('-').map(Number), n = new Date(y, m - 1, d + 1);
-      L.push(`DTSTART;VALUE=DATE:${day(t.due)}`, `DTEND;VALUE=DATE:${n.getFullYear()}${pad(n.getMonth() + 1)}${pad(n.getDate())}`);
-    }
-    const rr = rrule(t); if (rr) L.push(rr);
-    L.push(`SUMMARY:${esc((done ? '✓ ' : '') + t.name)}`, `CATEGORIES:${esc(t.type || 'Task')}`);
-    if (t.location) L.push(`LOCATION:${esc(t.location)}`);
-    const desc = [t.notes, ...(t.links || [])].filter(Boolean).join('\n');
-    if (desc) L.push(`DESCRIPTION:${esc(desc)}`);
-    L.push('END:VEVENT');
+    // Picked dates: one event per date or multi-day span (spans can differ in length, so no RRULE)
+    const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+    const spans = t.repeat === 'dates' && Array.isArray(t.dates)
+      ? t.dates.map(x => String(x).split('~')).filter(([f]) => ok(f)).map(([f, e]) => [f, ok(e) && e > f ? e : f])
+      : [[t.due, t.due]];
+    spans.forEach(([f, e], i) => {
+      L.push('BEGIN:VEVENT', `UID:${esc(t.id)}${t.repeat === 'dates' ? '-' + f : ''}@${host}`, `DTSTAMP:${now}`);
+      if (/^\d{2}:\d{2}$/.test(t.time || '')) {
+        const [y, m, d] = f.split('-').map(Number), [y2, m2, d2] = e.split('-').map(Number), [h, mi] = t.time.split(':').map(Number);
+        const a = new Date(y, m - 1, d, h, mi), b = new Date(new Date(y2, m2 - 1, d2, h, mi).getTime() + (+t.dur || 30) * 60e3);
+        const loc = x => `${x.getFullYear()}${pad(x.getMonth() + 1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
+        L.push(`DTSTART:${loc(a)}`, `DTEND:${loc(b)}`);
+      } else {
+        const [y, m, d] = e.split('-').map(Number), n = new Date(y, m - 1, d + 1);
+        L.push(`DTSTART;VALUE=DATE:${day(f)}`, `DTEND;VALUE=DATE:${n.getFullYear()}${pad(n.getMonth() + 1)}${pad(n.getDate())}`);
+      }
+      const rr = t.repeat === 'dates' ? '' : rrule(t); if (rr) L.push(rr);
+      L.push(`SUMMARY:${esc((done ? '✓ ' : '') + t.name)}`, `CATEGORIES:${esc(t.type || 'Task')}`);
+      if (t.location) L.push(`LOCATION:${esc(t.location)}`);
+      const desc = [t.notes, ...(t.links || [])].filter(Boolean).join('\n');
+      if (desc) L.push(`DESCRIPTION:${esc(desc)}`);
+      L.push('END:VEVENT');
+    });
   }
   L.push('END:VCALENDAR');
   return L.map(fold).join('\r\n') + '\r\n';

@@ -5,7 +5,7 @@ import { parseQuick, quickBits } from './quick.js';
 import { buildICS } from './ics.js';
 import {
   $, $$, esc, ymd, parse, addD, diff, fmt, fmtTime, T, occs, doneAt, repeats, tone, evColor, label, catOf, av, SHORT, DOW, durText, newId, markable,
- ask} from './util.js';
+ ask, spanList, spanAt, spanText, fixedDays, shiftDue } from './util.js';
 
 export function initPlan(api) {
   const { S, toast, oops, show, close, busy } = api;
@@ -38,20 +38,26 @@ export function initPlan(api) {
   /* ---------- Week time grid ---------- */
   const HH = 46; // px per hour
   const toMin = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
-  function renderGrid(list, a, b) {
+  // el: the grid to draw into (#tg on Tasks, #ctg for the Calendar's week time grid)
+  function renderGrid(list, a, b, el = $('#tg')) {
     const N = diff(b, a) + 1, days = Array.from({ length: N }, (_, i) => addD(a, i));
-    $('#tg').style.setProperty('--n', N); $('#tg').classList.toggle('day1', N === 1);
-    const timed = [], allDay = days.map(() => []);
-    // One entry per occurrence (repeats show on each day)
+    el.style.setProperty('--n', N); el.classList.toggle('day1', N === 1);
+    const timed = [], allDay = days.map(() => []), bars = [];
+    // One entry per occurrence (repeats show on each day); a multi-day span is one bar across its days
     for (const x of list) {
+      for (const sp of spanList(x.t)) {
+        if (sp.e === sp.f || sp.e < ymd(days[0]) || sp.f > ymd(days[N - 1])) continue;
+        const f = parse(sp.f), e = parse(sp.e), i0 = Math.max(0, diff(f, days[0])), i1 = Math.min(N - 1, diff(e, days[0]));
+        bars.push({ ...x, d: f, sp, i: i0, i1, cl: f < days[0], cr: e > days[N - 1], done: markable(x.t) && doneAt(x.t, f) });
+      }
       for (const d of occs(x.t, days[0], days[N - 1], N)) {
+        const sp = spanAt(x.t, d); if (sp && sp.e > sp.f) continue; // drawn as a bar
         const i = diff(d, days[0]), done = markable(x.t) && doneAt(x.t, d), e = { ...x, d, done, i };
         if (/^\d{2}:\d{2}$/.test(x.t.time || '')) timed.push({ ...e, s: toMin(x.t.time), len: Math.max(20, +x.t.dur || 30) });
         else allDay[i].push(e);
       }
     }
-    const lo = Math.min(7 * 60, ...timed.map(e => e.s)), hi = Math.max(22 * 60, ...timed.map(e => e.s + e.len));
-    const h0 = Math.floor(lo / 60), h1 = Math.min(24, Math.ceil(hi / 60));
+    const h0 = 0, h1 = 24; // always the whole day, 12 AM to midnight (it opens scrolled to about an hour before now)
     // Side-by-side columns for overlapping items
     for (let i = 0; i < N; i++) {
       const col = timed.filter(e => e.i === i).sort((x, y) => x.s - y.s);
@@ -61,34 +67,60 @@ export function initPlan(api) {
       flush();
     }
     const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+    // Items you can reschedule get .mv, a keyboard hint, and (timed ones) top/bottom edges to stretch with a mouse
+    const mvA = e => (api.drag?.why(e) ? '' : ' aria-keyshortcuts="Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Control+Shift+ArrowUp Control+Shift+ArrowDown" aria-description="Drag to move it. Drag the top or bottom edge to change the time. Keyboard: Shift and arrow keys move it, Control Shift up or down changes the end time."');
     const blk = e => {
-      const k = tone(e.t), top = (e.s - h0 * 60) / 60 * HH, h = Math.max(22, e.len / 60 * HH - 2);
-      return `<button class="plain tgb p${e.p}${k ? ' t-' + k : ''}${e.done ? ' done' : ''}${h < 40 ? ' one' : ''} src-${e.src}" data-k="${esc(api.keyOf(e))}" data-o="${ymd(e.d)}" style="top:${top}px;height:${h}px;left:calc(${e.k} * 100% / ${e.n});width:calc(100% / ${e.n} - 2px)${k === 'ev-custom' ? ';--evc:' + evColor(e.t) : ''}" title="${esc(e.t.name)} · ${fmtTime(e.t.time)}${e.t.dur ? ' · ' + durText(e.t.dur) : ''}"><b>${esc(e.t.name)}</b><small>${fmtTime(e.t.time)}${e.t.dur ? ' · ' + durText(e.t.dur) : ''}</small></button>`;
+      const k = tone(e.t), top = (e.s - h0 * 60) / 60 * HH, h = Math.max(22, e.len / 60 * HH - 2), mv = !api.drag?.why(e);
+      return `<button class="plain tgb p${e.p}${k ? ' t-' + k : ''}${e.done ? ' done' : ''}${h < 40 ? ' one' : ''}${mv ? ' mv' : ''} src-${e.src}" data-k="${esc(api.keyOf(e))}" data-o="${ymd(e.d)}" data-s="${e.s}" data-len="${e.len}" data-i="${e.i}"${mvA(e)} style="top:${top}px;height:${h}px;left:calc(${e.k} * 100% / ${e.n});width:calc(100% / ${e.n} - 2px)${k === 'ev-custom' ? ';--evc:' + evColor(e.t) : ''}" title="${esc(e.t.name)} · ${fmtTime(e.t.time)}${e.t.dur ? ' · ' + durText(e.t.dur) : ''}">${mv ? '<i class="tg-rz top" aria-hidden="true"></i>' : ''}<b>${esc(e.t.name)}</b><small>${fmtTime(e.t.time)}${e.t.dur ? ' · ' + durText(e.t.dur) : ''}</small>${mv ? '<i class="tg-rz bot" aria-hidden="true"></i>' : ''}</button>`;
     };
     let h = `<div class="tg-top"><div class="tg-h"><span></span>${days.map(d => `<span class="${+d === +T.today ? 'now' : ''}">${DOW[d.getDay()]}<b>${d.getDate()}</b></span>`).join('')}</div>`;
-    h += `<div class="tg-ad"><span class="tg-l">All day</span>${allDay.map(l => `<div>${l.map(e => { const k = tone(e.t); return `<button class="plain tga p${e.p}${k ? ' t-' + k : ''}${e.done ? ' done' : ''}" data-k="${esc(api.keyOf(e))}" data-o="${ymd(e.d)}"${k === 'ev-custom' ? ` style="--evc:${evColor(e.t)}"` : ''}>${esc(e.t.name)}</button>`; }).join('')}</div>`).join('')}</div></div>`;
+    // Bars take lanes on top of the All day row (first come, first lane), then each day's own items sit below them
+    bars.sort((x, y) => x.i - y.i || y.i1 - x.i1);
+    const lanes = []; bars.forEach(b => { let k = lanes.findIndex(l => l < b.i); if (k < 0) k = lanes.length; lanes[k] = b.i1; b.lane = k; });
+    const L = lanes.length;
+    const bar = b => {
+      const k = tone(b.t), mv = !api.drag?.why(b), days2 = diff(parse(b.sp.e), parse(b.sp.f)) + 1;
+      const when = `${spanText(b.sp)}${b.t.time ? ' · ' + fmtTime(b.t.time) : ''}`;
+      return `<button class="plain tga tgs p${b.p}${k ? ' t-' + k : ''}${b.done ? ' done' : ''}${mv ? ' mv' : ''}${b.cl ? ' cl' : ''}${b.cr ? ' cr' : ''} src-${b.src}" data-k="${esc(api.keyOf(b))}" data-o="${b.sp.f}" data-i="${b.i}"${mvA(b)}`
+        + ` style="grid-column:${b.i + 2} / ${b.i1 + 3};grid-row:${b.lane + 1}${k === 'ev-custom' ? ';--evc:' + evColor(b.t) : ''}" title="${esc(b.t.name)} · ${esc(when)} (${days2} days)">`
+        + `${b.cl ? '<i aria-hidden="true">‹</i>' : ''}<b>${esc(b.t.name)}</b><small>${esc(when)}</small>${b.cr ? '<i aria-hidden="true">›</i>' : ''}</button>`;
+    };
+    h += `<div class="tg-ad${L ? ' has-bars' : ''}"><span class="tg-l"${L ? ` style="grid-row:1 / ${L + 2}"` : ''}>All day</span>${bars.map(bar).join('')}${allDay.map((l, i) => `<div${L ? ` style="grid-row:${L + 1};grid-column:${i + 2}"` : ''}>${l.map(e => { const k = tone(e.t); return `<button class="plain tga p${e.p}${k ? ' t-' + k : ''}${e.done ? ' done' : ''}${api.drag?.why(e) ? '' : ' mv'} src-${e.src}" data-k="${esc(api.keyOf(e))}" data-o="${ymd(e.d)}" data-i="${e.i}"${mvA(e)}${k === 'ev-custom' ? ` style="--evc:${evColor(e.t)}"` : ''}>${esc(e.t.name)}</button>`; }).join('')}</div>`).join('')}</div></div>`;
     h += `<div class="tg-b" style="height:${(h1 - h0) * HH}px"><div class="tg-hrs">${Array.from({ length: h1 - h0 }, (_, i) => `<span style="top:${i * HH}px">${fmtTime(`${h0 + i}:00`).replace(':00', '')}</span>`).join('')}</div>`;
     h += days.map((d, i) => `<div class="tg-c${+d === +T.today ? ' now' : ''}">${+d === +T.today && nowM >= h0 * 60 && nowM <= h1 * 60 ? `<i class="tg-now" style="top:${(nowM - h0 * 60) / 60 * HH}px"></i>` : ''}${timed.filter(e => e.i === i).map(blk).join('')}</div>`).join('');
     h += '</div>';
-    $('#tg').innerHTML = h;
-    $('#empty').hidden = list.length > 0;
-    const w = $('#tgWrap');
-    if (!w.dataset.scrolled) { w.dataset.scrolled = '1'; requestAnimationFrame(() => { w.scrollTop = Math.max(0, (Math.min(nowM, 20 * 60) / 60 - h0 - 1) * HH); }); }
+    el.innerHTML = h;
+    Object.assign(el.dataset, { a: ymd(days[0]), n: N, h0, h1 });
+    if (el.id === 'tg') $('#empty').hidden = list.length > 0;
+    const w = el.parentElement;
+    if (!w.dataset.scrolled) { w.dataset.scrolled = '1'; requestAnimationFrame(() => { w.scrollTop = Math.max(0, (nowM / 60 - h0 - 1) * HH); }); }
+    api.drag?.decorate(el);
   }
-  $('#tg').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) api.openTask(b.dataset.k, b.dataset.o); });
+  $('#tg').addEventListener('click', e => { if (api.drag?.busy()) return; const b = e.target.closest('[data-k]'); if (b) api.openTask(b.dataset.k, b.dataset.o); });
 
   /* ---------- Drag a calendar day onto another day ---------- */
   const cal = $('#calGrid');
   let dr = null, justDropped = 0;
-  const dayEl = (x, y) => document.elementFromPoint(x, y)?.closest?.('#calGrid .day');
+  // A day in the Week or Month view, or a date in the Year view
+  const DAYS = '.day, .yd';
+  const dayEl = (x, y) => document.elementFromPoint(x, y)?.closest?.('#calGrid .day, #calGrid .yd');
   const dateOf = el => parse(el.dataset.date);
-  const movable = d => api.pool().filter(api.fPass).filter(o => o.src !== 'fr' && o.t.due === ymd(d) && !repeats(o.t) && (!o.t.done || !markable(o.t)));
-  const fixed = d => api.pool().filter(api.fPass).filter(o => o.src !== 'fr' && repeats(o.t) && occs(o.t, d, d, 1).length && !doneAt(o.t, d));
-  function start(el, x, y) {
-    const from = dateOf(el), list = movable(from);
-    if (!list.length) { if (fixed(from).length) toast("Repeating tasks can't be dragged. Edit them instead."); return false; }
+  const movable = d => api.pool().filter(api.fPass).filter(o => o.src !== 'fr' && o.t.due === ymd(d) && !fixedDays(o.t) && (!o.t.done || !markable(o.t)));
+  const fixed = d => api.pool().filter(api.fPass).filter(o => o.src !== 'fr' && fixedDays(o.t) && occs(o.t, d, d, 1).length && !doneAt(o.t, d));
+  // chip: a single task in the Week view (moves just that one)
+  function start(el, x, y, chip) {
+    const from = dateOf(el);
+    let list;
+    if (chip) {
+      const o = api.byKey(chip.dataset.k), why = api.drag.why(o || { src: chip.dataset.k.split(':')[0] }, true);
+      if (why) { toast(why); return false; }
+      list = [o]; el = chip;
+    } else {
+      list = movable(from);
+      if (!list.length) { if (fixed(from).length) toast("Repeating tasks keep their days. Edit the task to change them."); return false; }
+    }
     dr = { from, el, list, over: null, ghost: document.createElement('div') };
-    dr.ghost.className = 'drag-ghost'; dr.ghost.textContent = list.length === 1 ? list[0].t.name : `${list.length} tasks`;
+    dr.ghost.className = 'drag-ghost'; dr.name = list.length === 1 ? list[0].t.name : `${list.length} tasks`; dr.ghost.textContent = dr.name;
     document.body.appendChild(dr.ghost); el.classList.add('lifted'); document.body.classList.add('dragging');
     navigator.vibrate?.(15); move(x, y); return true;
   }
@@ -96,23 +128,27 @@ export function initPlan(api) {
     if (!dr) return;
     dr.ghost.style.transform = `translate(${x + 12}px, ${y - 30}px)`;
     const t = dayEl(x, y);
-    if (t !== dr.over) { dr.over?.classList.remove('drop'); dr.over = t && t !== dr.el ? t : null; dr.over?.classList.add('drop'); }
+    if (t !== dr.over) {
+      dr.over?.classList.remove('drop'); dr.over = t && t !== dr.el ? t : null; dr.over?.classList.add('drop');
+      const to = dr.over && dateOf(dr.over); // live preview of where it lands
+      dr.ghost.textContent = to && +to !== +dr.from ? `${dr.name} → ${fmt(to, { weekday: 'short', month: 'short', day: 'numeric' })}` : dr.name;
+    }
   }
   function end(cancel) {
     if (!dr) return;
     const { over, from, list, el, ghost } = dr; dr = null; justDropped = Date.now();
     ghost.remove(); el.classList.remove('lifted'); over?.classList.remove('drop'); document.body.classList.remove('dragging');
     if (cancel || !over) return;
-    const to = dateOf(over);
+    const to = dateOf(over); if (+to === +from) return;
     if (list.length === 1) return moveTasks(list, to);
     openMove(list, from, to);
   }
   async function moveTasks(list, to) {
     const due = ymd(to), prev = list.map(o => [o, o.t.due]);
-    let ok = 0; for (const o of list) if (await api.saveTask(o, { due })) ok++;
+    let ok = 0; for (const o of list) if (await api.saveTask(o, shiftDue(o.t, due))) ok++; // multi-day tasks move whole
     if (!ok) return;
     toast(`Moved ${ok === 1 ? `"${list[0].t.name}"` : ok + ' tasks'} to ${fmt(to, SHORT)}`, { label: 'Undo', fn: async () => {
-      for (const [o, d] of prev) { const cur = api.byId(o.t.id); if (cur) await api.saveTask(cur, { due: d }); }
+      for (const [o, d] of prev) { const cur = api.byId(o.t.id); if (cur) await api.saveTask(cur, shiftDue(cur.t, d)); }
       toast('Moved back');
     } });
   }
@@ -133,9 +169,9 @@ export function initPlan(api) {
   // Touch: press and hold, then drag. Mouse: drag right away.
   let hold = null, t0 = null;
   cal.addEventListener('touchstart', e => {
-    const el = e.target.closest('.day'); if (!el || e.touches.length > 1) return;
+    const el = e.target.closest(DAYS), chip = e.target.closest('.wkc[data-k]'); if (!el || e.touches.length > 1) return;
     const { clientX: x, clientY: y } = e.touches[0]; t0 = { x, y };
-    clearTimeout(hold); hold = setTimeout(() => { hold = null; start(el, x, y); }, 420);
+    clearTimeout(hold); hold = setTimeout(() => { hold = null; start(el, x, y, chip); }, 420);
   }, { passive: true });
   cal.addEventListener('touchmove', e => {
     const { clientX: x, clientY: y } = e.touches[0];
@@ -145,10 +181,10 @@ export function initPlan(api) {
   cal.addEventListener('touchend', e => { clearTimeout(hold); hold = null; if (dr) { e.preventDefault(); const c = e.changedTouches[0]; move(c.clientX, c.clientY); end(); } });
   cal.addEventListener('touchcancel', () => { clearTimeout(hold); hold = null; end(true); });
   let md = null;
-  cal.addEventListener('mousedown', e => { if (e.button) return; const el = e.target.closest('.day'); if (el) md = { el, x: e.clientX, y: e.clientY }; });
+  cal.addEventListener('mousedown', e => { if (e.button) return; const el = e.target.closest(DAYS); if (el) md = { el, chip: e.target.closest('.wkc[data-k]'), x: e.clientX, y: e.clientY }; });
   addEventListener('mousemove', e => {
     if (dr) return move(e.clientX, e.clientY);
-    if (md && Math.hypot(e.clientX - md.x, e.clientY - md.y) > 8) { const m = md; md = null; start(m.el, e.clientX, e.clientY); }
+    if (md && Math.hypot(e.clientX - md.x, e.clientY - md.y) > 8) { const m = md; md = null; start(m.el, e.clientX, e.clientY, m.chip); }
   });
   addEventListener('mouseup', () => { md = null; if (dr) end(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && dr) end(true); });

@@ -44,12 +44,45 @@ export const T = { today: mid(new Date()) };
 
 // Repeats
 export const repeats = t => !!t.due && (t.repeat || 'never') !== 'never';
+// Picked dates (repeat 'dates'): t.dates = ['YYYY-MM-DD' | 'YYYY-MM-DD~YYYY-MM-DD'].
+// A span (a~b) is ONE multi-day occurrence: it shows on every day it covers but is checked off once, under its first day.
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+export const spanList = t => (Array.isArray(t?.dates) ? t.dates : [])
+  .map(x => { const [f, e] = String(x).split('~'); return YMD.test(f) ? { f, e: YMD.test(e || '') && e > f ? e : f } : null; })
+  .filter(Boolean).sort((x, y) => (x.f < y.f ? -1 : x.f > y.f ? 1 : 0));
+export const spanAt = (t, d) => { if (t?.repeat !== 'dates') return null; const k = ymd(d); return spanList(t).find(s => s.f <= k && k <= s.e) || null; };
+export const spanStr = s => (s.e > s.f ? s.f + '~' + s.e : s.f);
+export const spanText = s => {
+  const f = parse(s.f), e = parse(s.e);
+  if (s.e <= s.f) return fmt(f, SHORT);
+  return fmt(f, SHORT) + ' – ' + (f.getMonth() === e.getMonth() && f.getFullYear() === e.getFullYear() ? e.getDate() : fmt(e, SHORT));
+};
+// The day an occurrence is checked off under (a span's first day)
+export const occKey = (t, d) => spanAt(t, d)?.f || ymd(d);
+// One picked date or one multi-day span: it moves to other days like a one-off task
+export const oneSpan = t => t?.repeat === 'dates' && spanList(t).length === 1;
+// Repeating tasks keep their days when dragged
+export const fixedDays = t => repeats(t) && !oneSpan(t);
+// Fields that move a task so it starts on `due` (picked dates move together and keep their gaps)
+export function shiftDue(t, due) {
+  if (t?.repeat !== 'dates' || !t.due || !YMD.test(due || '')) return { due };
+  const n = diff(parse(due), parse(t.due)), mv = k => ymd(addD(parse(k), n));
+  const sp = spanList(t).map(s => ({ f: mv(s.f), e: mv(s.e) }));
+  return { due, dates: sp.map(spanStr), until: sp.reduce((m, s) => (s.e > m ? s.e : m), '') };
+}
 export function occs(t, a, b, max = 400) {
   if (!t.due) return [];
   const s = parse(t.due), r = t.repeat || 'never', out = [];
   if (t.until && r !== 'never') { const u = parse(t.until); if (u < b) b = u; }
   if (b < a) return out;
   if (r === 'never') return s >= a && s <= b ? [s] : [];
+  if (r === 'dates') {
+    for (const sp of spanList(t)) {
+      const f = parse(sp.f), e = parse(sp.e); if (e < a || f > b) continue;
+      for (let d = f < a ? a : f; d <= e && d <= b && out.length < max; d = addD(d, 1)) out.push(d);
+    }
+    return out;
+  }
   if (r === 'days') {
     const set = new Set(Array.isArray(t.days) && t.days.length ? t.days : [s.getDay()]);
     for (let d = a > s ? a : s; d <= b && out.length < max; d = addD(d, 1)) if (set.has(d.getDay())) out.push(d);
@@ -67,7 +100,12 @@ export function occs(t, a, b, max = 400) {
 }
 
 // Done state
-export const doneAt = (t, d) => !!t.done || (!!d && repeats(t) && ((t.doneOn || []).includes(ymd(d)) || (!!t.doneFrom && ymd(d) >= t.doneFrom)));
+export const doneAt = (t, d) => {
+  if (t.done) return true;
+  if (!d || !repeats(t)) return false;
+  const k = occKey(t, d);
+  return (t.doneOn || []).includes(k) || (!!t.doneFrom && k >= t.doneFrom);
+};
 // The occurrence a card stands for inside [a, b]: first undone one from today, else the last one
 export function pick(t, a, b) {
   if (!t.due) return { d: null, done: !!t.done };
@@ -142,7 +180,8 @@ export const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, 
 
 // Durations (minutes)
 export const DURS = [15, 30, 45, 60, 90, 120, 180, 240];
-export const durText = m => (!m ? '' : m < 60 ? m + ' min' : (m % 60 ? (m / 60).toFixed(1).replace('.0', '') : m / 60) + ' h');
+// 90 → "1.5 h"; lengths that aren't whole or half hours read as "1 h 15 min"
+export const durText = m => (!m ? '' : m < 60 ? m + ' min' : m % 30 ? `${Math.floor(m / 60)} h ${m % 60} min` : (m % 60 ? (m / 60).toFixed(1).replace('.0', '') : m / 60) + ' h');
 
 // Ids that sort newest-first (Firestore orders by id)
 export const descId = () => String(1e13 - Date.now()).padStart(13, '0') + Math.random().toString(36).slice(2, 6);

@@ -125,6 +125,7 @@
   <p class="hint left" id="bgMo" hidden><span id="bgMoT"></span> <button type="button" class="plain lnk" id="bgMoBtn"></button></p>
   <label class="lbl" for="preSel">Preset</label>
   <select class="f thsel" id="preSel"></select>
+  <button class="mi" data-act="types" role="menuitem"><svg aria-hidden="true"><use href="#i-list"/></svg>Task types</button>
   <button class="mi" data-act="full" role="menuitem" id="miFull" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
   <button class="mi" data-act="tour" role="menuitem"><svg aria-hidden="true"><use href="#i-chat"/></svg>How to use Bukas</button>
   <button class="mi danger" data-act="out" role="menuitem"><svg><use href="#i-out"/></svg>Sign out</button>
@@ -241,10 +242,11 @@
         <button class="btn sm" type="submit">Add</button>
       </form>
       <p class="qa-prev" id="qaPrev" hidden></p>
-      <div class="lg-row"><button class="btn sm sortb" id="sortBtn" type="button"><svg><use href="#i-sort"/></svg><span></span></button><button class="btn sm sortb" id="tgBtn" type="button" hidden>🕒 <span>Time grid</span></button><div class="legend" aria-hidden="true"><span><i class="p1"></i>1 day left</span><span><i class="p2"></i>3 days left</span><span><i class="p3"></i>Later / no due date</span><span><i class="t-exam"></i>Exam</span><span><i class="t-ev-birthday"></i>Birthday</span><span><i class="t-ev-holiday"></i>Holiday</span><span><i class="lg-fr"></i>From a friend</span></div></div>
+      <div class="lg-row"><button class="btn sm sortb" id="sortBtn" type="button"><svg><use href="#i-sort"/></svg><span></span></button><button class="btn sm sortb" id="tgBtn" type="button" hidden>🕒 <span>Time grid</span></button><button class="btn sm sortb" id="tyBtn" type="button" aria-haspopup="dialog">🏷️ <span>Types</span></button><div class="legend" aria-hidden="true"><span><i class="p1"></i>1 day left</span><span><i class="p2"></i>3 days left</span><span><i class="p3"></i>Later / no due date</span><span><i class="t-exam"></i>Exam</span><span><i class="t-ev-birthday"></i>Birthday</span><span><i class="t-ev-holiday"></i>Holiday</span><span><i class="lg-fr"></i>From a friend</span></div></div>
       <p class="fbar" id="fBar" hidden>Filters are on <button class="btn sm" id="fBarClear" type="button">Clear</button></p>
       <div class="grid" id="grid"></div>
       <div class="tg-wrap" id="tgWrap" hidden><div class="tg" id="tg"></div></div>
+      <p class="hint tg-tip" id="tgTip" hidden></p>
       <p class="empty" id="empty" hidden>Nothing to do here. Tap + to add an item.</p>
       <div class="panel-foot">
         <button class="add" id="addBtn" aria-label="Add an item">+</button>
@@ -260,12 +262,14 @@
         <div class="pill yp"><select id="cYear" aria-label="Year"></select><button class="pa" data-y="-1" aria-label="Previous year">&lsaquo;</button><button class="pa" data-y="1" aria-label="Next year">&rsaquo;</button></div>
       </div>
       <div class="seg cvseg" id="cvSeg" role="group" aria-label="Calendar view"><button type="button" data-cv="week">Week</button><button type="button" data-cv="month">Month</button><button type="button" data-cv="year">Year</button></div>
+      <button class="btn sm sortb" id="ctgBtn" type="button" hidden>🕒 <span>Time grid</span></button>
     </div>
     <p class="fbar" id="fBarC" hidden>Filters are on <button class="btn sm" id="fBarCClear" type="button">Clear</button></p>
     <div class="cmpbar" id="cmpBar" hidden><span id="cmpTxt"></span><span class="cmp-lg"><i class="cl-free"></i>Both free<i class="cl-me"></i>You<i class="cl-them"></i><b id="cmpWho"></b></span><button class="btn sm tog" id="cmpStop" type="button" role="switch" aria-checked="true" aria-label="Show free days"><i aria-hidden="true"></i>Free days</button></div>
     <div class="cal-head" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
     <div class="cal-grid" id="calGrid"></div>
-    <p class="hint cal-tip">Tip: press and hold a day, then drag it to another day to move its tasks.</p>
+    <div class="tg-wrap ctg-wrap" id="ctgWrap" hidden><div class="tg" id="ctg"></div></div>
+    <p class="hint cal-tip" id="calTip">Tip: press and hold a day, then drag it to another day to move its tasks.</p>
   </section>
 
   <section id="friends" class="view" hidden>
@@ -331,12 +335,13 @@
     <div class="row">
       <select class="f" name="repeat" aria-label="Repeat">
         <option value="never">Repeat: Never</option><option value="daily">Repeat: Daily</option><option value="weekly">Repeat: Weekly</option>
-        <option value="monthly">Repeat: Monthly</option><option value="yearly">Repeat: Yearly</option><option value="days">Repeat: Custom days</option><option value="custom">Repeat: Every N days</option>
+        <option value="monthly">Repeat: Monthly</option><option value="yearly">Repeat: Yearly</option><option value="days">Repeat: Custom days</option><option value="dates">Repeat: Pick dates</option>
       </select>
       <input class="f every" name="every" type="number" min="1" max="365" inputmode="numeric" placeholder="Every N days" hidden>
     </div>
     <div class="chips days" id="dayPick" role="group" aria-label="Repeat on" hidden></div>
-    <input class="f" name="until" type="text" placeholder="Stop repeating on (optional date)" hidden>
+    <div class="mcal" id="mcal" hidden></div>
+    <input type="hidden" name="until">
     <p class="hint" id="repHint" hidden>Repeats need a deadline.</p>
     <select class="f" name="priority" aria-label="Priority">
       <option value="">Priority: Auto (by deadline)</option><option value="high">Priority: High</option>
@@ -379,6 +384,35 @@
     <p id="askText"></p>
     <div class="dlg-actions"><button type="button" class="btn" id="askNo">Cancel</button><button type="button" class="btn" id="askOk">OK</button></div>
   </div>
+</dialog>
+
+<dialog class="dlg mid" id="tyDlg" aria-labelledby="tyT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="tyT">Task types</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="lbl">Built-in <small>(can't be renamed; hide the ones you don't use)</small></p>
+    <ul class="ty-list" id="tyBase"></ul>
+    <p class="lbl">Your types</p>
+    <ul class="ty-list" id="tyMine"></ul>
+    <form class="cbox ty-ed" id="tyEd" autocomplete="off" novalidate hidden>
+      <p class="lbl" id="tyEdT">New type</p>
+      <input class="f" name="n" placeholder="Type name" maxlength="24" aria-label="Type name">
+      <div class="pal" id="tyEdPal" role="radiogroup" aria-label="Color"></div>
+      <p class="err" id="tyEdErr" role="alert"></p>
+      <div class="dlg-actions c"><button type="button" class="btn sm" id="tyEdNo">Cancel</button><button type="submit" class="btn sm" id="tyEdGo">Save</button></div>
+    </form>
+    <button type="button" class="btn sm ty-add" id="tyAdd">+ Add a type</button>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="tyRmDlg" aria-labelledby="tyRmT">
+  <form class="dlg-body" id="tyRmForm" novalidate>
+    <h2 id="tyRmT" class="ty-rmt"></h2>
+    <p id="tyRmTxt"></p>
+    <label class="chk left" id="tyRmMoveL"><input type="radio" name="how" value="move" checked><span>Move them to a built-in type</span></label>
+    <select class="f" id="tyRmTo" aria-label="Move them to"></select>
+    <label class="chk left" id="tyRmKeepL"><input type="radio" name="how" value="keep"><span id="tyRmKeepT"></span></label>
+    <div class="dlg-actions"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn danger" id="tyRmGo">Remove</button></div>
+  </form>
 </dialog>
 
 <dialog class="dlg small2" id="navDlg">
