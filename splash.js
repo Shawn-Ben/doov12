@@ -1,27 +1,25 @@
-// Opening splash: plays the intro, loops the loader until the app is ready. Runs right after #splash is in the page.
+// Opening splash: the check draws, the letters pop in, then three dots tick until the app is ready.
+// Runs right after #splash is in the page (plain script, not a module).
 (function () {
-  var s = document.getElementById('splash'), intro = s.querySelector('.intro'), loop = s.querySelector('.loop');
-  var done = false, looping = false;
+  var s = document.getElementById('splash'); if (!s) return;
+  var done = false, started = false;
   var ready = function () { return document.body.dataset.auth !== 'wait'; }; // app.js sets "in" or "out"
   function hide() { if (done) return; done = true; s.classList.add('out'); setTimeout(function () { s.remove(); }, 400); }
-  function next() { // after the intro: leave, or loop the loader until the app is ready
-    if (done || looping) return;
+  function next() { // after the intro: leave, or tick the dots until the app is ready
+    if (done) return;
     if (ready()) return hide();
-    looping = true;
-    loop.addEventListener('playing', function () { s.classList.add('looping'); }, { once: true });
-    loop.addEventListener('error', hide, true);
-    var p = loop.play(); if (p && p.catch) p.catch(hide);
+    s.classList.add('looping');
     new MutationObserver(function () { if (ready()) hide(); }).observe(document.body, { attributes: true, attributeFilter: ['data-auth'] });
     setTimeout(hide, 15000); // safety net
   }
   var ptr = false; try { ptr = sessionStorage.getItem('bukas.ptr'); sessionStorage.removeItem('bukas.ptr'); } catch (e) {}
-  if (ptr || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { s.remove(); return; } // pull-to-refresh reload: no splash
-  intro.addEventListener('timeupdate', function () { // still loading halfway through: fetch the loop now
-    if (intro.currentTime > 0.8 && !ready() && loop.preload !== 'auto') { loop.preload = 'auto'; loop.load(); }
-  });
-  intro.addEventListener('ended', next);
-  intro.addEventListener('error', next, true); // a <source> failed to load
+  if (ptr || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { s.remove(); return; } // pull-to-refresh reload or reduced motion: no splash
   s.addEventListener('click', hide);
-  setTimeout(next, 3000); // never wait on a slow intro
-  var p = intro.play && intro.play(); if (p && p.catch) p.catch(hide); // autoplay blocked (e.g. iOS Low Power Mode)
+  function go() { if (started) return; started = true; s.classList.add('go'); setTimeout(next, 1500); }
+  // Start once the look's font is in (so the letters don't swap mid-bounce), but never wait long
+  try {
+    var f = getComputedStyle(document.documentElement).getPropertyValue('--font').trim();
+    if (f && document.fonts) document.fonts.load('1em ' + f, 'Bukas').then(go, go);
+  } catch (e) {}
+  setTimeout(go, 700);
 })();

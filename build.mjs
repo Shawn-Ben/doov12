@@ -13,7 +13,7 @@ const css = root.filter(f => f.endsWith('.css'));
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT);
 await build({ entryPoints: [...js, ...css], outdir: OUT, minify: true, bundle: false, legalComments: 'none', logLevel: 'warning' });
-for (const f of ['index.html', 'manifest.webmanifest', 'icons', 'splash']) await cp(f, `${OUT}/${f}`, { recursive: true });
+for (const f of ['index.html', 'manifest.webmanifest', 'icons']) await cp(f, `${OUT}/${f}`, { recursive: true });
 
 let before = 0, after = 0;
 for (const f of [...js, ...css]) { before += (await stat(f)).size; after += (await stat(`${OUT}/${f}`)).size; }

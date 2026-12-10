@@ -20,18 +20,15 @@
 <script type="module" src="app.js"></script>
 </head>
 <body data-auth="wait">
-<!-- Opening splash (made in Blender: design/bukas_scene.py). Tap to skip.
-     The Bukas intro plays once; if the app still isn't ready, the scene keeps looping until it is.
-     The loop's first frame continues the intro's last, so the switch is invisible. -->
+<!-- Opening splash (2D, styles.css "Opening splash"). Tap to skip. The app icon's check draws itself,
+     then B-u-k-a-s bounces in; if the app still isn't ready, three dots tick on and off until it is.
+     Colors follow the picked theme (header background and logo color). -->
 <div id="splash" aria-hidden="true">
-  <video class="intro" muted playsinline autoplay preload="auto" disablepictureinpicture>
-    <source src="splash/bukas.webm" type="video/webm">
-    <source src="splash/bukas.mp4" type="video/mp4">
-  </video>
-  <video class="loop" muted playsinline loop preload="none" disablepictureinpicture>
-    <source src="splash/loader.webm" type="video/webm">
-    <source src="splash/loader.mp4" type="video/mp4">
-  </video>
+  <div class="spl">
+    <svg class="spl-check" viewBox="120 150 274 220"><path d="M150 266l74 74 140-164" pathLength="1"/></svg>
+    <div class="spl-word"><span style="--i:0">B</span><span style="--i:1">u</span><span style="--i:2">k</span><span style="--i:3">a</span><span style="--i:4">s</span></div>
+    <div class="spl-dots"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i></div>
+  </div>
 </div>
 <script src="splash.js"></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">

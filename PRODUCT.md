@@ -36,7 +36,7 @@ Accounts are either local or Firebase. Notifications come through Web Push.
 - Never use browser alert, confirm or prompt dialogs. Use the in-app confirm card (`ask()` in util.js) or another modal.
 
 ## Brand Commitments
-- The name Bukas, and the sun splash intro and looping sun loader (`splash/`, made in Blender from `design/`).
+- The name Bukas, and the 2D opening splash: the app icon's check draws itself, B-u-k-a-s bounces in, and three dots tick while loading, in the picked theme's colors (`splash.js`, `#splash` in styles.css).
 - Every existing color theme and style the user can pick from stays available.
 - Filipino flavor in words and tone.
 - Phone-first.
