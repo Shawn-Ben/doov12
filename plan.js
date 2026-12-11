@@ -4,7 +4,7 @@ import { social } from './social.js';
 import { parseQuick, quickBits } from './quick.js';
 import { buildICS } from './ics.js';
 import {
-  $, $$, esc, ymd, parse, addD, diff, fmt, fmtTime, T, occs, doneAt, repeats, tone, evColor, label, catOf, av, SHORT, DOW, durText, newId, markable,
+  $, $$, esc, ymd, parse, addD, diff, fmt, fmtTime, T, occs, doneAt, repeats, tone, evColor, label, catOf, av, SHORT, DOW, timeSpan, endTime, newId, markable,
  ask, spanList, spanAt, spanText, fixedDays, shiftDue } from './util.js';
 
 export function initPlan(api) {
@@ -36,7 +36,7 @@ export function initPlan(api) {
   });
 
   /* ---------- Week time grid ---------- */
-  const HH = 46; // px per hour
+  const HH = 46, DAY = 1440; // HH: px per hour
   const toMin = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
   // el: the grid to draw into (#tg on Tasks, #ctg for the Calendar's week time grid)
   function renderGrid(list, a, b, el = $('#tg')) {
@@ -53,8 +53,19 @@ export function initPlan(api) {
       for (const d of occs(x.t, days[0], days[N - 1], N)) {
         const sp = spanAt(x.t, d); if (sp && sp.e > sp.f) continue; // drawn as a bar
         const i = diff(d, days[0]), done = markable(x.t) && doneAt(x.t, d), e = { ...x, d, done, i };
-        if (/^\d{2}:\d{2}$/.test(x.t.time || '')) timed.push({ ...e, s: toMin(x.t.time), len: Math.max(20, +x.t.dur || 30) });
-        else allDay[i].push(e);
+        if (/^\d{2}:\d{2}$/.test(x.t.time || '')) {
+          // A task that runs past midnight stops at the bottom of its day (ov: the minutes it spills into the next)
+          const s = toMin(x.t.time), full = +x.t.dur || 30, ov = Math.max(0, s + full - DAY);
+          timed.push({ ...e, s, len: Math.max(20, full - ov), ov });
+        } else allDay[i].push(e);
+      }
+      // ...and the part after midnight shows at the top of the next day (including from the day before the grid)
+      const s0 = /^\d{2}:\d{2}$/.test(x.t.time || '') ? toMin(x.t.time) : 0;
+      if (s0 && s0 + (+x.t.dur || 0) > DAY) {
+        for (const d of occs(x.t, addD(days[0], -1), addD(days[N - 1], -1), N + 1)) {
+          const sp = spanAt(x.t, d); if (sp && sp.e > sp.f) continue;
+          timed.push({ ...x, d, done: markable(x.t) && doneAt(x.t, d), i: diff(d, days[0]) + 1, s: 0, len: Math.max(20, s0 + +x.t.dur - DAY), tail: true });
+        }
       }
     }
     const h0 = 0, h1 = 24; // always the whole day, 12 AM to midnight (it opens scrolled to about an hour before now)
@@ -70,8 +81,9 @@ export function initPlan(api) {
     // Items you can reschedule get .mv, a keyboard hint, and (timed ones) top/bottom edges to stretch with a mouse
     const mvA = e => (api.drag?.why(e) ? '' : ' aria-keyshortcuts="Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Control+Shift+ArrowUp Control+Shift+ArrowDown" aria-description="Drag to move it. Drag the top or bottom edge to change the time. Keyboard: Shift and arrow keys move it, Control Shift up or down changes the end time."');
     const blk = e => {
-      const k = tone(e.t), top = (e.s - h0 * 60) / 60 * HH, h = Math.max(22, e.len / 60 * HH - 2), mv = !api.drag?.why(e);
-      return `<button class="plain tgb p${e.p}${k ? ' t-' + k : ''}${e.done ? ' done' : ''}${h < 40 ? ' one' : ''}${mv ? ' mv' : ''} src-${e.src}" data-k="${esc(api.keyOf(e))}" data-o="${ymd(e.d)}" data-s="${e.s}" data-len="${e.len}" data-i="${e.i}"${mvA(e)} style="top:${top}px;height:${h}px;left:calc(${e.k} * 100% / ${e.n});width:calc(100% / ${e.n} - 2px)${k === 'ev-custom' ? ';--evc:' + evColor(e.t) : ''}" title="${esc(e.t.name)} · ${fmtTime(e.t.time)}${e.t.dur ? ' · ' + durText(e.t.dur) : ''}">${mv ? '<i class="tg-rz top" aria-hidden="true"></i>' : ''}<b>${esc(e.t.name)}</b><small>${fmtTime(e.t.time)}${e.t.dur ? ' · ' + durText(e.t.dur) : ''}</small>${mv ? '<i class="tg-rz bot" aria-hidden="true"></i>' : ''}</button>`;
+      const k = tone(e.t), top = (e.s - h0 * 60) / 60 * HH, h = Math.max(22, e.len / 60 * HH - 2), mv = !e.tail && !api.drag?.why(e);
+      const when = timeSpan(e.t), sub = e.tail ? `till ${fmtTime(endTime(e.t.time, e.t.dur))}` : when;
+      return `<button class="plain tgb p${e.p}${k ? ' t-' + k : ''}${e.done ? ' done' : ''}${h < 40 ? ' one' : ''}${mv ? ' mv' : ''}${e.ov ? ' ov' : ''}${e.tail ? ' tail' : ''} src-${e.src}" data-k="${esc(api.keyOf(e))}" data-o="${ymd(e.d)}" data-s="${e.s}" data-len="${e.len}" data-i="${e.i}"${e.ov ? ` data-ov="${e.ov}"` : ''}${e.tail ? '' : mvA(e)} style="top:${top}px;height:${h}px;left:calc(${e.k} * 100% / ${e.n});width:calc(100% / ${e.n} - 2px)${k === 'ev-custom' ? ';--evc:' + evColor(e.t) : ''}" title="${esc(e.t.name)} · ${esc(when)}">${mv ? '<i class="tg-rz top" aria-hidden="true"></i>' : ''}<b>${esc(e.t.name)}</b><small${+e.t.dur > 0 && !e.tail ? ' class="rg"' : ''}>${esc(sub)}</small>${mv ? '<i class="tg-rz bot" aria-hidden="true"></i>' : ''}</button>`;
     };
     let h = `<div class="tg-top"><div class="tg-h"><span></span>${days.map(d => `<span class="${+d === +T.today ? 'now' : ''}">${DOW[d.getDay()]}<b>${d.getDate()}</b></span>`).join('')}</div>`;
     // Bars take lanes on top of the All day row (first come, first lane), then each day's own items sit below them

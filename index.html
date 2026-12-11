@@ -327,8 +327,12 @@
     </div>
     <div class="row">
       <input class="f" name="due" type="text" placeholder="Deadline (optional)">
-      <input class="f tm" name="time" type="text" placeholder="Time (optional)">
+      <div class="tpair">
+        <input class="f tm" name="time" type="text" placeholder="Time (optional)" aria-label="Start time">
+        <input class="f tm" name="end" type="text" placeholder="End (set a time first)" aria-label="End time" disabled>
+      </div>
     </div>
+    <p class="hint" id="endHint" hidden></p>
     <div class="row">
       <select class="f" name="repeat" aria-label="Repeat">
         <option value="never">Repeat: Never</option><option value="daily">Repeat: Daily</option><option value="weekly">Repeat: Weekly</option>
@@ -350,7 +354,6 @@
       <select class="f" name="folder" id="fFolder" aria-label="Folder"><option value="">Folder: None</option></select>
       <select class="f" name="fsec" id="fSec" aria-label="Section in the folder" hidden></select>
       <input class="f" name="location" placeholder="Location" maxlength="80">
-      <select class="f" name="dur" aria-label="How long"><option value="">Duration: none</option></select>
       <label class="chk" id="mkRow"><input type="checkbox" name="markable" checked><span>Can be marked as done <small>(turn off for birthdays, holidays and other events)</small></span></label>
       <div class="share" id="shareBox" hidden>
         <p class="lbl">Share with friends <small>(everyone picked can see, edit and check it off for themselves; only you can delete it for everyone)</small></p>
@@ -379,7 +382,7 @@
   <div class="dlg-body">
     <h2 id="askTitle" hidden></h2>
     <p id="askText"></p>
-    <div class="dlg-actions"><button type="button" class="btn" id="askNo">Cancel</button><button type="button" class="btn" id="askOk">OK</button></div>
+    <div class="dlg-actions"><button type="button" class="btn" id="askNo">Cancel</button><button type="button" class="btn" id="askAlt" hidden></button><button type="button" class="btn" id="askOk">OK</button></div>
   </div>
 </dialog>
 

@@ -14,7 +14,7 @@ import { pushState, enablePush, disablePush, refreshPush, notify, localNote } fr
 import {
   $, $$, TYPES, EVENTS, EVC, STATUS, STEMO, stText, MONTHS, DOW, PRI, PNAME, HEX, IMG, LONG, LONGW, SHORT,
   esc, low, mid, parse, ymd, addD, diff, fmt, fmtTime, newId, weekOf, T, repeats, occs, doneAt, pick, prio,
-  tone, evColor, label, catOf, catsFrom, dueText, av, avS, bdayIn, asMine, doneState, safeUrl, hostOf, DURS, durText, markable,
+  tone, evColor, label, catOf, catsFrom, dueText, av, avS, bdayIn, asMine, doneState, safeUrl, hostOf, endTime, durFrom, timeSpan, markable,
  ask, classNow, spanAt, spanList, spanText, occKey, oneSpan } from './util.js';
 import { miniCal } from './minical.js';
 import { initTypes } from './types.js';
@@ -445,7 +445,7 @@ function dcard({ o, d, done }) {
     : `<button class="btn wide" data-copy="${esc(k)}">Copy to my tasks</button>`;
   return `<article class="dcard${done ? ' is-done' : ''}">${top}${origin}
 <h3>${esc(t.name)}${done ? ' <span class="tag ok in"><svg><use href="#i-check"/></svg>Done</span>' : ''}</h3>${folders?.badge(t) || ''}${prog}<p>Type: ${chip}</p><p>Location: ${esc(t.location) || '—'}</p>
-<p>Deadline: ${d ? fmt(d, LONG) : 'None'}${t.time ? ' · ' + fmtTime(t.time) : ''}${t.dur ? ' · ' + durText(t.dur) : ''}</p><p>Repeat: ${repLabel(t)}</p>
+<p>Deadline: ${d ? fmt(d, LONG) : 'None'}${t.time ? ' · ' + timeSpan(t) : ''}</p><p>Repeat: ${repLabel(t)}</p>
 <p>Priority: ${PNAME[prio(t, d)]}${t.priority ? '' : ' (auto)'}${t.escalate && PRI[t.priority] > 1 ? ' · turns High 1 day before the deadline' : ''}</p>${mk ? '' : '<p class="ev-note">📅 Event · nothing to mark as done</p>'}
 ${t.focus ? `<p>Focused: ${mins(t.focus)} ⏱</p>` : ''}
 ${subs ? `<p>Subtasks: ${(t.subs || []).filter(s => s.done).length}/${t.subs.length}</p><ul class="subl">${subs}</ul>` : ''}
@@ -538,11 +538,20 @@ async function delTask(o) {
 }
 
 // Add / edit form
-const setDue = picker(F.due, 'date'), setTime = picker(F.time, 'time');
+const setDue = picker(F.due, 'date'), setTime = picker(F.time, 'time'), setEnd = picker(F.end, 'time');
+// End time: only with a start time (clearing the start clears it); stored as dur, the minutes from start to end
+const HM = /^\d{2}:\d{2}$/;
+function syncEnd() {
+  const on = HM.test(F.time.value);
+  if (!on && F.end.value) setEnd('');
+  F.end.disabled = !on; F.end.placeholder = on ? 'End (optional)' : 'End (set a time first)';
+  F.end.classList.remove('bad'); $('#endHint').hidden = true;
+}
+F.time.addEventListener('input', syncEnd); F.time.addEventListener('change', syncEnd);
+F.end.addEventListener('input', () => { F.end.classList.remove('bad'); $('#endHint').hidden = true; });
 let tyCol = EVC[0], shareSel = new Set(), subEd = [], fileEd = { keep: [], add: [] };
 const syncPri = () => { $('#escRow').hidden = !(PRI[F.priority.value] > 1); };
 F.priority.addEventListener('change', syncPri);
-F.dur.innerHTML = '<option value="">Duration: none</option>' + DURS.map(m => `<option value="${m}">Takes ${durText(m)}</option>`).join('');
 $('#tyPal').innerHTML = EVC.map(c => `<button type="button" role="radio" class="sw" data-c="${c}" style="--sw:${c}" aria-label="Color ${c}"></button>`).join('');
 $('#dayPick').innerHTML = DOW.map((d, i) => `<button type="button" class="chip" data-dw="${i}" aria-pressed="false">${d}</button>`).join('');
 // cur: the value the task already has (a hidden built-in still shows for a task that uses it)
@@ -710,16 +719,10 @@ function openForm(o = null, date = '', opts = {}) {
   F.repeat.querySelector('[data-legacy]')?.remove();
   if (v.repeat === 'custom') { const op = new Option('Repeat: Every N days', 'custom'); op.dataset.legacy = '1'; F.repeat.add(op); }
   F.repeat.value = REP_OK.includes(v.repeat) ? v.repeat : 'never'; F.every.value = v.every || ''; F.notes.value = v.notes || '';
-  // A length set by stretching the task on the time grid (like 75 min) gets its own option so saving keeps it
-  F.dur.querySelector('[data-own]')?.remove();
-  if (+v.dur > 0 && !DURS.includes(+v.dur)) {
-    const op = new Option(`Takes ${durText(+v.dur)}`, String(+v.dur)); op.dataset.own = '1';
-    F.dur.insertBefore(op, [...F.dur.options].find(x => +x.value > +v.dur) || null);
-  }
-  F.dur.value = +v.dur > 0 ? String(+v.dur) : ''; F.links.value = (v.links || []).join('\n');
+  F.links.value = (v.links || []).join('\n');
   F.markable.checked = markable(v);
   $$('#dayPick [data-dw]').forEach(b => b.setAttribute('aria-pressed', String((v.days || []).includes(+b.dataset.dw))));
-  setDue(t ? t.due || '' : v.due || date); setTime(v.time || ''); F.until.value = v.until || '';
+  setDue(t ? t.due || '' : v.due || date); setTime(v.time || ''); syncEnd(); setEnd(HM.test(v.time || '') && +v.dur > 0 ? endTime(v.time, v.dur) : ''); F.until.value = v.until || '';
   mc.set({ mode: v.repeat === 'dates' ? 'dates' : 'rule', dates: v.repeat === 'dates' ? v.dates || [] : [], until: v.until || '', rule: null, at: ISO.test(F.due.value) ? F.due.value : ymd(T.today) });
   shareSel = new Set(t ? others(t) : opts.share || []); renderShare(t);
   F.folder.innerHTML = folders.options(v.folder || ''); F.folder.value = folders.byId(v.folder) ? v.folder : ''; syncSec(v.fsec || '');
@@ -731,8 +734,8 @@ function openForm(o = null, date = '', opts = {}) {
   setMore(moreCount() > 0 && !!(t || opts.share?.length || opts.preset?.folder));
   show(itemDlg);
 }
-// "More options": location, duration, folder, sharing, subtasks, notes, links, files
-const moreCount = () => [F.folder.value, F.location.value.trim(), F.dur.value, !F.markable.checked, shareSel.size, subEd.length, F.notes.value.trim(), F.links.value.trim(), fileEd.keep.length + fileEd.add.length].filter(Boolean).length;
+// "More options": location, folder, sharing, subtasks, notes, links, files
+const moreCount = () => [F.folder.value, F.location.value.trim(), !F.markable.checked, shareSel.size, subEd.length, F.notes.value.trim(), F.links.value.trim(), fileEd.keep.length + fileEd.add.length].filter(Boolean).length;
 function setMore(open) {
   $('#moreBox').hidden = !open; $('#moreT').setAttribute('aria-expanded', String(open));
   const n = moreCount(); $('#moreN').textContent = !open && n ? `${n} filled` : '';
@@ -784,9 +787,19 @@ form.addEventListener('submit', async e => {
   if (r === 'dates' && !d) { bad.push($('#mcal')); $('#repHint').textContent = 'Pick at least one day on the calendar.'; $('#repHint').hidden = false; }
   else if (r !== 'never' && !d) { bad.push(F.due); $('#repHint').textContent = 'Repeats need a deadline.'; $('#repHint').hidden = false; }
   if (until && d && until < d) bad.push($('#mcal'));
+  const tm = HM.test(F.time.value) ? F.time.value : '', en = tm && HM.test(F.end.value) ? F.end.value : '';
+  if (en && en === tm) { bad.push(F.end); $('#endHint').textContent = 'The end time must be different from the start time.'; $('#endHint').hidden = false; }
   $$('.f', form).forEach(el => el.classList.toggle('bad', bad.includes(el)));
   $('#mcal').classList.toggle('bad', bad.includes($('#mcal')));
   if (bad.length) { const b = bad[0]; return b.id === 'mcal' ? (b.querySelector('.mc-d[tabindex="0"]') || b).focus() : b.focus(); }
+  // An end before the start: run past midnight, or did they mean the times the other way round?
+  let dur = en && en !== tm ? durFrom(tm, en) : 0;
+  if (en && en < tm) {
+    const a = await ask(`The end time (${fmtTime(en)}) is earlier than the start time (${fmtTime(tm)}).`, {
+      title: 'End before start', ok: `Continue until tomorrow, ${fmtTime(en)}`, alt: `I meant ${fmtTime(en)} – ${fmtTime(tm)}`, no: 'Go back' });
+    if (!a) return F.end.focus();
+    if (a === 'alt') { setTime(en); setEnd(tm); dur = durFrom(en, tm); }
+  }
 
   // Type → fields
   let type = ty, event = '', eventName = '', eventColor = '';
@@ -805,7 +818,7 @@ form.addEventListener('submit', async e => {
   const prev = S.edit?.t, raw = S.edit?.raw, now = Date.now(), wasShared = S.edit?.src === 'sh';
   const t = {
     id: prev?.id || newId(), name: F.name.value.trim(), type, location: F.location.value.trim(), due: d,
-    time: /^\d{2}:\d{2}$/.test(F.time.value) ? F.time.value : '', dur: +F.dur.value || 0,
+    time: HM.test(F.time.value) ? F.time.value : '', dur,
     repeat: d ? r : 'never', every: r === 'custom' ? Math.min(365, Math.max(1, +F.every.value || 1)) : null,
     days: r === 'days' ? $$('#dayPick [aria-pressed=true]').map(b => +b.dataset.dw) : [], dates: d ? picked : [], until: d ? until : '',
     priority: F.priority.value, escalate: PRI[F.priority.value] > 1 && F.escalate.checked, event, eventName, eventColor, markable: F.markable.checked,

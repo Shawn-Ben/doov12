@@ -178,10 +178,19 @@ export const doneState = t => ({ done: !!t.done, doneOn: t.doneOn || [], doneFro
 export const safeUrl = u => { try { const x = new URL(String(u).trim()); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
 export const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
-// Durations (minutes)
-export const DURS = [15, 30, 45, 60, 90, 120, 180, 240];
+// Durations (minutes). A task stores its length as dur; the add/edit window shows it as an end time.
+// dur can run past midnight (a 10 PM task with dur 180 ends 1 AM the next day); it stays under a full day.
 // 90 → "1.5 h"; lengths that aren't whole or half hours read as "1 h 15 min"
 export const durText = m => (!m ? '' : m < 60 ? m + ' min' : m % 30 ? `${Math.floor(m / 60)} h ${m % 60} min` : (m % 60 ? (m / 60).toFixed(1).replace('.0', '') : m / 60) + ' h');
+const hmOf = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const minOf = hm => +String(hm).slice(0, 2) * 60 + +String(hm).slice(3, 5);
+// "14:30" for a task at 13:00 that takes 90 min (wraps past midnight)
+export const endTime = (time, dur) => hmOf((minOf(time) + (+dur || 0)) % 1440);
+// Minutes from start to end; an end at or before the start means the next day
+export const durFrom = (time, end) => { const d = minOf(end) - minOf(time); return d > 0 ? d : d + 1440; };
+// "9:00 AM – 10:30 AM", "10:00 PM – 1:00 AM (next day)", or just "9:00 AM" with no length
+export const timeSpan = t => !/^\d{2}:\d{2}$/.test(t?.time || '') ? '' : +t.dur > 0
+  ? `${fmtTime(t.time)} – ${fmtTime(endTime(t.time, t.dur))}${minOf(t.time) + +t.dur > 1440 ? ' (next day)' : ''}` : fmtTime(t.time);
 
 // Ids that sort newest-first (Firestore orders by id)
 export const descId = () => String(1e13 - Date.now()).padStart(13, '0') + Math.random().toString(36).slice(2, 6);
@@ -260,22 +269,24 @@ export function monthsary(c, today = T.today) {
 
 // In-app confirm card (used instead of the browser's pop-up). Resolves true (yes) or false.
 // The yes button is named after the action ("Delete", "Remove"...) and turns red for destructive ones.
-export function ask(text, { ok, no = 'Cancel', danger, title = '' } = {}) {
-  const d = document.getElementById('askDlg'), y = d.querySelector('#askOk'), n = d.querySelector('#askNo');
+// alt: a third answer (resolves 'alt'); the three buttons then stack, the main one on top
+export function ask(text, { ok, no = 'Cancel', danger, title = '', alt = '' } = {}) {
+  const d = document.getElementById('askDlg'), y = d.querySelector('#askOk'), n = d.querySelector('#askNo'), z = d.querySelector('#askAlt');
   const verb = (String(text).match(/^(Delete|Remove|Block|Leave|End|Reset|Stop|Restore|Make|Ask)\b/) || [])[1];
   const bad = danger ?? /^(Delete|Remove|Block|Leave|End|Reset|Stop)$/.test(verb || '');
   if (d.open) d.close();
   d.querySelector('#askTitle').textContent = title; d.querySelector('#askTitle').hidden = !title;
   d.querySelector('#askText').textContent = text;
   y.textContent = ok || (verb === 'Ask' ? 'Send' : verb === 'Make' ? 'Make new' : verb) || 'OK'; y.classList.toggle('danger', bad); n.textContent = no;
+  z.hidden = !alt; z.textContent = alt; y.parentElement.classList.toggle('stack', !!alt);
   return new Promise(res => {
     let done = false;
     const end = v => {
-      if (done) return; done = true; y.onclick = n.onclick = d.onclose = null;
+      if (done) return; done = true; y.onclick = n.onclick = z.onclick = d.onclose = null;
       if (!d.open) return res(v);
       d.classList.add('closing'); setTimeout(() => { d.classList.remove('closing'); if (d.open) d.close(); res(v); }, 160);
     };
-    y.onclick = () => end(true); n.onclick = () => end(false); d.onclose = () => end(false);
+    y.onclick = () => end(true); n.onclick = () => end(false); z.onclick = () => end('alt'); d.onclose = () => end(false);
     d.showModal(); n.focus();
   });
 }

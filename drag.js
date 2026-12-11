@@ -13,7 +13,7 @@ export function initDrag(api) {
   const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
   const snap = m => Math.round(m / STEP) * STEP;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const span = (s, len) => `${fmtTime(hm(s))} – ${fmtTime(hm(s + len))}`;
+  const span = (s, len) => `${fmtTime(hm(s))} – ${fmtTime(hm((s + len) % DAY))}${s + len > DAY ? ' (next day)' : ''}`;
   const q = t => `“${t.name.length > 40 ? t.name.slice(0, 39) + '…' : t.name}”`;
   const fromKey = k => { const [src, fid] = String(k).split(':'); return { src, fid }; };
 
@@ -125,6 +125,9 @@ export function initDrag(api) {
     const bar = el.classList.contains('tgs');
     if (!timed) edge = 'move';
     const s0 = timed ? +el.dataset.s : null, len0 = timed ? +el.dataset.len : +o.t.dur || 60;
+    // ov: minutes a past-midnight task runs into the next day (its block stops at midnight).
+    // Moving it or dragging its top edge keeps that; pulling the bottom edge up makes it end the same day.
+    const ov = timed ? +el.dataset.ov || 0 : 0;
     const minAt = py => (py - body.getBoundingClientRect().top) / HH * 60 + h0;
     const grab = timed ? minAt(y) - s0 : 15;
     // Day view on Tasks: other days come from the dock
@@ -168,11 +171,11 @@ export function initDrag(api) {
         }
         adOver(null); tipOff();
         let s = s0, len = len0;
-        if (edge === 'move') s = clamp(snap(minAt(py) - grab), h0, h1 - len);
-        else if (edge === 'top') { const e = s0 + len0; s = clamp(snap(minAt(py)), h0, e - STEP); len = e - s; }
+        if (edge === 'move') { s = clamp(snap(minAt(py) - grab), h0, ov ? h1 - STEP : h1 - len); len = len0 + ov; }
+        else if (edge === 'top') { const e = s0 + len0; s = clamp(snap(minAt(py)), h0, e - STEP); len = e - s + ov; }
         else len = clamp(snap(minAt(py)), s0 + STEP, h1) - s0;
         if (ghost.parentElement !== cols[i]) cols[i].appendChild(ghost);
-        const hpx = Math.max(22, len / 60 * HH - 2);
+        const hpx = Math.max(22, Math.min(len, h1 - s) / 60 * HH - 2);
         ghost.style.top = (s - h0) / 60 * HH + 'px'; ghost.style.height = hpx + 'px'; ghost.classList.toggle('one', hpx < 40);
         const day = bd ? bd.day : addD(a, i), other = rep && edge === 'move' && colAt(px) !== (bar ? c0 : i0);
         ghost.querySelector('small').textContent = ((bd ? +day !== +d0 : i !== i0) ? dayName(day) + ' · ' : '') + span(s, len) + (other ? ' · repeats keep their day' : '') + (bar ? ' · every day' : '');
@@ -207,7 +210,7 @@ export function initDrag(api) {
           apply(o, patch, `${q(o.t)} is now all day${rep ? '' : ' · ' + fmt(c.day, DAYF)}`);
           return;
         }
-        if (timed && c.s === s0 && c.len === len0 && c.i === i0) return decorateAll(); // picked up and put back
+        if (timed && c.s === s0 && c.len === len0 + ov && c.i === i0) return decorateAll(); // picked up and put back
         const patch = { time: hm(c.s) };
         if (!rep) patch.due = ymd(c.day);
         if (edge !== 'move' || !timed) patch.dur = c.len;
@@ -261,7 +264,7 @@ export function initDrag(api) {
 
   /* ---------- Pointer plumbing ---------- */
   const BOXES = ['#tg', '#ctg', '#grid'];
-  const SRC = '#tg .tgb, #tg .tga, #ctg .tgb, #ctg .tga, #grid .card';
+  const SRC = '#tg .tgb:not(.tail), #tg .tga, #ctg .tgb:not(.tail), #ctg .tga, #grid .card'; // a past-midnight piece (.tail) only opens the task
   let P = null, D = null, lastX = 0, lastY = 0, dropAt = 0, raf = 0;
   const busy = () => !!D || Date.now() - dropAt < 400;
   function begin(el, x, y, target, touch) {
@@ -355,8 +358,9 @@ export function initDrag(api) {
     } else {
       if (!/^\d{2}:\d{2}$/.test(t.time || '')) return toast(`${q(t)} has no time yet. Drag it into the time grid or edit it to add one.`);
       const s = toMin(t.time), len = +t.dur || 30;
-      if (ctrl) { const n = clamp(len + dir * STEP, STEP, DAY - s); patch = { dur: n }; msg = `${q(t)} is now ${span(s, n)}`; }
-      else { const n = clamp(s + dir * STEP, 0, DAY - len); patch = { time: hm(n) }; msg = `${q(t)} is now ${span(n, len)}`; }
+      // The end can go past midnight (up to just under a day); a task that already does can still move later
+      if (ctrl) { const n = clamp(len + dir * STEP, STEP, DAY - STEP); patch = { dur: n }; msg = `${q(t)} is now ${span(s, n)}`; }
+      else { const n = clamp(s + dir * STEP, 0, s + len > DAY ? DAY - STEP : DAY - len); patch = { time: hm(n) }; msg = `${q(t)} is now ${span(n, len)}`; }
       if (fixedDays(t)) msg += ' (every repeat)';
     }
     const box = el.closest(BOXES.join(','));

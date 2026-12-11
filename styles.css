@@ -494,6 +494,11 @@ select.f[data-ev=birthday]{border-color:var(--ev-b)}select.f[data-ev=holiday]{bo
 .dlg-actions.c{justify-content:center}.dlg-actions.wrap{flex-wrap:wrap;justify-content:center}
 .row{display:flex;gap:10px}
 .every,.tm{flex:0 0 clamp(150px,26%,240px)}
+.tpair{display:flex;gap:10px;flex:0 0 clamp(310px,52%,490px);min-width:0}
+.tpair .tm{flex:1 1 0;min-width:0}
+/* End time before a start time is set: same solid field (text stays readable), dashed edge in the field's own ink */
+.fpk:has(> :disabled){border-style:dashed;border-color:color-mix(in srgb,var(--field-ink) 45%,transparent);cursor:not-allowed}
+:root .fpk > .fpk-in:disabled{cursor:not-allowed;opacity:1}
 .notes{height:clamp(120px,24vh,190px);border-radius:var(--fr);padding:14px 20px;resize:none;text-align:left;text-align-last:auto;line-height:1.4}
 .dlg-actions{display:flex;justify-content:flex-end;gap:16px;padding:4px}
 .btn{padding:.75em 2.4em;font-size:18px;line-height:1.1}
@@ -564,6 +569,12 @@ select.f[data-ev=birthday]{border-color:var(--ev-b)}select.f[data-ev=holiday]{bo
 .tgb.one{flex-direction:row;align-items:center;gap:5px;padding:0 6px}
 .tgb.one b{flex:0 1 auto;min-width:0}
 .tgb.one small{flex:none}
+/* one line with a time range (.rg): the name keeps a few letters and the range trims instead */
+.tgb.one:has(> small.rg) b{flex:0 1000 auto;min-width:min(4em,45%)}
+.tgb.one small.rg{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A task past midnight: its block stops at the bottom of the day and goes on at the top of the next (dashed join) */
+.tgb.ov{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:2px dashed currentColor}
+.tgb.tail{border-top-left-radius:0;border-top-right-radius:0;border-top:2px dashed currentColor;cursor:pointer}
 .tgb.done,.tga.done{opacity:.5;text-decoration:line-through}
 .tgb.src-fr,.tga.src-fr{outline:1.5px dashed currentColor;outline-offset:-3px}
 .tg-now{position:absolute;left:0;right:0;height:2px;background:var(--b1);z-index:2}
@@ -837,6 +848,8 @@ button.ctr-card:hover{filter:brightness(1.04)}button.ctr-card:active{transform:s
   .panel-foot .pager{position:static}
   .row{flex-direction:column}
   .every,.tm,.ctr-emo{flex:none}
+  .tpair{flex:none}
+  .tpair .tm{flex:1 1 0}
   .f,.fsearch .f{font-size:16px} /* 16px+ stops iPhone auto-zooming into fields */
   #friends{padding:14px 10px}
   .fsearch{gap:10px}
@@ -1285,6 +1298,8 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .askd .dlg-body{text-align:center}
 .askd #askText{font-size:1.05em;line-height:1.4;margin:4px 0 8px}
 .askd .dlg-actions{justify-content:center;gap:12px}
+.askd .dlg-actions.stack{flex-direction:column-reverse;align-items:stretch;gap:10px}
+.askd .dlg-actions.stack .btn{white-space:normal;height:auto;min-height:44px;padding-block:8px}
 /* Bottom nav on phones: smaller buttons with room between them */
 @media (max-width:560px){
   .bnav{gap:10px;padding:8px 12px;border-radius:24px}
