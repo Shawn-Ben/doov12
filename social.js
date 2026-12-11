@@ -19,7 +19,9 @@
 //   funds/{id}                  name, quota, cur, freq, start, target, code, members[], roles{uid: role}, invited[], banned[], rt, jc, at, updated
 //   funds/{id}/contribs/{cid}   uid (whose), by (who logged it), amt, date, note, at
 //   fundCodes/{code}            fund, name   (look up a group code to join)
-//   users/{uid}/money/{id}      kind (in|out), amt, cat, note, date, fc (fundId/cid when it came from a fund)
+//   users/{uid}/money/{id}      kind (in|out), amt, cat, note, date, fc (fundId/cid when it came from a fund), bl (billId/date for a paid bill)
+//   bills/{id}                  name, amt, cur, cycle, kind (bill|sub), start, mode (split|payer), payer, owner, members[], invited[],
+//                               paid{'YYYY-MM-DD_uid': true}, pk (the key a tick changed), rt, at, updated
 import { cleanProfile } from './auth.js';
 import { descId } from './util.js';
 
@@ -29,7 +31,7 @@ const watched = new Set(); // friends whose tasks are loaded for calendar compar
 const blank = () => ({
   friends: new Map(), notes: new Map(), profiles: new Map(), inbound: new Map(), ftasks: new Map(), shared: [], nudges: [], me: null,
   acts: new Map(), sessions: [], blocked: new Set(), counters: [], ctrReady: false, folders: [], love: [],
-  funds: [], finv: [], fcon: new Map(), fundsReady: false, money: [], moneyReady: false,
+  funds: [], finv: [], fcon: new Map(), fundsReady: false, money: [], moneyReady: false, bills: [], binv: [], billsReady: false,
 });
 const emit = () => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f(st)); }); };
 const ref = (...p) => F.doc(db, ...p);
@@ -54,7 +56,7 @@ const byCat = (c, q) => (c.includes('*') ? q : F.query(q, F.where('cat', 'in', c
 // Keep listeners in step with friends, sharing, Set-task and session members
 function sync() {
   if (!st) return;
-  const keep = new Set(['f', 'n', 's', 'me', 'z', 'ss', 'b', 'ct', 'fd', 'lv', 'fn', 'fi', 'my', 'a:' + me]);
+  const keep = new Set(['f', 'n', 's', 'me', 'z', 'ss', 'b', 'ct', 'fd', 'lv', 'fn', 'fi', 'my', 'bl', 'bi', 'a:' + me]);
   const people = new Set();
   st.shared.forEach(t => (t.members || []).forEach(m => people.add(m)));
   st.sessions.forEach(x => (x.members || []).forEach(m => people.add(m)));
@@ -62,6 +64,7 @@ function sync() {
   st.folders.forEach(x => (x.members || []).forEach(m => people.add(m)));
   st.love.forEach(x => (x.members || []).forEach(m => people.add(m)));
   [...st.funds, ...st.finv].forEach(x => [...(x.members || []), ...Object.keys(x.roles || {})].forEach(m => people.add(m)));
+  [...st.bills, ...st.binv].forEach(x => (x.members || []).forEach(m => people.add(m)));
   st.fcon.forEach(list => list.forEach(c => people.add(c.uid)));
   // Contributions of every fund I'm in (they make the totals)
   for (const f of st.funds) {
@@ -112,6 +115,8 @@ export const social = {
     listen('a:' + me, F.query(col('users', me, 'activity'), F.limit(15)), s => { st.acts.set(me, s.docs.map(d => ({ id: d.id, owner: me, ...d.data() }))); emit(); });
     listen('fn', F.query(col('funds'), F.where('members', 'array-contains', me)), s => { st.funds = s.docs.map(d => ({ ...d.data(), id: d.id })); st.fundsReady = true; sync(); });
     listen('fi', F.query(col('funds'), F.where('invited', 'array-contains', me)), s => { st.finv = s.docs.map(d => ({ ...d.data(), id: d.id })); sync(); });
+    listen('bl', F.query(col('bills'), F.where('members', 'array-contains', me)), s => { st.bills = s.docs.map(d => ({ ...d.data(), id: d.id })); st.billsReady = true; sync(); });
+    listen('bi', F.query(col('bills'), F.where('invited', 'array-contains', me)), s => { st.binv = s.docs.map(d => ({ ...d.data(), id: d.id })); sync(); });
     listen('my', col('users', me, 'money'), s => { st.money = s.docs.map(d => ({ ...d.data(), id: d.id })); st.moneyReady = true; emit(); });
   },
   stop(silent) { L.forEach(u => u()); L.clear(); st = null; watched.clear(); if (!silent) emit(); },
@@ -236,6 +241,17 @@ export const social = {
   },
   addContrib: (fid, c) => { const { id, ...rest } = c; return F.setDoc(ref('funds', fid, 'contribs', id), rest); },
   delContrib: (fid, cid) => F.deleteDoc(ref('funds', fid, 'contribs', cid)),
+  // Finance: bills & subscriptions
+  createBill: b => { const { id, ...rest } = b; return F.setDoc(ref('bills', id), { ...rest, owner: me, payer: me, members: [me], invited: [], paid: {}, at: Date.now(), updated: Date.now() }); },
+  planBill: (id, patch) => F.updateDoc(ref('bills', id), { ...patch, updated: Date.now() }),
+  inviteBill: (id, fid, on) => F.updateDoc(ref('bills', id), { invited: on ? F.arrayUnion(fid) : F.arrayRemove(fid), rt: fid, updated: Date.now() }),
+  joinBill: id => F.updateDoc(ref('bills', id), { members: F.arrayUnion(me), invited: F.arrayRemove(me), updated: Date.now() }),
+  declineBill: id => F.updateDoc(ref('bills', id), { invited: F.arrayRemove(me), updated: Date.now() }),
+  kickBill: (id, uid) => F.updateDoc(ref('bills', id), { members: F.arrayRemove(uid), rt: uid, updated: Date.now() }),
+  leaveBill: id => F.updateDoc(ref('bills', id), { members: F.arrayRemove(me), updated: Date.now() }),
+  // key: 'YYYY-MM-DD_uid'
+  tickBill: (id, key, on) => F.updateDoc(ref('bills', id), { ['paid.' + key]: on ? true : F.deleteField(), pk: key, updated: Date.now() }),
+  delBill: id => F.deleteDoc(ref('bills', id)),
   // Finance: my income and expense log
   putMoney: x => { const { id, ...rest } = x; return F.setDoc(ref('users', me, 'money', id), rest); },
   delMoney: id => F.deleteDoc(ref('users', me, 'money', id)),

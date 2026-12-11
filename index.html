@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="default" data-style="original">
+<html lang="en" data-theme="starry" data-style="fancy" data-bg="dither">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -329,7 +329,7 @@
       <input class="f" name="due" type="text" placeholder="Deadline (optional)">
       <div class="tpair">
         <input class="f tm" name="time" type="text" placeholder="Time (optional)" aria-label="Start time">
-        <input class="f tm" name="end" type="text" placeholder="End (set a time first)" aria-label="End time" disabled>
+        <input class="f tm" name="end" type="text" placeholder="End time" aria-label="End time" disabled>
       </div>
     </div>
     <p class="hint" id="endHint" hidden></p>
@@ -520,6 +520,40 @@
   </form>
 </dialog>
 
+<dialog class="dlg small2" id="fnBillDlg" aria-labelledby="fnBillT">
+  <form class="dlg-body" id="fnBillForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="fnBillT">New bill or subscription</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <label class="lbl" for="fnBName">Name</label>
+    <input class="f" id="fnBName" maxlength="40" placeholder="e.g. WiFi, Rent, Netflix">
+    <span class="lbl">What it is</span>
+    <div class="seg" id="fnBKind" role="group" aria-label="What it is"><button type="button" data-v="bill">🧾 Bill</button><button type="button" data-v="sub">🔁 Subscription</button></div>
+    <label class="lbl" for="fnBAmt">Amount <small>(the whole bill)</small></label>
+    <span class="fin-money"><span id="fnCur4" aria-hidden="true">₱</span><input class="f" id="fnBAmt" type="number" inputmode="decimal" min="1" step="0.01" placeholder="e.g. 1499"></span>
+    <span class="lbl">How often</span>
+    <div class="seg fin-seg4" id="fnBCycle" role="group" aria-label="How often"><button type="button" data-v="Weekly">Weekly</button><button type="button" data-v="Monthly">Monthly</button><button type="button" data-v="Quarterly">Quarterly</button><button type="button" data-v="Yearly">Yearly</button></div>
+    <label class="lbl" for="fnBStart">Next due date</label>
+    <input class="f" id="fnBStart" type="date">
+    <div id="fnBWho" hidden>
+      <span class="lbl">Who pays <small>(when it's shared with friends)</small></span>
+      <div class="seg" id="fnBMode" role="group" aria-label="Who pays"><button type="button" data-v="split">Split evenly</button><button type="button" data-v="payer">One payer</button></div>
+      <div id="fnBPayerW" hidden><label class="lbl" for="fnBPayer">Who pays the bill <small>(the others send them their share)</small></label><select class="f" id="fnBPayer"></select></div>
+      <p class="hint" id="fnBWhoH" hidden></p>
+    </div>
+    <p class="fin-prev" id="fnBPrev" aria-live="polite"></p>
+    <p class="err" role="alert" id="fnBillErr"></p>
+    <div class="dlg-actions"><button class="btn" type="submit" id="fnBillOk">Add bill</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg mid" id="fnBillInvDlg" aria-labelledby="fnBInvT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="fnBInvT">Share with friends</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="fin-dsub" id="fnBInvSub"></p>
+    <ul class="fin-rows fin-dl" id="fnBInv"></ul>
+    <p class="hint">Friends you invite see the bill once they join. The amount splits evenly, or one person pays and the others send their share (change it in Edit bill).</p>
+  </div>
+</dialog>
+
 <dialog class="dlg small2" id="fnSetDlg" aria-labelledby="fnSetT">
   <div class="dlg-body">
     <div class="dlg-top"><h2 id="fnSetT">Finance settings</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
@@ -527,6 +561,7 @@
     <select class="f" id="fnCurSel"></select>
     <p class="hint">For your budget and new funds. A group fund keeps the currency it was made with.</p>
     <button type="button" class="w-row tog" role="switch" id="fnFcSw" aria-checked="true"><span class="w-t"><b>Fund contributions count as spending</b><small>What you put into a fund shows in your budget as 🐷 Savings</small></span><i aria-hidden="true"></i></button>
+    <button type="button" class="w-row tog" role="switch" id="fnBbSw" aria-checked="true"><span class="w-t"><b>Paid bills count as spending</b><small>Marking a bill or your share paid adds it to your budget as 💡 Bills</small></span><i aria-hidden="true"></i></button>
   </div>
 </dialog>
 

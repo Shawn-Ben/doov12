@@ -1,6 +1,6 @@
 // Bukas service worker: versioned app shell (page + scripts served together from one cache), push notifications.
 // Bump VERSION on EVERY deploy: that is what ships the new page and scripts to installed apps.
-const VERSION = 'doo-v54';
+const VERSION = 'doo-v55';
 const SHELL = ['./', 'styles.css', 'boot.js', 'splash.js', 'app.js', 'store.js', 'auth.js', 'social.js', 'util.js', 'sidebar.js', 'clocks.js', 'plan.js', 'people.js', 'counters.js', 'quick.js', 'ics.js', 'push.js', 'tour.js', 'folders.js', 'love.js', 'finance.js', 'drag.js', 'minical.js', 'types.js',
   'firebase-config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 

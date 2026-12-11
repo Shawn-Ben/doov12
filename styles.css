@@ -903,6 +903,11 @@ button.ctr-card:hover{filter:brightness(1.04)}button.ctr-card:active{transform:s
 /* Theme header background + logo color: a pair every theme sets to contrast */
 #splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--hdr-g,var(--hdr));color:var(--logo);transition:opacity .35s ease;cursor:pointer}
 #splash.out{opacity:0;pointer-events:none}
+/* A still dither glow behind the logo, like the Dither background: the horizon in the look's colors, drawn as 4px dots */
+#splash::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;
+  background:radial-gradient(130% 55% at 50% 78%,var(--today) 0,color-mix(in srgb,var(--k-sel) 85%,transparent) 32%,transparent 66%);
+  -webkit-mask:radial-gradient(circle at 2px 2px,#000 1.45px,transparent 1.6px) 0 0/4px 4px;mask:radial-gradient(circle at 2px 2px,#000 1.45px,transparent 1.6px) 0 0/4px 4px}
+.spl{position:relative}
 .spl{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.8vmin,16px);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 #splash.out .spl{transform:scale(1.06)}
 .spl-check{width:clamp(84px,24vmin,150px);height:auto;overflow:visible}
@@ -1104,6 +1109,8 @@ body.nav-mini .toast{bottom:calc(64px + env(safe-area-inset-bottom))}
 :root:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav) button:not(.plain):is([aria-selected=true],[aria-pressed=true]){background:var(--modal-ink);color:var(--hdr)}
 /* Fields */
 :where(:root:is([data-style=fancy],[data-style=glass])) .f{color:inherit}
+/* an empty required select ("Type of task") keeps the dialog's ink too; --field-ink is for the solid fields of other styles */
+:where(:root:is([data-style=fancy],[data-style=glass])) select.f:invalid{color:inherit}
 :root:is([data-style=fancy],[data-style=glass]) .f{background:color-mix(in srgb,currentColor 7%,transparent);border:1px solid color-mix(in srgb,currentColor 14%,transparent);box-shadow:none}
 :root:is([data-style=fancy],[data-style=glass]) .f:focus{border-color:color-mix(in srgb,currentColor 40%,transparent)}
 :root:is([data-style=fancy],[data-style=glass]) .f option{background:var(--sheet);color:var(--ink)}
@@ -1929,8 +1936,32 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 .fin-body{display:flex;flex-direction:column;gap:16px}
 .fin-head{display:flex;align-items:center;gap:10px}
 .fin-head h2{flex:1;margin:0;font-size:1.6em}
-.fin-tabs{max-width:440px}
-.fin-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.fin-tabs{max-width:680px;grid-auto-columns:auto}
+.fin-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:normal;line-height:1.15;text-align:center}
+.fin-card.fin-desc{margin:0;padding:10px 16px;border-radius:16px;line-height:1.45;font-size:.95em}
+
+/* bills & subscriptions: cards on --hi-g / --hi-ink like fund cards; marks and rings use currentColor */
+.fin-bill{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border-radius:20px;background:var(--hi-g);color:var(--hi-ink);box-shadow:0 4px 0 var(--ledge),0 8px 18px rgba(0,0,0,.12)}
+.fin-bill.late{box-shadow:0 0 0 2.5px currentColor,0 4px 0 var(--ledge),0 8px 18px rgba(0,0,0,.12)}
+.fin-bill-m{flex:1 1 200px;min-width:0;display:flex;align-items:center;gap:12px;color:inherit;text-align:left;border-radius:14px;padding:2px}
+.fin-bill-i{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;font-size:24px;background:color-mix(in srgb,currentColor 14%,transparent)}
+.fin-bill-pay{flex:none;margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+.fin-bill-pay svg{width:16px;height:16px;fill:currentColor}
+.fin-card .fin-stats.fin-brow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;text-align:center}
+.fin-bdates li{flex-wrap:wrap}
+.fin-rows.fin-bdates li>span:first-child{flex:1 1 9.5em}
+.fin-bdates .fin-whos+.btn{margin-left:auto}
+.fin-bdates li.late b{text-decoration:underline wavy color-mix(in srgb,#D9534F 70%,currentColor);text-underline-offset:4px}
+.fin-bdates .btn{flex:none}
+.fin-whos{display:flex;flex-wrap:wrap;gap:6px;flex:none!important;flex-direction:row!important}
+.fin-who{position:relative;display:inline-grid;place-items:center;padding:3px;border-radius:50%;color:inherit;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 45%,transparent)}
+.fin-who.ok{box-shadow:inset 0 0 0 2.5px currentColor}
+.fin-who i{position:absolute;right:-5px;bottom:-4px;display:grid;place-items:center;width:15px;height:15px;border-radius:50%;font-size:10px;font-style:normal;font-weight:800;background:var(--hi-g);color:var(--hi-ink);box-shadow:0 0 0 1.5px currentColor}
+button.fin-who{cursor:pointer}
+button.fin-who:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.fin-bset{display:flex;flex-direction:column;gap:14px}
+.fin-seg4{gap:8px}
+.fin-seg4 button{padding-inline:.2em}
 .fin-n{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#E04848;color:#fff;font-size:12px;line-height:1}
 .fin-card{background:var(--panel-g);color:var(--ink);border-radius:20px;padding:clamp(14px,2vw,20px);box-shadow:0 4px 0 var(--ledge),0 8px 18px rgba(0,0,0,.1)}
 .fin-card h4{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font-size:1.15em}
@@ -2176,11 +2207,12 @@ body.nav-mini .ddock{bottom:calc(44px + env(safe-area-inset-bottom))}
 .mc-d.now b::after{content:"";position:absolute;left:30%;right:30%;bottom:2px;height:2.5px;border-radius:2px;background:currentColor}
 .mc-d:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 @media (hover:hover){.mc-d:hover,.mc-nav:hover,.mc-sel:hover{background:color-mix(in srgb,currentColor 12%,transparent)}}
-/* Rule mode: dashed ring on each repeat, the deadline tinted, the last repeat filled; repeats after it fade */
-.mc-d.rep b{outline:2px dashed currentColor;outline-offset:-3px}
-.mc-d.rep.off b{outline-style:dotted;opacity:.45}
-.mc-d.start b{background:color-mix(in srgb,currentColor 18%,transparent);outline-style:solid}
-.mc-d.end b{background:var(--hi-g);color:var(--hi-ink);outline:2px solid var(--hi-ink);outline-offset:-4px}
+/* Rule mode: each repeat is a filled circle in the look's highlight (with its own ink); the deadline gets a thin ring,
+   the last repeat a thick one; repeats after the end only get a faint tint */
+.mc-d.rep b,.mc-d.start b,.mc-d.end b{background:var(--hi-g);color:var(--hi-ink)}
+.mc-d.rep.off b{background:color-mix(in srgb,currentColor 13%,transparent);color:inherit;font-weight:500}
+.mc-d.start b{outline:2px solid currentColor;outline-offset:1px}
+.mc-d.end b{outline:3px solid currentColor;outline-offset:1px;font-weight:800}
 /* Dates mode: picked days filled; a span is one band */
 .mc-d.pk b{background:var(--hi-g);color:var(--hi-ink)}
 .mc-d.in{background:var(--hi-g);background-attachment:fixed;color:var(--hi-ink);border-radius:0} /* one gradient across the band, no seams */

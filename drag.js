@@ -22,7 +22,7 @@ export function initDrag(api) {
     if (!o) return '';
     if (o.src === 'fr') return `${api.fname(o.fid)}'s task is view only. Copy it to your tasks to change it.`;
     if (o.src === 'cls') return 'Class times come from your Course folder. Change them in Portfolio.';
-    if (o.src === 'fin') return 'Fund dates follow the fund. Change them on the Finance page.';
+    if (o.src === 'fin') return 'Fund and bill dates follow their plan. Change them on the Finance page.';
     if (o.src !== 'own' && o.src !== 'sh') return "This item can't be moved.";
     if (day && o.t && fixedDays(o.t)) return 'Repeating tasks keep their days. Edit the task to change them.';
     return '';

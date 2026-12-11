@@ -544,7 +544,7 @@ const HM = /^\d{2}:\d{2}$/;
 function syncEnd() {
   const on = HM.test(F.time.value);
   if (!on && F.end.value) setEnd('');
-  F.end.disabled = !on; F.end.placeholder = on ? 'End (optional)' : 'End (set a time first)';
+  F.end.disabled = !on; F.end.placeholder = on ? 'End (optional)' : 'End time'; F.end.parentElement.title = on ? '' : 'Set a start time first';
   F.end.classList.remove('bad'); $('#endHint').hidden = true;
 }
 F.time.addEventListener('input', syncEnd); F.time.addEventListener('change', syncEnd);
@@ -2099,7 +2099,7 @@ love = initLove(api);
 fin = initFinance(api);
 
 // Boot
-{ let b = null; try { b = localStorage.getItem('doo.bg'); } catch {} document.documentElement.dataset.bg = b ?? (ANIM.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'none'); }
+{ let b = null; try { b = localStorage.getItem('doo.bg'); } catch {} document.documentElement.dataset.bg = b ?? (ANIM.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'none'); } // (boot.js gives a first visit the Dither background)
 setTheme(document.documentElement.dataset.theme || 'default');
 setBg(document.documentElement.dataset.bg);
 setRange(S.range);

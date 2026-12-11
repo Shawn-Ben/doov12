@@ -333,6 +333,61 @@ service cloud.firestore {
       allow delete: if signedIn() && fundOf(resource.data.fund).roles.get(me(), '') == 'Owner';
     }
 
+    // Finance: bills & subscriptions (personal, or shared with friends). paid{'YYYY-MM-DD_uid': true} holds who paid which due date;
+    // pk names the one key a tick changes. mode split: everyone pays their own share. mode payer: the payer pays the bill
+    // and the others send them their share; the payer can also tick a share as received. rt names the person an invite or removal is about.
+    match /bills/{id} {
+      function okBill(d) {
+        return d.name is string && d.name.size() > 0 && d.name.size() <= 40
+          && d.amt is number && d.amt > 0 && d.amt <= 1000000000
+          && d.cycle in ['Weekly', 'Monthly', 'Quarterly', 'Yearly'] && d.kind in ['bill', 'sub']
+          && d.cur is string && d.cur.size() <= 4 && d.start is string && d.start.size() == 10
+          && d.mode in ['split', 'payer'] && d.payer in d.members && d.owner in d.members
+          && d.members is list && d.members.size() <= 20 && d.invited is list && d.invited.size() <= 20
+          && d.paid is map && d.paid.size() <= 3000;
+      }
+      function isDayKey(k) { return k.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_.+$'); }
+      allow read: if signedIn() && (me() in resource.data.members || me() in resource.data.invited);
+      allow create: if signedIn() && okBill(request.resource.data) && request.resource.data.owner == me()
+        && request.resource.data.members == [me()] && request.resource.data.payer == me()
+        && request.resource.data.invited == [] && request.resource.data.paid.size() == 0;
+      allow update: if signedIn() && okBill(request.resource.data) && request.resource.data.owner == resource.data.owner && (
+        // the owner changes the plan
+        (me() == resource.data.owner
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'amt', 'cycle', 'kind', 'start', 'mode', 'payer', 'updated']))
+        // the owner invites a friend, or takes an invite back
+        || (me() == resource.data.owner && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invited', 'rt', 'updated'])
+          && ((request.resource.data.invited == resource.data.invited.concat([request.resource.data.rt])
+              && isFriend(me(), request.resource.data.rt) && !(request.resource.data.rt in resource.data.members)
+              && !(request.resource.data.rt in resource.data.invited))
+            || request.resource.data.invited == resource.data.invited.removeAll([request.resource.data.rt])))
+        // the owner removes someone (not the payer: pick another payer first)
+        || (me() == resource.data.owner && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'rt', 'updated'])
+          && request.resource.data.rt != me() && request.resource.data.rt != resource.data.payer
+          && request.resource.data.members == resource.data.members.removeAll([request.resource.data.rt]))
+        // accept or decline an invite
+        || (me() in resource.data.invited && !(me() in resource.data.members)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'invited', 'updated'])
+          && request.resource.data.members == resource.data.members.concat([me()])
+          && request.resource.data.invited == resource.data.invited.removeAll([me()]))
+        || (me() in resource.data.invited
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invited', 'updated'])
+          && request.resource.data.invited == resource.data.invited.removeAll([me()]))
+        // leave (not the owner or the payer)
+        || (me() in resource.data.members && me() != resource.data.owner && me() != resource.data.payer
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updated'])
+          && request.resource.data.members == resource.data.members.removeAll([me()]))
+        // tick or untick a due date: your own, or (one-payer bills) anyone's when you're the payer
+        || (me() in resource.data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'pk', 'updated'])
+          && request.resource.data.pk is string && isDayKey(request.resource.data.pk)
+          && request.resource.data.paid.diff(resource.data.paid).affectedKeys().hasOnly([request.resource.data.pk])
+          && (request.resource.data.pk.split('_')[1] == me()
+            || (resource.data.mode == 'payer' && me() == resource.data.payer && request.resource.data.pk.split('_')[1] in resource.data.members)))
+      );
+      allow delete: if signedIn() && resource.data.owner == me();
+    }
+
     // Reports: write-only for users, reviewed in the Firebase console
     match /reports/{id} {
       allow create: if signedIn() && request.resource.data.from == me()
