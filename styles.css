@@ -146,8 +146,8 @@ button:not(.plain)[aria-selected=true],button:not(.plain)[aria-pressed=true]{--r
 .eyes b::before{content:'';position:absolute;left:32%;top:42%;width:42%;height:46%;background:#2B2B33;border-radius:50%}
 .eyes b::after{content:'';position:absolute;left:0;right:0;top:0;height:52%;background:#E8B93B;border-bottom:1.5px solid #9B7414;animation:tired 3.2s ease-in-out infinite}
 @keyframes tired{0%,100%{height:50%}40%{height:62%}50%{height:100%}58%{height:56%}}
-.wave{inset:0;border-radius:50%;overflow:hidden}
-.wave svg{position:absolute;left:0;bottom:-3%;width:200%;height:40%;fill:#3BB6E8;opacity:.85;animation:wave 2.6s linear infinite}
+.avw>.wave{inset:0;border-radius:50%;overflow:hidden}
+.avw>.wave svg{position:absolute;left:0;bottom:-3%;width:200%;height:40%;fill:#3BB6E8;opacity:.85;animation:wave 2.6s linear infinite}
 @keyframes wave{to{transform:translateX(-50%)}}
 .book{right:-10%;bottom:-4%;width:48%;height:34%;perspective:80px}
 .book b{position:absolute;top:0;width:50%;height:100%;background:#fff;border:1.5px solid #6A5AE0}
@@ -498,7 +498,7 @@ select.f[data-ev=birthday]{border-color:var(--ev-b)}select.f[data-ev=holiday]{bo
 /* End time before a start time is set: same solid field (text stays readable), dashed edge in the field's own ink */
 .fpk:has(> :disabled){border-style:dashed;border-color:color-mix(in srgb,var(--field-ink) 45%,transparent);cursor:not-allowed}
 :root .fpk > .fpk-in:disabled{cursor:not-allowed;opacity:1}
-.notes{height:clamp(120px,24vh,190px);border-radius:var(--fr);padding:14px 20px;resize:none;text-align:left;text-align-last:auto;line-height:1.4}
+textarea.notes{height:clamp(120px,24vh,190px);border-radius:var(--fr);padding:14px 20px;resize:none;text-align:left;text-align-last:auto;line-height:1.4}
 .dlg-actions{display:flex;justify-content:flex-end;gap:16px;padding:4px}
 .btn{padding:.75em 2.4em;font-size:18px;line-height:1.1}
 .btn.danger{color:var(--del);border-color:var(--del);margin-right:auto}
@@ -979,13 +979,23 @@ main > .view{position:relative;z-index:1}
 .bgfx .star{width:var(--s);height:var(--s);border-radius:50%;background:#fff;box-shadow:0 0 6px 1px rgba(255,255,255,.7);animation:twinkle var(--t) ease-in-out var(--d) infinite}
 .bgfx .shoot{top:12%;left:-20%;width:120px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#fff);transform:rotate(18deg);animation:shoot 9s ease-in 3s infinite}
 .bgfx .petal{top:-40px;width:var(--s);height:calc(var(--s) * .8);border-radius:100% 0 100% 0;background:linear-gradient(135deg,#FFE3EE,#F7A8C4);opacity:.85;box-shadow:0 1px 2px rgba(200,80,120,.2);animation:petal var(--t) linear var(--d) infinite}
-.bgfx .wave{left:0;bottom:0;width:200%;height:var(--h);background:var(--w) repeat-x 0 100%/50% 100%;opacity:var(--o);animation:wave var(--t) linear infinite}
-.bgfx .bub{bottom:-20px;width:var(--s);height:var(--s);border-radius:50%;border:1.5px solid rgba(255,255,255,.8);background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.7),rgba(255,255,255,.1) 60%);animation:bub var(--t) ease-in var(--d) infinite}
+/* Water waves: a calm sea along the bottom. Each layer bobs (outer) while its swell drifts sideways (inner, a looping wave shape) */
+.bgfx .sea{left:0;right:0;bottom:-14px;height:var(--h);animation:bob var(--b) ease-in-out infinite alternate}
+.bgfx .sea .swell{position:absolute;left:0;bottom:0;width:200%;height:100%;-webkit-mask:var(--m) repeat-x 0 0/50% 100%;mask:var(--m) repeat-x 0 0/50% 100%;animation:wave var(--t) linear infinite}
+.bgfx .sea.s1{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 120' preserveAspectRatio='none'%3E%3Cpath d='M0 64C120 64 200 30 330 34S560 80 680 70S760 64 800 64V120H0Z'/%3E%3C/svg%3E");animation-delay:-3s}
+.bgfx .sea.s2{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 120' preserveAspectRatio='none'%3E%3Cpath d='M0 58C70 58 110 40 190 42S320 72 400 70S500 44 590 46S730 58 800 58V120H0Z'/%3E%3C/svg%3E");animation-delay:-1s}
+.bgfx .sea.s3{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 120' preserveAspectRatio='none'%3E%3Cpath d='M0 62C90 62 140 48 230 50S380 74 470 70S640 52 720 56S780 62 800 62V120H0Z'/%3E%3C/svg%3E")}
+.bgfx .sea.s1 .swell{background:linear-gradient(color-mix(in srgb,#4FA8E0 78%,var(--hdr)),color-mix(in srgb,#2E7FC0 72%,var(--hdr)));opacity:.5}
+.bgfx .sea.s2 .swell{background:linear-gradient(color-mix(in srgb,#5CBCE8 84%,var(--hdr)),color-mix(in srgb,#3592CC 78%,var(--hdr)));opacity:.62}
+.bgfx .sea.s3 .swell{background:linear-gradient(color-mix(in srgb,#7CD0EF 90%,var(--hdr)),color-mix(in srgb,#3E9ED6 84%,var(--hdr)));opacity:.78}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(9px)}}
+.bgfx.in .sea{height:calc(var(--h) * .45);bottom:-6px}
+.bgfx .bub{bottom:30px;width:var(--s);height:var(--s);border-radius:50%;border:1px solid rgba(255,255,255,.5);background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.55),rgba(255,255,255,.06) 62%);animation:bub var(--t) ease-out var(--d) infinite}
 @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1)}}
 @keyframes shoot{0%{transform:translate(0,0) rotate(18deg);opacity:0}3%{opacity:1}12%{transform:translate(140vw,46vw) rotate(18deg);opacity:0}100%{opacity:0;transform:translate(140vw,46vw) rotate(18deg)}}
 @keyframes petal{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(30px,27vh) rotate(110deg)}50%{transform:translate(-10px,55vh) rotate(200deg)}75%{transform:translate(40px,82vh) rotate(290deg)}100%{transform:translate(10px,110vh) rotate(380deg)}}
 @keyframes wave{to{transform:translateX(-50%)}}
-@keyframes bub{0%{transform:translate(0,0);opacity:0}10%{opacity:.9}100%{transform:translate(18px,-80vh);opacity:0}}
+@keyframes bub{0%{transform:translate(0,0);opacity:0}15%{opacity:.75}60%{transform:translate(10px,-22vh)}100%{transform:translate(4px,-34vh);opacity:0}}
 @media (prefers-reduced-motion:reduce){:root:not(.bgmo) .bgfx i{animation:none!important}:root:not(.bgmo) .bgfx :is(.petal,.bub,.shoot){display:none}}
 /* Starry night / Water waves: let the sky show through the sheet a little */
 :root[data-theme=starry] main{background:radial-gradient(var(--dots) 1.3px,transparent 1.8px) 0 0/24px 24px,linear-gradient(180deg,#070B1E 0%,#0E1438 60%,#1B1748 100%)}
@@ -1238,7 +1248,7 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .pf-t small{color:var(--muted)}
 .pf-add{align-self:center}
 .bgfx.in{position:absolute;z-index:0}
-.bgfx.in .wave{--h:40px}
+
 
 /* ---------- Love ---------- */
 .lv{padding:clamp(14px,3vw,30px);display:flex;flex-direction:column;gap:14px;color:var(--ink)}
@@ -2564,7 +2574,6 @@ main{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 :root:is([data-style=pixel],[data-style=square],[data-style=industrial]) :is(.fc-tog,.tog-r){border-radius:0}
 
 /* ---------- Theme Editor page ---------- */
-.mi .mi-s{margin-left:auto;font-size:12px;opacity:.75}
 .te{gap:18px}
 .te-h{margin:0;font-size:12.5px;font-weight:400;letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--muted) 35%,var(--ink))}
 .te-sub{margin:0 0 12px;font-size:14px;color:color-mix(in srgb,var(--muted) 35%,var(--ink))}

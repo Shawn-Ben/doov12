@@ -1891,9 +1891,9 @@ function bgfx(t, host = $('main'), small = false) {
   } else if (t === 'sakura') {
     for (let k = 0; k < 14; k++) h += i('petal', `left:${(r() * 100).toFixed(1)}%;--s:${(10 + r() * 9).toFixed(0)}px;--t:${(11 + r() * 9).toFixed(1)}s;--d:-${(r() * 20).toFixed(1)}s`);
   } else if (t === 'waves') {
-    const w = c => `url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 100' preserveAspectRatio='none'%3E%3Cpath fill='${c}' d='M0 50 Q100 10 200 50 T400 50 T600 50 T800 50 V100 H0Z'/%3E%3C/svg%3E&quot;)`;
-    [['%2377D6EC', 130, .35, 22], ['%2345BFDC', 100, .3, 15], ['%23A9E9F5', 70, .5, 10]].forEach(([c, ht, o, d]) => (h += i('wave', `--w:${w(c)};--h:${ht}px;--o:${o};--t:${d}s`)));
-    for (let k = 0; k < 8; k++) h += i('bub', `left:${(r() * 100).toFixed(1)}%;--s:${(6 + r() * 10).toFixed(0)}px;--t:${(8 + r() * 8).toFixed(1)}s;--d:-${(r() * 14).toFixed(1)}s`);
+    // A calm sea: three layers of swell, each its own wave shape, speed and direction, rising and falling slowly. Colored from the theme
+    [[1, 150, 52, 0, 9], [2, 112, 38, 1, 7], [3, 78, 27, 0, 5.5]].forEach(([n, ht, sp, rev, bob]) => (h += `<i class="sea s${n}" style="--h:${ht}px;--b:${bob}s"><i class="swell" style="--t:${sp}s${rev ? ';animation-direction:reverse' : ''}"></i></i>`));
+    for (let k = 0; k < 4; k++) h += i('bub', `left:${(8 + r() * 84).toFixed(1)}%;--s:${(5 + r() * 6).toFixed(0)}px;--t:${(11 + r() * 7).toFixed(1)}s;--d:-${(r() * 16).toFixed(1)}s`);
   }
   if (t === 'bamboo') [[2, 88], [9, 70], [84, 92], [93, 74]].forEach(([x, hh], k) => (h += i('bam', `left:${x}%;--h:${hh}vh;--t:${(4 + k * .7).toFixed(1)}s;--d:-${k * 1.3}s;--l1:${18 + k * 6}%;--l2:${44 + k * 5}%`)));
   if (t === 'christmas') for (let k = 0; k < 28; k++) h += i('flake', `left:${P(100)}%;--s:${(3 + r() * 5).toFixed(1)}px;--t:${(9 + r() * 9).toFixed(1)}s;--d:-${P(18)}s`);
