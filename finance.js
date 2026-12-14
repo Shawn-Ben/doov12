@@ -934,6 +934,15 @@ export function initFinance(api) {
     money: { all: moneyAll, put: putMoney, del: delMoney, cur: myCur },
     reset() { open = null; bopen = null; },
     // a fund id, or 'b:' + a bill id
+    // Search: funds and bills by name (and a bill's kind, "subscription")
+    find(w, all) {
+      const out = [];
+      for (const f of funds()) if (all(w, f.name, 'fund')) out.push({ key: 'fn:' + f.id, ic: '🐷', t: f.name, sub: `Fund · ${money(f.quota, f.cur)}${f.target ? ' by ' + fmt(parse(f.target), SHORT) : ''}`,
+        go: () => { api.setSec('finance'); tab = 'funds'; open = f.id; render(); } });
+      for (const b of billsAll()) { const k = BK[b.kind] || BK.bill; if (all(w, b.name, k[1], 'bill')) out.push({ key: 'bl:' + b.id, ic: k[0], t: b.name, sub: `${k[1]} · ${money(b.amt, b.cur)} ${String(b.cycle || '').toLowerCase()}`.trim(),
+        go: () => { api.setSec('finance'); tab = 'bills'; bopen = b.id; render(); } }); }
+      return out;
+    },
     openId(id) { if (String(id || '').startsWith('b:')) { tab = 'bills'; bopen = id.slice(2) || null; } else { tab = 'funds'; open = id || null; } render(); },
   };
 }

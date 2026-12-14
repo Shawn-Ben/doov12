@@ -332,7 +332,7 @@ main{flex:1;display:flex;flex-direction:column;background:radial-gradient(var(--
 .fbar{display:flex;align-items:center;justify-content:center;gap:12px;font-size:14px;color:var(--muted);padding:2px 0 12px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted);padding:0 clamp(6px,3.5vw,50px);margin-bottom:12px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px;box-shadow:inset 0 0 0 1px var(--lo-edge)}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.2vw,15px)}
+.grid{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.2vw,15px)}
 .card{height:clamp(86px,17vh,132px);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px;text-align:center;font-size:clamp(15px,1.6vw,21px);line-height:1.15;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 0 var(--ledge);transition:transform .15s var(--ease),filter .2s,box-shadow .2s;animation:pop .35s var(--ease) both;animation-delay:calc(var(--i) * 22ms)}
 .card:hover{filter:brightness(1.06);transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 0 var(--ledge)}
 .card:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2px 0 var(--ledge)}
@@ -2423,3 +2423,82 @@ body.nav-mini .ddock{bottom:calc(44px + env(safe-area-inset-bottom))}
 /* Focus with friends: the full-screen timer shows who is in; people already in a session cannot be picked again */
 .tmfs-who small{font-size:clamp(14px,2vmin,17px);opacity:.85}
 .pchip.in:disabled{opacity:1;cursor:default}
+
+/* ---------- Search everything (search.js): a panel that drops from the top on every screen ---------- */
+.dlg.srch{max-width:640px;margin:calc(env(safe-area-inset-top) + 14px) auto auto;max-height:calc(100dvh - env(safe-area-inset-top) - 28px)}
+.dlg.srch[open]{animation:srchIn .22s var(--ease)}
+.dlg.srch.closing{animation:srchOut .16s ease forwards}
+@keyframes srchIn{from{opacity:0;transform:translateY(-14px)}}
+@keyframes srchOut{to{opacity:0;transform:translateY(-10px)}}
+.srch-b{gap:10px;max-height:calc(100dvh - env(safe-area-inset-top) - 28px);padding:12px}
+.srch-bar{display:flex;align-items:center;gap:8px}
+.srch-bar .sbox{flex:1;min-width:0}
+.srch-bar .sbox .f{width:100%;font-size:17px}
+.srch-bar input::-webkit-search-cancel-button{display:none}
+.srch-x{flex:none}
+.srch-res{overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;min-height:0;flex-shrink:1!important;margin:0 -4px;padding:0 4px 2px}
+.srch-res:empty{display:none}
+.srch-tip{padding:14px 8px 10px;line-height:1.6}
+.srch-tip kbd{font:inherit;font-size:.85em;padding:1px 6px;border-radius:6px;border:1px solid currentColor;opacity:.9}
+.srch-g{display:flex;flex-direction:column;gap:2px}
+.srch-h{display:flex;align-items:baseline;gap:8px;font-weight:400;font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.75;padding:0 8px 4px}
+.srch-h small{font-size:.95em;letter-spacing:0;opacity:.8}
+.srch-r{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 8px;border-radius:12px;text-align:left;color:inherit}
+.srch-r:hover,.srch-r.on{background:color-mix(in srgb,var(--modal-ink) 10%,transparent)}
+.srch-r.on{background:color-mix(in srgb,var(--modal-ink) 16%,transparent)}
+.srch-r .avw{flex:none}.srch-r .av{--s:36px;font-size:15px}
+.srch-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;font-size:18px;line-height:1;background:color-mix(in srgb,var(--modal-ink) 9%,transparent)}
+.srch-ic svg{width:19px;height:19px;fill:currentColor}
+.srch-m{flex:1;min-width:0;display:grid;gap:2px}
+.srch-m b{font-weight:400;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srch-m b mark{background:none;color:inherit;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.srch-m small{font-size:13px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srch-more{align-self:flex-start;margin:2px 0 0 56px;padding:6px 10px;border-radius:10px;font-size:14px;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.srch-more:hover{background:color-mix(in srgb,var(--modal-ink) 9%,transparent)}
+/* results sit over busy pages: on the see-through looks the panel is nearly solid so every row reads */
+:root:is([data-style=fancy],[data-style=glass]) .srch-b{background:color-mix(in srgb,var(--hdr) 92%,transparent)}
+
+/* ---------- Phones: every pop-up is a bottom sheet (drag code in app.js) ---------- */
+.sh-grip{display:none}
+@media (max-width:640px){
+  .dlg:not(.tour,.srch){inset:env(safe-area-inset-top) 0 0;margin:auto 0 0;width:100%;max-width:none;max-height:calc(100dvh - env(safe-area-inset-top) - 10px)}
+  :root .dlg:not(.tour,.srch) > .dlg-body{max-height:calc(100dvh - env(safe-area-inset-top) - 10px);border-bottom-width:0;border-bottom-left-radius:0;border-bottom-right-radius:0;
+    padding-top:30px;padding-bottom:calc(18px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(0,0,0,.32)!important}
+  :root:is([data-style=original],[data-style=clean]) .dlg:not(.tour,.srch) > .dlg-body{border-top-left-radius:26px;border-top-right-radius:26px}
+  .dlg:not(.tour,.srch)[open]{animation:sheetIn .34s cubic-bezier(.2,.9,.25,1)}
+  .dlg:not(.tour,.srch).closing{animation:sheetOut .2s cubic-bezier(.4,0,.8,.4) forwards}
+  .dlg:not(.tour,.srch)::backdrop{opacity:var(--bd,1)}
+  .dlg.sh-drag::backdrop{transition:none}
+  .dlg.sh-out::backdrop{animation:none!important;opacity:0}
+  /* the handle: a short bar in the sheet's own text color, so it shows on every style and theme */
+  .dlg:not(.tour,.srch) > .sh-grip{display:flex;justify-content:center;position:absolute;z-index:3;top:0;left:50%;transform:translateX(-50%);width:120px;height:28px;padding-top:10px;touch-action:none;cursor:grab}
+  .sh-grip i{display:block;width:40px;height:5px;border-radius:5px;background:var(--modal-ink);opacity:.38}
+  .dlg.sh-drag .sh-grip i{opacity:.6}
+  /* yes/no cards read like an iPhone action sheet: the buttons go full width */
+  .askd .dlg-actions:not(.stack){flex-direction:column-reverse;align-items:stretch;gap:10px}
+  .askd .dlg-actions .btn{min-height:48px;width:100%;margin:0}
+}
+@keyframes sheetIn{from{transform:translateY(100%)}}
+@keyframes sheetOut{to{transform:translateY(100%)}}
+
+/* ---------- Phones: a calmer top bar. Reload and Profile management move to the top of the profile menu ---------- */
+.mi-top{display:none}
+@media (max-width:700px){
+  .hdr .rl-btn:is(#rlBtn,.set-btn){display:none}
+  .mi-top{display:block;padding-bottom:6px;margin-bottom:2px;border-bottom:1px solid color-mix(in srgb,var(--modal-ink) 15%,transparent)}
+}
+
+/* ---------- Swipe left on a task card: Tomorrow / Edit / Delete behind it (app.js) ---------- */
+.card[data-sl]{touch-action:pan-y}
+.card.sl{transform:translateX(var(--lx,0));transition:none;animation:none;z-index:2}
+/* it slides out under its own left edge, never over the card beside it */
+.card:is(.sl,.sl-snap){clip-path:inset(0 0 0 calc(var(--lx,0px) * -1) round 12px)}
+.card.sl-snap{transform:translateX(var(--lx,0));transition:transform .26s cubic-bezier(.2,1.2,.35,1),clip-path .26s cubic-bezier(.2,1.2,.35,1);animation:none;z-index:2}
+/* fixed colors with white text: they read the same on every style, theme and background */
+.cact{position:absolute;z-index:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:4px;pointer-events:none;opacity:0}
+.cact.on{opacity:calc(.25 + var(--tp,0) * .75);pointer-events:auto}
+.ca-b{flex:1;max-height:44px;width:calc(var(--tw) - 8px);display:flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;font-size:12.5px;font-weight:600;line-height:1;color:#fff!important;
+  transform:translateX(calc((1 - var(--tp,0)) * 14px));box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.ca-b svg{width:15px;height:15px;fill:currentColor;flex:none}
+.ca-tm{background:#2A62C9!important}.ca-ed{background:#4F586C!important}.ca-del{background:#C93A3A!important}
+.ca-b:active{filter:brightness(.88)}

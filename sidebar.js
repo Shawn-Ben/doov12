@@ -130,14 +130,12 @@ export function initSidebar(api) {
     const u = e.target.closest('[data-unarch]'); if (u) { const o = api.byKey(u.dataset.unarch); if (o) api.setArchived(o, false); }
   });
 
-  // Search
-  $('#spQ').addEventListener('input', renderSearch);
-  function renderSearch() {
-    const q = low($('#spQ').value), el = $('#spRes');
-    if (!q) return (el.innerHTML = '');
-    const hits = api.pool().filter(o => [o.t.name, label(o.t), o.t.location, o.t.notes].some(x => low(x).includes(q))).slice(0, 8);
-    el.innerHTML = hits.length ? hits.map(o => row(o, o.t.due ? pick(o.t, T.today, addD(T.today, 800)).d : null)).join('') : '<p class="hint left">No tasks found.</p>';
-  }
+  // Search: the box opens the search-everything panel (search.js), carrying anything already typed
+  const spQ = $('#spQ');
+  const toSearch = () => { const v = spQ.value; spQ.value = ''; spQ.blur(); api.search?.open(v); };
+  spQ.readOnly = true; // a tap opens the panel; no phone keyboard pops up under the sidebar first
+  spQ.addEventListener('click', toSearch);
+  spQ.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key.length === 1) { e.preventDefault(); if (e.key.length === 1 && e.key !== ' ') spQ.value = e.key; toSearch(); } });
 
   // Today's progress
   function renderProgress() {
@@ -709,7 +707,7 @@ export function initSidebar(api) {
 
   function render() {
     if (!isOpen() && sp.hidden) return;
-    renderSearch(); renderProgress(); renderStats(); renderMini(); renderFilters(); renderDue(); renderCd(); renderArch(); renderFriends(); renderTimerExtras(); drawTimer(); drawCkSel(); tickClock();
+    renderProgress(); renderStats(); renderMini(); renderFilters(); renderDue(); renderCd(); renderArch(); renderFriends(); renderTimerExtras(); drawTimer(); drawCkSel(); tickClock();
   }
   return { render, open, close, isOpen: () => !sp.hidden, joinSession, session: () => (tm.sid && tm.running ? tm : null) };
 }

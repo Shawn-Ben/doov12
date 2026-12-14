@@ -102,6 +102,10 @@
 
 <div class="menu" id="menu" role="menu" aria-label="Profile" hidden>
   <div class="menu-me"><span id="menuAv"></span><div><b id="menuName"></b><small id="syncMode"></small></div></div>
+  <div class="mi-top">
+    <button class="mi" data-act="prof" role="menuitem"><svg aria-hidden="true"><use href="#i-gear"/></svg>Profile management</button>
+    <button class="mi" data-act="reload" role="menuitem"><svg aria-hidden="true"><use href="#i-reload"/></svg>Check for updates</button>
+  </div>
   <p class="lbl">Status</p>
   <div class="stbox" id="stBox"></div>
   <label class="lbl" for="styleSel">Style</label>
@@ -141,8 +145,7 @@
       <div class="sps-b"><div class="pg-w" id="pgW"></div></div>
     </section>
     <section class="sps" data-s="search">
-      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><div class="sbox"><svg><use href="#i-search"/></svg><input class="f" id="spQ" placeholder="Search tasks" maxlength="40" aria-label="Search tasks" autocomplete="off"></div></div>
-      <div class="sp-list" id="spRes"></div>
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><div class="sbox"><svg><use href="#i-search"/></svg><input class="f" id="spQ" placeholder="Search everything" maxlength="40" aria-label="Search everything" aria-haspopup="dialog" autocomplete="off"></div></div>
     </section>
     <section class="sps" data-s="today">
       <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Today's progress<svg><use href="#i-chev"/></svg></button></div>
@@ -338,6 +341,13 @@
   <button class="nmin" id="navMin" type="button" aria-label="Minimize navigation bar" aria-expanded="true" title="Minimize"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
 </nav>
 
+<dialog class="dlg srch" id="srchDlg" aria-label="Search everything">
+  <div class="dlg-body srch-b">
+    <div class="srch-bar"><div class="sbox"><svg aria-hidden="true"><use href="#i-search"/></svg><input class="f" id="srchQ" type="search" placeholder="Search everything" maxlength="60" aria-label="Search everything" role="combobox" aria-expanded="true" aria-controls="srchRes" aria-autocomplete="list" autocomplete="off" enterkeyhint="go"></div>
+      <button class="btn sm srch-x" id="srchX" type="button">Cancel</button></div>
+    <div class="srch-res" id="srchRes" role="listbox" aria-label="Results"></div>
+  </div>
+</dialog>
 <dialog class="dlg" id="itemDlg">
   <form class="dlg-body" id="itemForm" autocomplete="off" novalidate>
     <div class="dlg-top"><h2 id="itemTitle">Add an item:</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>

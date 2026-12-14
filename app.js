@@ -11,6 +11,7 @@ import { initLove } from './love.js';
 import { initFinance } from './finance.js';
 import { initTrips } from './trips.js';
 import { initInbox } from './inbox.js';
+import { initSearch } from './search.js';
 import { initDrag } from './drag.js';
 import { pushState, enablePush, disablePush, refreshPush, notify, localNote } from './push.js';
 import {
@@ -30,7 +31,7 @@ const RELS = ['Friend', 'Sibling', 'Parent', 'Boyfriend', 'Girlfriend', 'Relativ
 const NUDGES = ['Did you finish it? 👀', 'You got this! 💪', "Let's study together 📚", "Don't forget the deadline ⏰", 'Good luck! 🍀'];
 const QUIET = ['dnd', 'sleeping']; // statuses that hold nudges and pop-ups
 const PAGE = 12, DPAGE = 6, FPAGE = 8, MAXF = 7, ARCH_DAYS = 7;
-let folders = null, love = null, fin = null, trips = null, ibx = null; // Portfolio, Love, Finance, Plans and Inbox pages (set up after the api exists)
+let folders = null, love = null, fin = null, trips = null, ibx = null, srch = null; // Portfolio, Love, Finance, Plans and Inbox pages (set up after the api exists)
 const F0 = { types: [], pri: [], from: '', to: '', state: 'all', src: [] };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -108,7 +109,7 @@ function swipe(el, fn) {
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) fn(dx < 0 ? 1 : -1, el0);
   }, { passive: true });
 }
-let toastT;
+let toastT, shutCard = () => {}; // shutCard: put back a task card that's showing its swipe-left actions (set further down)
 // toast(msg) or toast(msg, { label: 'Undo', fn })
 function toast(msg, act) {
   const t = $('#toast');
@@ -120,7 +121,7 @@ function toast(msg, act) {
 const busy = async (btn, fn) => { btn.disabled = true; try { return await fn(); } finally { btn.disabled = false; } };
 const oops = () => toast("Couldn't save. Check your connection.");
 
-function show(d) { if (!d.open) d.showModal(); }
+function show(d) { shutCard(); if (!d.open) d.showModal(); }
 function close(d) {
   if (!d.open || d.classList.contains('closing')) return;
   d.classList.add('closing');
@@ -131,6 +132,56 @@ for (const d of $$('dialog')) {
   d.addEventListener('pointerdown', e => { down = e.target === d; });
   d.addEventListener('click', e => { if (e.target === d && down) close(d); if (e.target.closest('[data-close]')) close(d); });
   d.addEventListener('cancel', e => { e.preventDefault(); close(d); });
+}
+// Phones: pop-ups are bottom sheets (styles.css). Drag the handle, or the top of a sheet that's scrolled to the top,
+// down to close it; it follows the finger and springs back if let go early.
+{
+  const PHONE = matchMedia('(max-width: 640px)'), FIELD = /^(INPUT|SELECT|TEXTAREA)$/;
+  const sheets = $$('dialog.dlg').filter(d => !d.classList.contains('srch'));
+  for (const d of sheets) d.insertAdjacentHTML('afterbegin', '<div class="sh-grip" aria-hidden="true"><i></i></div>');
+  let g = null; // { d, body, y0, x0, t0, dy, on, last, lastT }
+  const reset = d => { d.style.removeProperty('transform'); d.style.removeProperty('transition'); d.style.removeProperty('--bd'); d.classList.remove('sh-drag'); };
+  document.addEventListener('touchstart', e => {
+    g = null; if (!PHONE.matches || e.touches.length > 1) return;
+    const d = e.target.closest?.('dialog.dlg[open]'); if (!d || !sheets.includes(d) || d.classList.contains('closing')) return;
+    const body = d.querySelector(':scope > .dlg-body'), grip = e.target.closest('.sh-grip');
+    // from the body: only when it's scrolled to the top and the finger isn't on a field or a horizontal scroller
+    if (!grip && (body.scrollTop > 0 || FIELD.test(e.target.tagName) || e.target.isContentEditable || e.target.closest('.sh-noswipe'))) return;
+    const y = e.touches[0].clientY;
+    g = { d, body, grip: !!grip, y0: y, x0: e.touches[0].clientX, dy: 0, on: false, last: y, lastT: e.timeStamp, v: 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!g) return;
+    const y = e.touches[0].clientY, dy = y - g.y0, dx = e.touches[0].clientX - g.x0;
+    if (!g.on) {
+      if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
+      if (dy <= 0 || Math.abs(dx) > dy || (!g.grip && g.body.scrollTop > 0)) { g = null; return; } // a scroll or a sideways swipe: let it be
+      g.on = true; g.d.classList.add('sh-drag'); g.d.style.transition = 'none';
+    }
+    e.preventDefault(); // the sheet moves, the page under it doesn't
+    g.v = (y - g.last) / Math.max(1, e.timeStamp - g.lastT); g.last = y; g.lastT = e.timeStamp;
+    g.dy = Math.max(0, dy);
+    g.d.style.transform = `translateY(${g.dy}px)`;
+    g.d.style.setProperty('--bd', String(Math.max(0, 1 - g.dy / (g.d.offsetHeight || 1))));
+  }, { passive: false });
+  const end = () => {
+    if (!g) return; const { d, dy, on, v } = g; g = null; if (!on) return;
+    const h = d.offsetHeight || 1;
+    if (dy > Math.min(160, h * .35) || (v > .5 && dy > 30)) {
+      // out: finish the slide, then close it the usual way (same as Escape, so every window cleans up as it should)
+      d.style.transition = 'transform .2s cubic-bezier(.3,.6,.4,1)'; d.style.transform = 'translateY(100%)'; d.style.setProperty('--bd', '0');
+      setTimeout(() => {
+        d.classList.add('sh-out'); d.dispatchEvent(new Event('cancel', { cancelable: true }));
+        setTimeout(() => { if (d.open && !d.classList.contains('closing')) { reset(d); d.classList.remove('sh-out'); } }, 300); // a window that chose to stay open comes back
+      }, 190);
+    } else {
+      d.style.transition = 'transform .32s cubic-bezier(.2,1.25,.35,1)'; d.style.transform = 'translateY(0)'; d.style.removeProperty('--bd');
+      setTimeout(() => { if (!g || g.d !== d) reset(d); }, 340);
+    }
+  };
+  document.addEventListener('touchend', end, { passive: true });
+  document.addEventListener('touchcancel', end, { passive: true });
+  for (const d of sheets) d.addEventListener('close', () => { reset(d); d.classList.remove('sh-out'); });
 }
 function picker(el, type) {
   const w = document.createElement('label'); w.className = el.className + ' fpk'; el.className = 'f fpk-in'; el.before(w); w.append(el);
@@ -226,7 +277,8 @@ function card(x, i, prev) {
   const sp = x.d && spanAt(t, x.d), long = sp && sp.e > sp.f; // a multi-day task shows its days
   const due = (long ? spanText(sp) : dueText(x.d, x.n)) + (t.time ? ', ' + fmtTime(t.time) : '');
   const subs = t.subs?.length ? ` · ☑ ${t.subs.filter(s => s.done).length}/${t.subs.length}` : '';
-  const sw = x.src !== 'fr' && markable(t) ? ` data-sw aria-description="Swipe right to mark ${x.done ? 'not done' : 'done'}"` : '';
+  const sw = (x.src !== 'fr' && markable(t) ? ` data-sw` : '') + (x.src === 'own' || x.src === 'sh' ? ' data-sl' : '')
+    + (x.src !== 'fr' && (markable(t) || x.src === 'own' || x.src === 'sh') ? ` aria-description="${markable(t) ? `Swipe right to mark ${x.done ? 'not done' : 'done'}` : ''}${markable(t) && (x.src === 'own' || x.src === 'sh') ? '; ' : ''}${x.src === 'own' || x.src === 'sh' ? 'swipe left for Tomorrow, Edit and Delete' : ''}"` : '');
   // Friend's task: their avatar + name in a pill, so it's obvious where it came from
   const from = who ? `<span class="from">${av(who, 'mini')}<i>${x.src === 'sh' ? 'With ' : ''}${esc(x.src === 'sh' ? withNames(t) : fname(x.fid))}</i></span>` : '';
   return `<button class="card p${x.p}${k ? ' t-' + k : ''} src-${x.src}${x.done ? ' done' : ''}${prev && g !== (prev.done ? 0 : prev.p) ? ' brk' : ''}" data-k="${esc(keyOf(x))}" data-o="${x.d ? ymd(x.d) : ''}"${sw} style="--i:${i}${k === 'ev-custom' ? ';--evc:' + evColor(t) : ''}">`
@@ -240,6 +292,7 @@ function progress(o, d) {
 }
 const progText = x => { if (!x.raw?.mdone || !markable(x.t)) return ''; const p = progress(x, x.d); return ` · ${p.filter(m => m.done).length}/${p.length} done`; };
 function renderTasks(dir) {
+  shutCard();
   const [a, b] = range(), Y = T.today.getFullYear(), sd = S.sort === 'asc' ? -1 : 1;
   const list = items(a, b).sort((x, y) => x.done - y.done || sd * (x.p - y.p) || (x.d && y.d ? x.d - y.d : !x.d - !y.d)
     || (x.t.time || '~').localeCompare(y.t.time || '~') || x.t.name.localeCompare(y.t.name));
@@ -1325,7 +1378,7 @@ $('#rlBtn').onclick = async () => {
 const NAVS = {
   calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'], finance: ['Finance', 'i-coin'], plans: ['Plans', 'i-bag'],
   add: ['New task', 'i-plus', () => openForm()], timer: ['Focus timer', 'i-clock', () => $('#tmFsGo').click()],
-  search: ['Search', 'i-search', () => { $('#logoBtn').click(); setTimeout(() => $('#spQ')?.focus(), 300); }], side: ['Sidebar', 'i-menu', () => $('#logoBtn').click()],
+  search: ['Search', 'i-search', () => srch.open()], side: ['Sidebar', 'i-menu', () => $('#logoBtn').click()],
 };
 const NAV_DEF = ['calendar', 'tasks', 'portfolio', 'friends'];
 const navMax = () => (matchMedia('(max-width: 700px)').matches ? 4 : 7);
@@ -1423,31 +1476,83 @@ matchMedia('(max-width: 700px)').addEventListener?.('change', () => { drawNav();
 drawNav();
 
 // Swipe right on a task card to mark it done (or not done). Friends' tasks and events can't be swiped.
+// Swipe left on one of your own (or a Set) task to show Tomorrow / Edit / Delete behind it; tap the card or anywhere else to put it back.
 let cardSwiped = false;
 {
-  const GO = 90;
-  let c = null, x0 = 0, y0 = 0, dx = 0, lock = '';
+  const GO = 90, TW = 96; // TW: how far a card slides to show its actions
+  let c = null, x0 = 0, y0 = 0, dx = 0, lock = '', base = 0;
+  let open = null, tray = null; // the card whose actions are showing, and the tray behind it
+  const tomorrow = o => { const d = o.t.due && parse(o.t.due); return !d || d <= T.today ? addD(T.today, 1) : addD(d, 1); };
+  function shut(now) {
+    const el = open, tr = tray; open = tray = null; if (!el) return;
+    el.classList.remove('sl'); el.classList.add('sl-snap'); el.style.setProperty('--lx', '0px'); tr?.classList.remove('on');
+    setTimeout(() => { el.classList.remove('sl-snap'); el.style.removeProperty('--lx'); tr?.remove(); }, now ? 0 : 260);
+  }
+  function trayFor(el) {
+    const o = byKey(el.dataset.k); if (!o) return null;
+    const nxt = tomorrow(o), lbl = +nxt === +addD(T.today, 1) ? 'Tomorrow' : '+1 day';
+    const t = document.createElement('div'); t.className = 'cact'; t.dataset.k = el.dataset.k;
+    t.style.cssText = `left:${el.offsetLeft}px;top:${el.offsetTop}px;width:${el.offsetWidth}px;height:${el.offsetHeight}px;--tw:${TW}px`;
+    t.innerHTML = `<button type="button" class="plain ca-b ca-tm" data-ca="tm" aria-label="Move to ${lbl === 'Tomorrow' ? 'tomorrow' : fmt(nxt, SHORT)}"><svg aria-hidden="true"><use href="#i-cal"/></svg>${lbl}</button>`
+      + `<button type="button" class="plain ca-b ca-ed" data-ca="ed"><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit</button>`
+      + `<button type="button" class="plain ca-b ca-del" data-ca="del"><svg aria-hidden="true"><use href="#i-trash"/></svg>${o.src === 'sh' && o.t.by && o.t.by !== S.user?.uid ? 'Leave' : 'Delete'}</button>`;
+    grid.append(t); return t;
+  }
   grid.addEventListener('touchstart', e => {
-    const el = e.target.closest('.card[data-sw]'); c = null; if (!el || e.touches.length > 1) return;
-    c = el; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; lock = '';
+    if (e.target.closest('.cact')) { c = null; return; }
+    const el = e.target.closest('.card[data-sw],.card[data-sl]'); c = null;
+    if (open && el !== open) shut();
+    if (!el || e.touches.length > 1) return;
+    c = el; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; lock = ''; base = el === open ? -TW : 0;
   }, { passive: true });
   grid.addEventListener('touchmove', e => {
     if (!c || api.drag.active()) return; // a held card is being dragged to a day, not swiped
     const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
-    if (!lock) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; lock = mx > 0 && mx > Math.abs(my) * 1.3 ? 'x' : 'no'; }
-    if (lock !== 'x') return;
-    dx = Math.max(0, mx); const p = Math.min(1, dx / GO);
-    c.classList.add('swiping'); c.classList.toggle('sw-go', p >= 1);
-    c.style.setProperty('--sx', Math.min(dx, GO * 1.4) + 'px'); c.style.setProperty('--sp', p);
+    if (!lock) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      const side = Math.abs(mx) > Math.abs(my) * 1.3;
+      lock = !side ? 'no' : base ? 'l' : mx > 0 ? (c.hasAttribute('data-sw') ? 'x' : 'no') : (c.hasAttribute('data-sl') ? 'l' : 'no');
+      if (lock === 'l' && !tray) { tray = trayFor(c); open = c; if (!tray) { lock = 'no'; open = null; } }
+    }
+    if (lock === 'x') {
+      dx = Math.max(0, mx); const p = Math.min(1, dx / GO);
+      c.classList.add('swiping'); c.classList.toggle('sw-go', p >= 1);
+      c.style.setProperty('--sx', Math.min(dx, GO * 1.4) + 'px'); c.style.setProperty('--sp', p);
+    } else if (lock === 'l') {
+      if (!tray) { c = null; return; } // the list redrew or the page scrolled under the finger: drop this swipe
+      dx = base + mx; const x = dx > 0 ? 0 : dx < -TW ? -TW - (-TW - dx) * .25 : dx; // a little give past the end
+      c.classList.remove('sl-snap'); c.classList.add('sl'); c.style.setProperty('--lx', x + 'px');
+      tray.classList.add('on'); tray.style.setProperty('--tp', Math.min(1, -x / TW));
+    }
   }, { passive: true });
   const end = () => {
     if (!c) return; const el = c, go = lock === 'x' && dx >= GO; c = null;
-    if (lock === 'x') { cardSwiped = true; setTimeout(() => (cardSwiped = false), 400); } // the panel's week swipe and the card's click ignore this gesture
+    if (lock === 'x' || lock === 'l') { cardSwiped = true; setTimeout(() => (cardSwiped = false), 400); } // the panel's week swipe and the card's click ignore this gesture
+    if (lock === 'l') {
+      if (!tray || open !== el) return;
+      if (dx < -TW / 2) { el.classList.add('sl-snap'); el.style.setProperty('--lx', -TW + 'px'); tray.style.setProperty('--tp', 1); navigator.vibrate?.(8); setTimeout(() => el.classList.remove('sl-snap'), 260); }
+      else shut();
+      return;
+    }
     el.classList.remove('swiping', 'sw-go'); el.style.removeProperty('--sx'); el.style.removeProperty('--sp');
     if (go) { const o = byKey(el.dataset.k); if (o) { navigator.vibrate?.(10); askDone(o, el.dataset.o); } }
   };
   grid.addEventListener('touchend', end, { passive: true });
   grid.addEventListener('touchcancel', end, { passive: true });
+  // a tap on the open card puts it back instead of opening it; a tap or scroll anywhere else does too
+  grid.addEventListener('click', e => { if (open && e.target.closest('.card') === open) { e.stopImmediatePropagation(); cardSwiped = false; shut(); } }, true);
+  document.addEventListener('pointerdown', e => { if (open && !e.target.closest('.cact') && !grid.contains(e.target)) shut(); }, true);
+  addEventListener('scroll', () => open && !c && shut(), { passive: true }); // not while the finger is still swiping it
+  grid.addEventListener('click', async e => {
+    const b = e.target.closest('.cact [data-ca]'); if (!b) return;
+    e.stopPropagation();
+    const o = byKey(b.closest('.cact').dataset.k), a = b.dataset.ca; shut(true);
+    if (!o) return;
+    if (a === 'ed') openForm(o);
+    else if (a === 'del') delTask(o);
+    else { const no = api.drag.why(o, true); if (no) return toast(no); api.drag.moveDay(o, tomorrow(o)); }
+  });
+  shutCard = () => shut(true); // the list redraws: drop a tray that points at a card that's gone
 }
 
 swipe($('#panel'), (d, el) => {
@@ -1561,6 +1666,8 @@ function doAct(a, b) {
   else if (a === 'export') plan.openExport();
   else if (a === 'rec') newRecovery(true);
   else if (a === 'full') toggleFull();
+  else if (a === 'prof') setTimeout(() => $('#setBtn').click(), 120); // phones: the gear lives here
+  else if (a === 'reload') $('#rlBtn').click();
   else if (a === 'tour') tour.open();
   else if (a === 'types') types.open();
 }
@@ -2160,6 +2267,20 @@ fin = initFinance(api);
 api.fin = fin;
 trips = initTrips(api);
 ibx = initInbox(api);
+// Search everything: pages and a few settings come from here, the rest from each page's own find()
+srch = initSearch(api, {
+  trips, fin, folders,
+  pages: () => [
+    ...Object.keys(NAVS).filter(k => k !== 'search').map(k => ({ key: 'pg:' + k, svg: NAVS[k][1], t: NAVS[k][0], sub: NAVS[k][2] ? 'Shortcut' : 'Page · ' + PAGE_D[k], go: () => goPage(k) })),
+    { key: 'pg:inbox', svg: 'i-inbox', t: 'Inbox', sub: 'Page · Invites, requests and nudges', go: () => setSec('inbox') },
+    { key: 'set:prof', svg: 'i-gear', t: 'Profile management', sub: 'Settings · name, picture, password, notifications', go: () => $('#setBtn').click() },
+    { key: 'set:nav', svg: 'i-menu', t: 'Customize bottom bar', sub: 'Settings · pick and order its buttons', go: () => { navPend = ''; drawNavDlg(); show($('#navDlg')); } },
+    { key: 'set:types', svg: 'i-list', t: 'Task types', sub: 'Settings · add, rename or remove types', go: () => types.open() },
+    { key: 'set:look', svg: 'i-gear', t: 'Style and color theme', sub: 'Settings · look, theme, background', go: () => meBtn.click() },
+    { key: 'set:rl', svg: 'i-reload', t: 'Check for updates', sub: 'Reload the app', go: () => $('#rlBtn').click() },
+  ],
+});
+api.search = srch;
 
 // Boot
 { let b = null; try { b = localStorage.getItem('doo.bg'); } catch {} document.documentElement.dataset.bg = b ?? (ANIM.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'none'); } // (boot.js gives a first visit the Dither background)

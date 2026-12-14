@@ -380,5 +380,5 @@ export function initDrag(api) {
     step(); // own tasks redraw right away: refocus now so a quick next key press still lands on the task
   }
 
-  return { why, busy, active: () => !!D, decorate };
+  return { why, busy, active: () => !!D, decorate, moveDay };
 }

@@ -357,6 +357,12 @@ export function initFolders(api) {
     render, list, byId, classes, publish,
     reset() { open = null; },
     openId(id) { if (byId(id)) { open = id; render(); } },
+    // Search: folders by name, type or section
+    find(w, all) {
+      return list().filter(f => all(w, f.name, f.type, ...(f.sections || []).map(x => x.name)))
+        .map(f => ({ key: 'fo:' + f.id, ic: '📁', t: f.name, sub: [f.type || 'Folder', archs().includes(f.id) && 'Archived'].filter(Boolean).join(' · '),
+          go: () => { api.setSec('portfolio'); open = f.id; render(); } }));
+    },
     // Folder + section pickers for the task editor
     options: cur => '<option value="">Folder: None</option>' + list().filter(f => !archs().includes(f.id) || f.id === cur).map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>📁 ${esc(f.name)}${(f.members || []).length > 1 ? ' 👥' : ''}</option>`).join(''),
     sections: id => byId(id)?.sections || [],

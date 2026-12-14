@@ -535,6 +535,20 @@ export function initTrips(api) {
     render, calItems, dcard, widget, byKey, byId, savePlan,
     badge: () => invites().length,
     openId(id) { if (id) pick(id); render(); },
+    // Search: trips by name or place, and each trip's plans (opens the plan to edit when you can)
+    find(w, all) {
+      const out = [];
+      for (const tr of sorted()) {
+        const days = tr.start && tr.end ? `${fmt(parse(tr.start), SHORT)} – ${fmt(parse(tr.end), SHORT)}` : '';
+        if (all(w, tr.name, tr.dest)) out.push({ key: 'tr:' + tr.id, ic: '🧳', t: tr.name, sub: [tr.dest, days].filter(Boolean).join(' · '), go: () => { api.setSec('plans'); pick(tr.id); render(); } });
+        for (const p of plansOf(tr.id)) if (all(w, p.name, p.place, p.to, kindOf(p)[1])) {
+          const d = p.day && fmt(parse(p.day), SHORT);
+          out.push({ key: 'tp:' + p.id, ic: kindOf(p)[0], t: p.name, sub: [tr.name, d, p.time && fmtTime(p.time), p.place].filter(Boolean).join(' · '),
+            go: () => { api.setSec('plans'); pick(tr.id); render(); openPlan(tr, p); } });
+        }
+      }
+      return out;
+    },
     names: () => sorted(),
   };
 }
