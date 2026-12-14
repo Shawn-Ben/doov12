@@ -1369,6 +1369,11 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .lv-days b{font-size:1.6em;line-height:1}
 .lv-days small{flex-basis:100%;opacity:.85}
 .lv-days.set{font-size:.95em}
+/* Fancy and Glass turn every button nearly clear; the days banner keeps its pink pill so its dark-red text stays readable */
+:root:is([data-style=fancy],[data-style=glass]) .lv-days,:root:is([data-style=fancy],[data-style=glass]) .lv-days:hover{
+  background:linear-gradient(135deg,#FFE3EE,#FFC2D6);color:#7A1F45;border:1px solid rgba(255,255,255,.5);border-radius:18px}
+/* The page title sits straight on the background: a soft glow in the page color keeps busy backgrounds off the letters */
+.lv-head h2{text-shadow:0 0 6px var(--sheet),0 0 14px var(--sheet),0 0 2px var(--sheet)}
 .lv-addb{width:100%;margin-top:auto;padding:10px;border:1.5px dashed color-mix(in srgb,var(--ink) 35%,transparent);border-radius:12px;background:none;color:inherit;font:inherit;font-size:.92em;cursor:pointer;box-shadow:none!important}
 .lv-addb:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .lv-card{min-height:0}
