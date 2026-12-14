@@ -298,12 +298,23 @@ export function initFolders(api) {
     $('#fdProf').setAttribute('aria-checked', String(!!D.prof)); $('#fdCal').setAttribute('aria-checked', String(!!D.cal));
     $('#fdProf').hidden = !social.on;
     $('#fdShareRow').hidden = !social.on || !mine;
+    drawFdCir();
     $('#fdShare').innerHTML = friends().map(fid => `<button type="button" class="chip pchip" data-fid="${esc(fid)}" aria-pressed="${D.members.includes(fid)}">${avS(social.s.profiles.get(fid), 'mini')}${esc(fname(fid))}</button>`).join('') || '<p class="hint left">Add friends to share folders.</p>';
     $('#fdDel').hidden = !f; $('#fdDel').textContent = !f || mine ? 'Delete' : 'Leave';
     $('#fdArch').hidden = !f; $('#fdArch').textContent = f && archs().includes(f.id) ? 'Unarchive' : 'Archive';
     $('#fdErr').textContent = '';
     show(dlg); if (!f) setTimeout(() => $('#fdName').focus(), 50);
   }
+  function drawFdCir() { $('#fdCir').innerHTML = api.cirRow(friends(), m => D.members.includes(m)); }
+  $('#fdCir').addEventListener('click', e => {
+    const b = e.target.closest('[data-icir]'); if (!b || !D) return;
+    const ms = api.cirPool(b.dataset.icir, friends()), off = ms.every(m => D.members.includes(m));
+    let next = off ? D.members.filter(m => !ms.includes(m)) : [...new Set([...D.members, ...ms])];
+    if (next.length > 8) { next = next.slice(0, 8); toast('A folder can be shared with up to 7 friends.'); }
+    D.members = next;
+    $$('#fdShare [data-fid]').forEach(x => x.setAttribute('aria-pressed', String(D.members.includes(x.dataset.fid)))); drawFdCir();
+  });
+  document.addEventListener('bukas:circles', () => { if (D && dlg.open) drawFdCir(); });
   $('#fdShare').addEventListener('click', e => {
     const b = e.target.closest('[data-fid]'); if (!b) return;
     const on = b.getAttribute('aria-pressed') !== 'true';

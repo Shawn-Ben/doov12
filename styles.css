@@ -81,7 +81,6 @@ body{
   background:var(--hdr);color:var(--ink);font-family:var(--font);letter-spacing:.2px;
   display:flex;flex-direction:column;overflow-x:hidden;
   -webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;
-  padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   transition:background .3s,color .3s;
 }
 button,input,select,textarea{font:inherit;color:inherit}
@@ -2483,7 +2482,7 @@ body.nav-mini .ddock{bottom:calc(44px + env(safe-area-inset-bottom))}
 
 /* ---------- Phones: a calmer top bar. Reload and Profile management move to the top of the profile menu ---------- */
 .mi-top{display:none}
-@media (max-width:700px){
+@media (max-width:700px),(max-height:500px){
   .hdr .rl-btn:is(#rlBtn,.set-btn){display:none}
   .mi-top{display:block;padding-bottom:6px;margin-bottom:2px;border-bottom:1px solid color-mix(in srgb,var(--modal-ink) 15%,transparent)}
 }
@@ -2502,3 +2501,174 @@ body.nav-mini .ddock{bottom:calc(44px + env(safe-area-inset-bottom))}
 .ca-b svg{width:15px;height:15px;fill:currentColor;flex:none}
 .ca-tm{background:#2A62C9!important}.ca-ed{background:#4F586C!important}.ca-del{background:#C93A3A!important}
 .ca-b:active{filter:brightness(.88)}
+/* Drifting clouds as a WebGL sky: the canvas fills the screen; the drawn clouds stay only as the no-WebGL fallback */
+.bgfx.gl .cloud{display:none}
+.bgfx canvas.sky{filter:blur(.4px)}
+
+/* ---------- Edge to edge on every phone, held either way ----------
+   The top bar and the page run under the notch / rounded corners (their color fills the whole width); only their
+   content keeps clear of them. Before, the page stopped at the safe area and the background showed in the gaps. */
+.hdr{padding-left:calc(env(safe-area-inset-left) + clamp(18px,2.4vw,30px));padding-right:calc(env(safe-area-inset-right) + clamp(16px,2.4vw,30px))}
+main{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.sp{padding-left:env(safe-area-inset-left)}
+.bnav{max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px)}
+/* A phone on its side: short screen. Slimmer top bar and bottom bar so the page gets the room */
+@media (orientation:landscape) and (max-height:500px){
+  .hdr{min-height:0;padding-top:calc(env(safe-area-inset-top) + 6px);padding-bottom:6px}
+  .bnav{bottom:calc(6px + env(safe-area-inset-bottom));padding:6px 14px;gap:14px;border-radius:22px}
+  .bnav .sec{padding:.4em 1.4em}
+  .bnav .sec svg{width:24px;height:24px}
+  main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+
+/* ---------- Funds cards: name and progress on top, three clear rows below ---------- */
+.fin-fund{flex-direction:column;align-items:stretch;gap:12px}
+.ff-top{display:flex;align-items:center;gap:12px}
+.ff-n{flex:1;min-width:0;display:grid;gap:3px}
+.ff-n b{font-size:1.2em;line-height:1.2;overflow-wrap:anywhere}
+.ff-n small{font-size:.85em;opacity:.85}
+.ff-rows{display:grid;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.ff-r{display:flex;align-items:baseline;gap:12px;padding:7px 0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.ff-r:last-child{border-bottom:0;padding-bottom:0}
+.ff-r small{flex:none;width:52px;font-size:.8em;text-transform:uppercase;letter-spacing:.06em;opacity:.78}
+.ff-r b{flex:1;min-width:0;font-weight:500;font-size:.95em;line-height:1.3;text-align:right}
+.ff-r b i{font-style:normal;opacity:.8;font-weight:400}
+/* Fancy and Glass: funds, invites and the fund pages sit on near-solid cards (buttons there are otherwise see-through),
+   in the page's own ink, with the background blurred behind the little that shows through */
+:root:is([data-style=fancy],[data-style=glass]) :is(.fin-fund,.fin-card,.fin-inv){background:color-mix(in srgb,var(--sheet) 92%,transparent)!important;color:var(--ink)!important;
+  -webkit-backdrop-filter:blur(28px) saturate(1.3);backdrop-filter:blur(28px) saturate(1.3);border:1px solid color-mix(in srgb,var(--ink) 16%,transparent)!important}
+:root:is([data-style=fancy],[data-style=glass]) :is(.fin-fund,.fin-card,.fin-inv) :is(small,.ff-r small,.fin-stats dt,.fin-none){opacity:1;color:color-mix(in srgb,var(--muted) 30%,var(--ink))}
+:root:is([data-style=fancy],[data-style=glass]) .fin-fund:hover{background:color-mix(in srgb,var(--sheet) 97%,var(--ink))!important}
+
+/* ---------- Circles in invite pickers ---------- */
+.cir-row{margin:0 0 10px}
+.cir-row .cchip small{opacity:.75}
+.cir-new small{font-size:.85em;opacity:.8}
+/* ---------- Friend card: what they call you, and everything you share ---------- */
+.fc-calls{font-style:italic}
+.fc-tog{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:16px;background:color-mix(in srgb,var(--modal-ink) 6%,transparent);border:1px solid color-mix(in srgb,var(--modal-ink) 12%,transparent)}
+.fc-tog:empty{display:none}
+.tog-title{margin:0;font-weight:400;font-size:1.15em}
+.tog-g{display:flex;flex-direction:column;gap:4px}
+.tog-h{margin:0;font-weight:400;font-size:12px;letter-spacing:.07em;text-transform:uppercase;opacity:.78}
+.tog-r{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:6px 8px;border-radius:12px;text-align:left;color:inherit}
+.tog-r:hover{background:color-mix(in srgb,var(--modal-ink) 9%,transparent)}
+.tog-i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:17px;background:color-mix(in srgb,var(--modal-ink) 9%,transparent)}
+.tog-m{flex:1;min-width:0;display:grid;gap:2px}
+.tog-m b{font-weight:400;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tog-m small{font-size:12.5px;opacity:.82;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tog-c{flex:none;width:16px;height:16px;fill:currentColor;opacity:.6;transform:rotate(-90deg)}
+.tog-none{margin:0}
+#frNickV{margin-top:-4px}
+:root:is([data-style=fancy],[data-style=glass]) .fin-fund{border-radius:22px!important}
+:root:is([data-style=pixel],[data-style=square],[data-style=industrial]) :is(.fc-tog,.tog-r){border-radius:0}
+
+/* ---------- Theme Editor page ---------- */
+.mi .mi-s{margin-left:auto;font-size:12px;opacity:.75}
+.te{gap:18px}
+.te-h{margin:0;font-size:12.5px;font-weight:400;letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--muted) 35%,var(--ink))}
+.te-sub{margin:0 0 12px;font-size:14px;color:color-mix(in srgb,var(--muted) 35%,var(--ink))}
+/* the card: a little Bukas in your look (background playing behind it), and what's on */
+.te-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:center;padding:14px;border-radius:calc(var(--r,14px) + 6px);background:color-mix(in srgb,var(--ink) 6%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
+.te-cv{position:relative;overflow:hidden;isolation:isolate;height:190px;border-radius:var(--r,14px);background:radial-gradient(var(--dots) 1.3px,transparent 1.8px) 0 0/18px 18px,var(--sheet-g,var(--sheet));box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 16%,transparent),0 8px 22px rgba(0,0,0,.18)}
+.te-mock{position:relative;z-index:1;display:flex;flex-direction:column;gap:10px;height:100%}
+.te-mock i,.te-mock b{font-style:normal}
+.mk-h{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--hdr-g,var(--hdr));color:var(--logo,#fff)}
+.mk-h b{font-family:var(--logo-f,inherit);font-size:17px;letter-spacing:.3px}
+.mk-av{width:22px;height:22px;border-radius:50%;background:var(--hi-g,var(--today));box-shadow:0 0 0 2px color-mix(in srgb,var(--logo,#fff) 70%,transparent)}
+.mk-card{display:flex;align-items:center;gap:10px;margin:0 14px;padding:9px 12px;border-radius:var(--r,12px);background:var(--panel-g,var(--sheet));border:2px solid var(--line);box-shadow:0 3px 0 var(--ledge);color:var(--ink)}
+.mk-t{flex:1;min-width:0;display:grid;gap:1px}
+.mk-t b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-t small{font-size:11.5px;color:color-mix(in srgb,var(--muted) 35%,var(--ink))}
+.mk-k{flex:none;padding:4px 10px;font-size:12px;border-radius:min(var(--r,12px),10px);background:var(--k-top);color:var(--k-ink);box-shadow:0 0 0 1.5px var(--k-ink)}
+.mk-dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--today)}
+.te-cap{display:flex;flex-direction:column;gap:6px;min-width:0}
+.te-k{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--muted) 35%,var(--ink))}
+.te-v{font-size:22px;font-weight:400;line-height:1.2;overflow-wrap:anywhere}
+.te-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.te-chips span{display:inline-flex;gap:6px;align-items:baseline;padding:5px 10px;border-radius:999px;font-size:13.5px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.te-chips small{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+@media (max-width:640px){ .te-card{grid-template-columns:1fr} .te-cv{height:170px} }
+/* presets row */
+.te-pre{display:flex;flex-direction:column;gap:10px}
+.te-pre-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.te-pre-row{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.te-p{flex:none;display:flex;flex-direction:column;align-items:center;gap:7px;width:96px;padding:10px 6px;border-radius:14px;scroll-snap-align:start;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent);border:1.5px solid color-mix(in srgb,var(--ink) 12%,transparent)}
+.te-p span:last-child{font-size:13px;line-height:1.2;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.te-man-i{display:grid;place-items:center;width:54px;height:40px;font-size:18px;border-radius:10px;border:1.5px dashed color-mix(in srgb,var(--ink) 35%,transparent)}
+.te-none{margin:0}
+/* tabs */
+.te-tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.te-tab{flex:1;min-height:44px;padding:0 10px;border-radius:10px;font-size:15px;color:var(--ink);transition:background .2s,box-shadow .2s}
+.te-tab[aria-selected=true]{background:var(--sheet);color:var(--ink);box-shadow:0 1px 0 color-mix(in srgb,var(--ink) 12%,transparent),0 2px 8px rgba(0,0,0,.14)}
+.te-tab:not([aria-selected=true]):hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.te-panel .te-h{margin:16px 0 10px}
+.te-panel .te-h:first-child{margin-top:0}
+/* tiles */
+.te-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.te-grid.te-cg{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+.te-t{position:relative;display:flex;flex-direction:column;gap:9px;padding:8px 8px 10px;border-radius:16px;text-align:left;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent);border:1.5px solid color-mix(in srgb,var(--ink) 12%,transparent);transition:transform .15s,border-color .15s,background .15s}
+.te-t:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.te-t:active{transform:scale(.97)}
+.te-t[aria-pressed=true],.te-p[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.te-t[aria-pressed=true]::after{content:"✓";position:absolute;top:2px;right:2px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:13px;font-weight:700;background:var(--ink);color:var(--sheet);box-shadow:0 0 0 2px var(--sheet)}
+.te-n{display:grid;gap:2px;padding:0 4px;min-width:0}
+.te-n b{font-weight:400;font-size:14.5px;line-height:1.25}
+.te-n small{font-size:12.5px;line-height:1.3;color:color-mix(in srgb,var(--muted) 35%,var(--ink))}
+.te-ct .pre-sw{width:100%;height:64px;border-radius:11px}
+.te-ct .pre-sw .sw-k{width:40%;height:16px}
+.te-ct .pre-sw .sw-a{width:16px;height:16px}
+.te-bs{position:relative;display:block;height:86px;overflow:hidden;isolation:isolate;border-radius:11px;background:radial-gradient(var(--dots) 1.3px,transparent 1.8px) 0 0/16px 16px,var(--sheet-g,var(--sheet));box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent)}
+.te-bs > .bgfx.in,.te-cv > .bgfx.in{inset:auto;left:0;top:0;width:var(--bw,100%);height:var(--bh,100%);transform-origin:0 0;transform:scale(var(--k,1))}
+/* only the picked background moves (and the one under the pointer): the rest stay still */
+.te-bt:not([aria-pressed=true]):not(:hover):not(:focus-visible) .te-bs .bgfx *{animation-play-state:paused!important}
+/* style tiles: a small window built the way that style builds things */
+.te-sm{position:relative;display:block;height:96px;overflow:hidden;isolation:isolate;border-radius:11px;background:radial-gradient(var(--dots) 1.3px,transparent 1.8px) 0 0/14px 14px,var(--sheet-g,var(--sheet));box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent)}
+.te-sm i,.te-sm b{font-style:normal}
+.te-sm .sm-h{position:absolute;inset:0 0 auto;height:22px;background:var(--hdr-g,var(--hdr))}
+.te-sm .sm-c{position:absolute;left:12px;right:12px;top:32px;bottom:12px;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--ink);background:var(--panel-g,var(--sheet));border:2px solid var(--line);border-radius:10px;box-shadow:0 3px 0 var(--ledge)}
+.te-sm .sm-c b{font-size:22px;line-height:1}
+.te-sm .sm-l{flex:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
+.te-sm .sm-k{width:26px;height:16px;border-radius:6px;background:var(--k-top);box-shadow:0 0 0 1.5px var(--k-ink)}
+.sm-clean .sm-c{border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);border-radius:8px;box-shadow:none;background:var(--sheet)}
+.sm-clean .sm-c b{font-family:var(--serif,Georgia,serif);font-weight:700}
+.sm-clean .sm-k{border-radius:5px;box-shadow:none}
+.sm-pixel .sm-c,.sm-pixel .sm-k,.sm-pixel .sm-l{border-radius:0}
+.sm-pixel .sm-c{border:2px solid var(--ink);box-shadow:4px 4px 0 color-mix(in srgb,var(--ink) 40%,transparent)}
+.sm-pixel .sm-c b,.te-st[data-ts=pixel] .te-n b{font-family:'Pixelify Sans',monospace}
+.sm-square .sm-c{border-radius:3px}.sm-square .sm-k{border-radius:2px}
+.sm-fancy::before,.sm-glass::before{content:"";position:absolute;width:70px;height:70px;left:44%;top:26px;border-radius:50%;background:radial-gradient(circle,var(--today),transparent 70%);opacity:.85}
+.sm-fancy .sm-c{border-radius:16px;border:1px solid color-mix(in srgb,#fff 45%,transparent);background:color-mix(in srgb,var(--sheet) 62%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 18px rgba(0,0,0,.16)}
+.sm-fancy .sm-c b,.te-st[data-ts=fancy] .te-n b{font-family:Outfit,system-ui,sans-serif;font-weight:300}
+.sm-fancy .sm-k{border-radius:999px;box-shadow:none}
+.sm-glass .sm-c{border-radius:16px;border:1px solid rgba(255,255,255,.6);background:color-mix(in srgb,var(--sheet) 30%,transparent);backdrop-filter:blur(3px) saturate(1.7);-webkit-backdrop-filter:blur(3px) saturate(1.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(255,255,255,.25),0 8px 18px rgba(0,0,0,.18)}
+.sm-glass .sm-k{border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+.sm-brutal .sm-c{border:2.5px solid #111;border-radius:8px;background:#FFFDF5;color:#111;box-shadow:4px 4px 0 #111}
+.sm-brutal .sm-c b,.te-st[data-ts=brutal] .te-n b{font-family:Archivo,system-ui,sans-serif;font-weight:800}
+.sm-brutal .sm-l{background:#111;opacity:.25}
+.sm-brutal .sm-k{background:#FFD84D;border-radius:5px;box-shadow:0 0 0 2px #111,2px 2px 0 2px #111}
+.sm-industrial .sm-c{border-radius:6px;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--ink) 6%,transparent)}
+.sm-industrial .sm-c b,.te-st[data-ts=industrial] .te-n b{font-family:'JetBrains Mono',ui-monospace,monospace;font-weight:500;font-size:19px}
+.sm-industrial .sm-l{border-radius:0;height:4px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 35%,transparent) 0 6px,transparent 6px 9px)}
+.sm-industrial .sm-k{border-radius:3px}
+.te-st[data-ts=clean] .te-n b{font-family:var(--serif,Georgia,serif);font-weight:700}
+/* stand-ins for the canvas backgrounds */
+.te-bs > .bgfx.te-art,.te-cv > .bgfx.te-art{inset:0;width:auto;height:auto;transform:none}
+.te-art.art-dither{background:radial-gradient(var(--sheet) .9px,transparent 1.2px) 0 0/4px 4px,linear-gradient(to top,var(--today) 0 20%,var(--k-sel) 20% 40%,color-mix(in srgb,var(--k-sel) 40%,var(--sheet)) 40% 56%,var(--sheet) 56%);opacity:.7}
+.te-art.art-constellations svg{width:100%;height:100%;color:var(--ink)}
+.te-art.art-constellations .ln{fill:none;stroke:currentColor;stroke-width:.6;opacity:.35}
+.te-art.art-constellations .st{fill:currentColor;opacity:.7}
+.te-art.art-clouds{background:linear-gradient(color-mix(in srgb,var(--hdr) 75%,#3f86e0),color-mix(in srgb,var(--hdr) 35%,#b8dcf8))}
+.te-art.art-clouds i{position:absolute;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,0));filter:blur(2px)}
+.te-art.art-clouds i:nth-child(1){width:46%;height:42%;left:6%;top:20%}
+.te-art.art-clouds i:nth-child(2){width:60%;height:50%;left:38%;top:44%}
+.te-art.art-clouds i:nth-child(3){width:34%;height:30%;left:62%;top:8%;opacity:.8}
+/* Fancy and Glass: near-solid surfaces so names stay readable over any background */
+:root:is([data-style=fancy],[data-style=glass]) .te :is(.te-t,.te-p,.te-card){background:color-mix(in srgb,var(--sheet) 88%,transparent)!important;color:var(--ink)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-color:color-mix(in srgb,var(--ink) 16%,transparent)}
+:root:is([data-style=fancy],[data-style=glass]) .te :is(.te-t,.te-p)[aria-pressed=true]{border-color:var(--ink)}
+:root:is([data-style=fancy],[data-style=glass]) .te .te-tabs{background:color-mix(in srgb,var(--sheet) 80%,transparent);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+:root:is([data-style=fancy],[data-style=glass]) .te .te-tab{background:transparent!important}
+:root:is([data-style=fancy],[data-style=glass]) .te .te-tab[aria-selected=true]{background:var(--ink)!important;color:var(--sheet)!important}
+:root[data-style=brutal] .te :is(.te-t,.te-p,.te-tabs){border:2px solid var(--ink)}
+:root[data-style=brutal] .te :is(.te-t,.te-p)[aria-pressed=true]{box-shadow:3px 3px 0 var(--ink)}
+@media (prefers-reduced-motion:reduce){ .te-t:active{transform:none} }

@@ -50,6 +50,7 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
   <symbol id="i-grip" viewBox="0 0 24 24"><path d="M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></symbol>
   <symbol id="i-sort" viewBox="0 0 24 24"><path d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14v10z"/></symbol>
@@ -108,28 +109,9 @@
   </div>
   <p class="lbl">Status</p>
   <div class="stbox" id="stBox"></div>
-  <label class="lbl" for="styleSel">Style</label>
-  <select class="f thsel" id="styleSel">
-    <option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="square">Square</option><option value="fancy">Fancy</option><option value="glass">Glass</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option>
-  </select>
-  <label class="lbl" for="themeSel">Color theme</label>
-  <select class="f thsel" id="themeSel">
-    <optgroup label="Classic"><option value="default">Default</option><option value="light">Light</option><option value="dark">Dark</option></optgroup>
-    <optgroup label="Colors"><option value="pink">Pink</option><option value="green">Green</option><option value="purple">Purple</option><option value="gray">Gray</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="night">Night</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option></optgroup>
-    <optgroup label="Scenes"><option value="starry">Starry night</option><option value="sakura">Sakura</option><option value="waves">Waves</option><option value="bamboo">Bamboo</option><option value="christmas">Christmas</option><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody</option></optgroup>
-    <optgroup label="Retro"><option value="retro">Retro arcade</option></optgroup>
-  </select>
-  <label class="lbl" for="bgSel">Background</label>
-  <select class="f thsel" id="bgSel">
-    <option value="none">None</option>
-    <optgroup label="Still"><option value="grid">Grid</option><option value="graph">Graph paper</option><option value="dots">Dot grid</option><option value="checker">Checkerboard</option><option value="grain">Paper grain</option></optgroup>
-    <optgroup label="Glow"><option value="rays">Light rays</option><option value="aurora">Aurora</option><option value="dither">Dither</option><option value="lava">Lava lamp</option><option value="fireflies">Fireflies</option><option value="constellations">Constellations</option></optgroup>
-    <optgroup label="Weather and nature"><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody fog</option><option value="clouds">Drifting clouds</option><option value="starry">Starry night</option><option value="waves">Water waves</option><option value="bamboo">Bamboo swaying</option><option value="sakura">Sakura petal falls</option><option value="leaves">Falling leaves</option><option value="christmas">Christmas snow</option></optgroup>
-    <optgroup label="Fun"><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="confetti">Confetti</option></optgroup>
-  </select>
-  <p class="hint left" id="bgMo" hidden><span id="bgMoT"></span> <button type="button" class="plain lnk" id="bgMoBtn"></button></p>
-  <label class="lbl" for="preSel">Preset</label>
+  <label class="lbl" for="preSel">Theme Preset</label>
   <select class="f thsel" id="preSel"></select>
+  <button class="mi" data-act="look" role="menuitem"><svg aria-hidden="true"><use href="#i-brush"/></svg>Theme Editor <small class="mi-s">style, color, background</small></button>
   <button class="mi" data-act="types" role="menuitem"><svg aria-hidden="true"><use href="#i-list"/></svg>Task types</button>
   <button class="mi" data-act="full" role="menuitem" id="miFull" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
   <button class="mi" data-act="tour" role="menuitem"><svg aria-hidden="true"><use href="#i-chat"/></svg>How to use Bukas</button>
@@ -233,7 +215,7 @@
       <div class="sps-b"><p class="hint left">Tap a friend to show or hide their tasks.</p><div class="qf" id="spFr"></div></div>
     </section>
   </div>
-  <div class="sp-foot"><button class="btn wide" id="spAddW" type="button">＋ Add or remove widgets</button><button class="btn danger wide" id="spOut"><svg><use href="#i-out"/></svg>Sign out</button></div>
+  <div class="sp-foot"><button class="btn wide" id="spAddW" type="button">＋ Add sidebar tool</button><button class="btn danger wide" id="spOut"><svg><use href="#i-out"/></svg>Sign out</button></div>
 </aside>
 
 <main>
@@ -326,6 +308,47 @@
     </div>
   </section>
   <section id="inbox" class="view" aria-label="Inbox" hidden></section>
+  <section id="look" class="view" aria-label="Theme Editor" hidden>
+    <div class="panel fpanel te">
+      <div class="panel-top"><h2>Theme Editor</h2></div>
+      <div class="te-card" id="teCard"></div>
+      <div class="te-pre">
+        <div class="te-pre-top"><h3 class="te-h">Theme Presets</h3><button type="button" class="btn sm" id="teSave">＋ Save as preset</button></div>
+        <div class="te-pre-row" id="tePre"></div>
+      </div>
+      <div class="te-tabs" role="tablist" aria-label="What to change">
+        <button type="button" class="plain te-tab" role="tab" id="teTabS" data-tab="s" aria-controls="teS">Style</button>
+        <button type="button" class="plain te-tab" role="tab" id="teTabC" data-tab="c" aria-controls="teC">Color</button>
+        <button type="button" class="plain te-tab" role="tab" id="teTabB" data-tab="b" aria-controls="teB">Background</button>
+      </div>
+      <div class="te-panel" role="tabpanel" id="teS" aria-labelledby="teTabS"><p class="te-sub">How everything is built: corners, borders, type and depth.</p><div class="te-grid te-sg" id="teSG"></div></div>
+      <div class="te-panel" role="tabpanel" id="teC" aria-labelledby="teTabC" hidden><p class="te-sub">The colors of the top bar, the page, keys and highlights.</p><div id="teCG"></div></div>
+      <div class="te-panel" role="tabpanel" id="teB" aria-labelledby="teTabB" hidden><p class="te-sub">What plays behind your pages. It takes its colors from your color theme.</p>
+    <p class="hint left" id="bgMo" hidden><span id="bgMoT"></span> <button type="button" class="plain lnk" id="bgMoBtn"></button></p>
+        <div id="teBG"></div></div>
+      <div class="te-src" hidden>
+  <label class="lbl" for="styleSel">Style</label>
+  <select class="f thsel" id="styleSel">
+    <option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="square">Square</option><option value="fancy">Fancy</option><option value="glass">Glass</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option>
+  </select>
+  <label class="lbl" for="themeSel">Color theme</label>
+  <select class="f thsel" id="themeSel">
+    <optgroup label="Classic"><option value="default">Default</option><option value="light">Light</option><option value="dark">Dark</option></optgroup>
+    <optgroup label="Colors"><option value="pink">Pink</option><option value="green">Green</option><option value="purple">Purple</option><option value="gray">Gray</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="night">Night</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option></optgroup>
+    <optgroup label="Scenes"><option value="starry">Starry night</option><option value="sakura">Sakura</option><option value="waves">Waves</option><option value="bamboo">Bamboo</option><option value="christmas">Christmas</option><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody</option></optgroup>
+    <optgroup label="Retro"><option value="retro">Retro arcade</option></optgroup>
+  </select>
+  <label class="lbl" for="bgSel">Background</label>
+  <select class="f thsel" id="bgSel">
+    <option value="none">None</option>
+    <optgroup label="Still"><option value="grid">Grid</option><option value="graph">Graph paper</option><option value="dots">Dot grid</option><option value="checker">Checkerboard</option><option value="grain">Paper grain</option></optgroup>
+    <optgroup label="Glow"><option value="rays">Light rays</option><option value="aurora">Aurora</option><option value="dither">Dither</option><option value="lava">Lava lamp</option><option value="fireflies">Fireflies</option><option value="constellations">Constellations</option></optgroup>
+    <optgroup label="Weather and nature"><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody fog</option><option value="clouds">Drifting clouds</option><option value="starry">Starry night</option><option value="waves">Water waves</option><option value="bamboo">Bamboo swaying</option><option value="sakura">Sakura petal falls</option><option value="leaves">Falling leaves</option><option value="christmas">Christmas snow</option></optgroup>
+    <optgroup label="Fun"><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="confetti">Confetti</option></optgroup>
+  </select>
+      </div>
+    </div>
+  </section>
 </main>
 
 <nav class="bnav" role="tablist" aria-label="Sections">
@@ -336,6 +359,7 @@
   <button class="sec" role="tab" data-sec="love" aria-label="Love" title="Love"><svg><use href="#i-hearts"/></svg><b class="dotn" id="lvN" hidden></b></button>
   <button class="sec" role="tab" data-sec="finance" aria-label="Finance" title="Finance"><svg><use href="#i-coin"/></svg><b class="dotn" id="finN" hidden></b></button>
   <button class="sec" role="tab" data-sec="plans" aria-label="Plans" title="Plans"><svg><use href="#i-bag"/></svg><b class="dotn" id="tpN" hidden></b></button>
+  <button class="sec" role="tab" data-sec="look" aria-label="Theme Editor" title="Theme Editor" hidden><svg><use href="#i-brush"/></svg></button>
   <button class="nadd" id="navAdd" type="button" aria-label="All pages" title="All pages (or press and hold any button)" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-apps"/></svg><b class="dotn" id="moreN" hidden></b></button>
   <div class="npins" id="nPins" hidden></div>
   <button class="nmin" id="navMin" type="button" aria-label="Minimize navigation bar" aria-expanded="true" title="Minimize"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
@@ -389,7 +413,7 @@
       <input class="f" name="location" placeholder="Location" maxlength="80">
       <label class="chk" id="mkRow"><input type="checkbox" name="markable" checked><span>Can be marked as done <small>(turn off for birthdays, holidays and other events)</small></span></label>
       <div class="share" id="shareBox" hidden>
-        <p class="lbl">Share with friends <small>(everyone picked can see, edit and check it off for themselves; only you can delete it for everyone)</small></p>
+        <p class="lbl">Share with friends or circles <small>(everyone picked can see, edit and check it off for themselves; only you can delete it for everyone)</small></p>
         <div class="chips" id="cirPick" hidden></div>
         <div class="chips" id="sharePick"></div>
       </div>
@@ -523,8 +547,9 @@
 
 <dialog class="dlg mid" id="tpInvDlg" aria-labelledby="tpInvT">
   <div class="dlg-body">
-    <div class="dlg-top"><h2 id="tpInvT">Plan it with friends</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="dlg-top"><h2 id="tpInvT">Invite friends or circles</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <p class="fin-dsub" id="tpInvSub"></p>
+    <div id="tpInvCir"></div>
     <ul class="fin-rows fin-dl" id="tpInv"></ul>
     <p class="hint">Friends you invite see the trip once they join. Everyone on it can add, move and change plans.</p>
   </div>
@@ -589,7 +614,8 @@
     <p class="fin-dsub" id="fnMemSub"></p>
     <ul class="fin-rows fin-dl" id="fnMem"></ul>
     <div id="fnInvW" hidden>
-      <h3 class="fin-dh">Invite friends</h3>
+      <h3 class="fin-dh">Invite friends or circles</h3>
+      <div id="fnInvCir"></div>
       <ul class="fin-rows fin-dl" id="fnInv"></ul>
       <h3 class="fin-dh">Or share the group code</h3>
       <button type="button" class="fin-bigcode plain" id="fnMemCopy" aria-label="Copy the group code"><b id="fnMemCode"></b><small><svg aria-hidden="true"><use href="#i-copy"/></svg>Tap to copy</small></button>
@@ -651,8 +677,9 @@
 
 <dialog class="dlg mid" id="fnBillInvDlg" aria-labelledby="fnBInvT">
   <div class="dlg-body">
-    <div class="dlg-top"><h2 id="fnBInvT">Share with friends</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="dlg-top"><h2 id="fnBInvT">Invite friends or circles</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <p class="fin-dsub" id="fnBInvSub"></p>
+    <div id="fnBInvCir"></div>
     <ul class="fin-rows fin-dl" id="fnBInv"></ul>
     <p class="hint">Friends you invite see the bill once they join. The amount splits evenly, or one person pays and the others send their share (change it in Edit bill).</p>
   </div>
@@ -671,7 +698,7 @@
 
 <dialog class="dlg small2" id="wDlg">
   <div class="dlg-body">
-    <div class="dlg-top"><div><h2>Sidebar widgets</h2><p class="sub">Turn on only what you use.</p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="dlg-top"><div><h2>Sidebar tools</h2><p class="sub">Turn on only what you use. Drag a tool’s handle in the sidebar to move it.</p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <div class="w-list" id="wList"></div>
   </div>
 </dialog>
@@ -690,7 +717,7 @@
     </div>
     <label class="lbl" for="fdTheme">Color</label>
     <select class="f" id="fdTheme"></select>
-    <div id="fdShareRow" hidden><p class="lbl">Share with friends <small>(they can see, add and edit its tasks)</small></p><div class="chips" id="fdShare"></div></div>
+    <div id="fdShareRow" hidden><p class="lbl">Share with friends or circles <small>(they can see, add and edit its tasks)</small></p><div id="fdCir"></div><div class="chips" id="fdShare"></div></div>
     <p class="err" id="fdErr" role="alert"></p>
     <div class="dlg-actions"><button type="button" class="btn danger" id="fdDel" hidden>Delete</button><button type="button" class="btn" id="fdArch" hidden>Archive</button><button type="submit" class="btn">Save</button></div>
   </form>
@@ -749,6 +776,9 @@
 <dialog class="dlg mid" id="frDlg">
   <div class="dlg-body">
     <div class="dlg-top"><div class="who"><span id="frAv"></span><div><h2 id="frName"></h2><p class="sub" id="frSince"></p></div></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="lbl"><label for="frNick">Nickname</label> <small>(shows instead of their name, for you)</small></p>
+    <input class="f" id="frNick" placeholder="e.g. Bebe, Kuya, Bestie" maxlength="24" autocomplete="off">
+    <div class="seg" id="frNickV" aria-label="Who sees the nickname"><button data-v="0">Only me</button><button data-v="1"><span class="fn"></span> can see it</button></div>
     <p class="lbl">Relationship</p>
     <div class="row"><select class="f" id="frRel" aria-label="Relationship"></select><input class="f" id="frRelC" placeholder="Custom relationship" maxlength="24" hidden></div>
     <p class="lbl">Day counters</p>
@@ -847,7 +877,8 @@
 <dialog class="dlg mid" id="fcDlg" aria-labelledby="fcTitle">
   <div class="dlg-body">
     <div class="dlg-top"><h2 id="fcTitle">Friend card</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
-    <div class="frow frcard" id="fcCard"><span id="fcAv"></span><div class="fi"><b id="fcName"></b><small class="fc-user" id="fcUser"></small><span class="frc-st" id="fcSt"></span><small id="fcSince"></small></div></div>
+    <div class="frow frcard" id="fcCard"><span id="fcAv"></span><div class="fi"><b id="fcName"></b><small class="fc-user" id="fcUser"></small><span class="frc-st" id="fcSt"></span><small id="fcSince"></small><small class="fc-calls" id="fcCalls" hidden></small></div></div>
+    <section class="fc-tog" id="fcTog" aria-label="Together"></section>
     <div class="dlg-actions"><button class="btn" type="button" id="fcSet"><svg aria-hidden="true"><use href="#i-gear"/></svg> Friend settings</button></div>
   </div>
 </dialog>
@@ -1042,7 +1073,7 @@
     <p class="lbl" id="sesLenL">How long</p>
     <div class="seg" id="sesLen"><button data-m="25">25 min</button><button data-m="50">50 min</button><button data-m="90">90 min</button></div>
     <input class="f" id="sesName" placeholder="What are you working on? (optional)" maxlength="40">
-    <p class="lbl">Invite</p>
+    <p class="lbl">Invite friends or circles</p>
     <div class="chips" id="sesCir"></div>
     <div class="chips" id="sesPick"></div>
     <p class="err" role="alert" id="sesErr"></p>

@@ -1,6 +1,7 @@
 // Friends data layer (Firebase only)
 //   users/{uid}/friends/{fid}   status, since, share, shareCats
-//   users/{uid}/notes/{fid}     rel, relCustom, show, showCats, pin, pinAt, mute (private)
+//   users/{uid}/notes/{fid}     rel, relCustom, show, showCats, pin, pinAt, mute, nick, nickShare (private)
+//   users/{uid}/friends/{fid}.nick   the nickname again, only when nickShare is on (the friend can read this doc)
 //   users/{uid}/nudges/{id}     from, text, at
 //   users/{uid}/activity/{id}   kind, name, cat, at, reacts{uid: emoji}  (newest-first ids)
 //   users/{uid}/blocked/{bid}   at
@@ -53,7 +54,10 @@ const onDrop = key => {
   if (key.startsWith('tp:')) { st?.tplans.delete(fid); emit(); }
 };
 const cats = c => (Array.isArray(c) ? c : ['*']);
-const shown = p => ({ ...p, user: p.name, name: p.nick || p.name }); // friends see the display name; .user keeps the username
+// friends see the display name (or the nickname you gave them); .user keeps the username, .real the name they chose
+const RAW = new Map();
+const shown = p => { RAW.set(p.uid, p); const real = p.nick || p.name, nk = st?.notes.get(p.uid)?.nick; return { ...p, user: p.name, real, name: nk || real, nicked: !!nk }; };
+const reshow = () => { for (const [uid, p] of RAW) if (st?.profiles.has(uid)) st.profiles.set(uid, shown(p)); };
 const prof = uid => listen('p:' + uid, ref('profiles', uid), s => { st.profiles.set(uid, shown(cleanProfile(s.exists() ? { uid, ...s.data() } : { uid, name: 'Unknown' }))); emit(); });
 const byCat = (c, q) => (c.includes('*') ? q : F.query(q, F.where('cat', 'in', c.slice(0, 30))));
 
@@ -113,7 +117,7 @@ export const social = {
     if (!cloud) return emit();
     ({ fs: F, db } = cloud); me = user.uid; st = blank();
     listen('f', col('users', me, 'friends'), s => { st.friends = new Map(s.docs.map(d => [d.id, d.data()])); sync(); });
-    listen('n', col('users', me, 'notes'), s => { st.notes = new Map(s.docs.map(d => [d.id, d.data()])); sync(); });
+    listen('n', col('users', me, 'notes'), s => { st.notes = new Map(s.docs.map(d => [d.id, d.data()])); reshow(); sync(); });
     listen('s', F.query(col('shared'), F.where('members', 'array-contains', me)), s => { st.shared = s.docs.map(d => d.data()); sync(); });
     listen('ss', F.query(col('sessions'), F.where('members', 'array-contains', me)), s => { st.sessions = s.docs.map(d => ({ id: d.id, ...d.data() })); sync(); });
     listen('me', ref('profiles', me), s => { if (s.exists()) { st.me = cleanProfile({ uid: me, ...s.data() }); emit(); } });

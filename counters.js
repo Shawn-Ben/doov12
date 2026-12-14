@@ -117,17 +117,18 @@ export function initCounters(api) {
       + `<button class="plain ctr-new" id="ctrNew" type="button"><b>＋</b> New day counter</button>`;
   }
   // A friend's settings: their counters + add
-  function renderFor(fid) {
+  function renderFor(fid) { $('#frCtrs').innerHTML = chipsFor(fid); }
+  function chipsFor(fid) {
     const cs = list().filter(c => other(c) === fid);
-    $('#frCtrs').innerHTML = cs.map(c => { const i = ctrInfo(c); return `<button type="button" class="chip" data-ctr="${esc(c.id)}">${esc(i?.emo || '⭐')} ${esc(ctrCount(c, c.style === 'live' ? 'auto' : c.style))}${c.members?.length > 1 ? ' 👥' : ''}</button>`; }).join('')
+    return cs.map(c => { const i = ctrInfo(c); return `<button type="button" class="chip" data-ctr="${esc(c.id)}">${esc(i?.emo || '⭐')} ${esc(ctrCount(c, c.style === 'live' ? 'auto' : c.style))}${c.members?.length > 1 ? ' 👥' : ''}</button>`; }).join('')
       + `<button type="button" class="chip" data-ctr-new="${esc(fid)}">＋ New counter</button>`;
   }
   document.addEventListener('click', e => {
     const n = e.target.closest('#ctrNew, [data-ctr-new]');
-    if (n) { if (n.dataset.ctrNew) close($('#frDlg')); return setTimeout(() => open(null, n.dataset.ctrNew || ''), n.dataset.ctrNew ? 180 : 0); }
-    const b = e.target.closest('[data-ctr]'); if (!b || !b.closest('#fCtr, #frCtrs')) return;
-    if (b.closest('#frCtrs')) close($('#frDlg'));
-    setTimeout(() => open(b.dataset.ctr), b.closest('#frCtrs') ? 180 : 0);
+    if (n) { if (n.dataset.ctrNew) close(n.closest('dialog') || $('#frDlg')); return setTimeout(() => open(null, n.dataset.ctrNew || ''), n.dataset.ctrNew ? 180 : 0); }
+    const b = e.target.closest('[data-ctr]'); if (!b || !b.closest('#fCtr, #frCtrs, #fcTog')) return;
+    const inDlg = b.closest('#frCtrs, #fcTog'); if (inDlg) close(b.closest('dialog'));
+    setTimeout(() => open(b.dataset.ctr), inDlg ? 180 : 0);
   });
   // Live clocks tick every second
   setInterval(() => {
@@ -301,5 +302,5 @@ export function initCounters(api) {
   $('#msDlg').addEventListener('close', () => { popNow = null; });
 
   function onSocial() { migrate(); if (dlg.open && D && !isNew && !list().some(c => c.id === D.id)) { close(dlg); toast('That counter was removed.'); } }
-  return { render, renderFor, open, check, onSocial, cardHTML };
+  return { render, renderFor, chipsFor, open, check, onSocial, cardHTML };
 }

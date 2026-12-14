@@ -154,9 +154,12 @@ export function initFinance(api) {
     }
     return inv + `<div class="fin-grid">${list.map(f => {
       const s = sum(f), grp = s.n > 1;
-      return `<button type="button" class="fin-fund${s.owe <= 0 ? ' paid' : ''}" data-fund="${esc(f.id)}">${ring(s.pct, 66, `${s.pct}% of the goal saved`)}`
-        + `<span class="fin-fm"><b>${esc(f.name)}</b><small>${grp ? `👥 ${s.n} people` : '🙋 Personal'} · ${money(s.total, f.cur)} of ${money(f.quota, f.cur)}</small>`
-        + `<small class="fin-st">${esc(status(f, s))}</small><small>🎯 ${fmt(parse(f.target), SHORT)}, ${fmt(parse(f.target), { year: 'numeric' })} · ${left(s.days)}</small></span></button>`;
+      // name and progress on top; then three clear rows: saved, you, goal date
+      return `<button type="button" class="fin-fund${s.owe <= 0 ? ' paid' : ''}" data-fund="${esc(f.id)}">`
+        + `<span class="ff-top"><span class="ff-n"><b>${esc(f.name)}</b><small>${grp ? `👥 ${s.n} people` : '🙋 Personal'}</small></span>${ring(s.pct, 62, `${s.pct}% of the goal saved`)}</span>`
+        + `<span class="ff-rows"><span class="ff-r"><small>Saved</small><b>${money(s.total, f.cur)} <i>of ${money(f.quota, f.cur)}</i></b></span>`
+        + `<span class="ff-r ff-you"><small>${grp ? 'You' : 'Next'}</small><b>${esc(status(f, s))}</b></span>`
+        + `<span class="ff-r"><small>Goal</small><b>${fmt(parse(f.target), SHORT)}, ${fmt(parse(f.target), { year: 'numeric' })} <i>· ${left(s.days)}</i></b></span></span></button>`;
     }).join('')}</div>` + acts;
   }
 
@@ -380,6 +383,7 @@ export function initFinance(api) {
     if (mgr) {
       const fr = [...(social.s?.friends || [])].filter(([fid, x]) => x.status === 'friends' && !(f.members || []).includes(fid))
         .sort((a, b) => fname(a[0]).localeCompare(fname(b[0])));
+      $('#fnInvCir').innerHTML = api.cirRow(fr.filter(([fid]) => !(f.banned || []).includes(fid)).map(x => x[0]), m => (f.invited || []).includes(m));
       $('#fnInv').innerHTML = fr.length ? fr.map(([fid]) => {
         const on = (f.invited || []).includes(fid), ban = (f.banned || []).includes(fid);
         return `<li>${avS(who(fid), 'mini')}<span><b>${esc(fname(fid))}</b><small>${ban ? 'Was removed from this fund' : on ? 'Invited · waiting for them' : ''}</small></span>`
@@ -654,7 +658,7 @@ export function initFinance(api) {
       <div class="fin-lower">
         <section class="fin-card"><h4>Due dates${s.payer && s.payer === s.u && s.grp ? '<small>Tap a friend to mark their share received</small>' : ''}</h4><ul class="fin-rows fin-bdates">${shown.map(row).join('') || '<li class="fin-none">No due dates.</li>'}</ul></section>
         <section class="fin-card"><h4>${s.grp ? `Members · ${s.n}` : 'Just you'}${invd && s.own ? `<small>${invd} invited</small>` : ''}</h4><ul class="fin-rows">${memRows}</ul>
-          ${social.on ? (s.own ? `<button type="button" class="btn sm wide" data-binv>${s.grp ? 'Invite more friends' : 'Share with friends'}</button>` : '') : '<p class="fin-none">Turn on sync to share bills with friends.</p>'}</section>
+          ${social.on ? (s.own ? `<button type="button" class="btn sm wide" data-binv>Invite friends or circles</button>` : '') : '<p class="fin-none">Turn on sync to share bills with friends.</p>'}</section>
       </div>
       <section class="fin-card fin-bset"><button type="button" class="w-row tog" role="switch" data-bcal aria-checked="${cal}"><span class="w-t"><b>Show on calendar</b><small>Due dates show on your Calendar and Tasks, and Bukas reminds you the day before</small></span><i aria-hidden="true"></i></button>
         <div class="fin-acts">${s.own ? '<button type="button" class="btn sm" data-bedit><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit bill</button>' : ''}
@@ -753,6 +757,7 @@ export function initFinance(api) {
     const b = billById(BI); if (!b) return close(bidlg);
     $('#fnBInvSub').textContent = b.name;
     const fr = [...(social.s?.friends || [])].filter(([fid, x]) => x.status === 'friends' && !(b.members || []).includes(fid)).sort((x, y) => fname(x[0]).localeCompare(fname(y[0])));
+    $('#fnBInvCir').innerHTML = api.cirRow(fr.map(x => x[0]), m => (b.invited || []).includes(m));
     $('#fnBInv').innerHTML = fr.length ? fr.map(([fid]) => {
       const on = (b.invited || []).includes(fid);
       return `<li>${avS(who(fid), 'mini')}<span><b>${esc(fname(fid))}</b><small>${on ? 'Invited · waiting for them' : ''}</small></span><button type="button" class="btn sm${on ? '' : ' ok'}" data-binvf="${esc(fid)}" data-on="${on ? 0 : 1}">${on ? 'Cancel' : 'Invite'}</button></li>`;
@@ -765,6 +770,19 @@ export function initFinance(api) {
       catch (err) { console.warn('[Bukas] bill invite', err); oops(); }
     });
   });
+
+  // Circles: invite (or take back) a whole circle at once, to a fund or a bill
+  async function cirInvite(btn, pool, invited, send) {
+    const inv = new Set(invited), ms = api.cirPool(btn.dataset.icir, pool), off = ms.every(m => inv.has(m)), todo = ms.filter(m => inv.has(m) === off);
+    busy(btn, async () => {
+      try { for (const m of todo) await send(m, !off); toast(off ? `Invites to ${api.cirName(btn.dataset.icir)} taken back` : `Invited ${todo.length} from ${api.cirName(btn.dataset.icir)}`); }
+      catch (err) { console.warn('[Bukas] circle invite', err); oops(); }
+    });
+  }
+  const notIn = x => [...(social.s?.friends || [])].filter(([fid, y]) => y.status === 'friends' && !(x.members || []).includes(fid) && !(x.banned || []).includes(fid)).map(y => y[0]);
+  $('#fnInvCir').addEventListener('click', e => { const b = e.target.closest('[data-icir]'), f = fundById(ME); if (b && f) cirInvite(b, notIn(f), f.invited || [], (m, on) => social.inviteFund(f.id, m, on)); });
+  $('#fnBInvCir').addEventListener('click', e => { const b = e.target.closest('[data-icir]'), x = billById(BI); if (b && x) cirInvite(b, notIn(x), x.invited || [], (m, on) => social.inviteBill(x.id, m, on)); });
+  document.addEventListener('bukas:circles', () => { if ($('#fnMemDlg').open) drawMembers(); if (bidlg.open) drawBillInv(); });
 
   // Bill clicks (from the page's click handler); true when handled
   async function billClick(b, d) {
@@ -930,6 +948,11 @@ export function initFinance(api) {
   return {
     render, dues, dcard, remind, widget,
     badge: () => invites().length + binvites().length,
+    // funds and bills you and this friend are both in (Friend card)
+    together: fid => [
+      ...funds().filter(f => (f.members || []).includes(fid)).map(f => ({ ic: '🐷', t: f.name, sub: `Fund · ${money(f.quota, f.cur)} goal`, go: () => { api.setSec('finance'); tab = 'funds'; open = f.id; render(); } })),
+      ...billsAll().filter(b => (b.members || []).includes(fid)).map(b => ({ ic: (BK[b.kind] || BK.bill)[0], t: b.name, sub: `${(BK[b.kind] || BK.bill)[1]} · ${money(b.amt, b.cur)} ${String(b.cycle || '').toLowerCase()}`, go: () => { api.setSec('finance'); tab = 'bills'; bopen = b.id; render(); } })),
+    ],
     // my budget entries, for pages that log into it (Plans: a plan's cost)
     money: { all: moneyAll, put: putMoney, del: delMoney, cur: myCur },
     reset() { open = null; bopen = null; },

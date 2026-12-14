@@ -35,6 +35,13 @@ export function initSidebar(api) {
   }
 
   // Section order (drag & drop)
+  // One-time new default for everyone: Search everything on top, then Pages, Friends, Focus timer, Clock (the rest stay off until added)
+  const SP_DEF = ['search', 'pages', 'friends', 'timer', 'clock'];
+  if (!load('doo.spw.v2', false)) {
+    keep('doo.spw', SP_DEF);
+    keep('doo.spo', [...SP_DEF, ...$$('.sp-body > .sps').map(x => x.dataset.s).filter(k => !SP_DEF.includes(k))]);
+    keep('doo.spw.v2', true); keep('doo.spw.ck', true); keep('doo.spw.pg', true); keep('doo.spw.fn', true); // the older "new widget" nudges are done
+  }
   const body = $('.sp-body'), order = load('doo.spo', []);
   order.forEach(k => { const s = body.querySelector(`.sps[data-s="${k}"]`); if (s) body.appendChild(s); });
   // Sections added after the order was saved go back under Upcoming deadlines
@@ -88,12 +95,12 @@ export function initSidebar(api) {
   });
 
   // Widgets: the user picks which sections show (most people use only a few)
-  const WIDGETS = { pages: ['🧭', 'Pages', 'Every page, even ones not on the bottom bar'], search: ['🔎', 'Search', 'Find any task'], today: ['✅', "Today's progress", 'How much of today is done'], stats: ['📊', 'This week', 'Your week at a glance'],
+  const WIDGETS = { pages: ['🧭', 'Pages', 'Every page, even ones not on the bottom bar'], search: ['🔎', 'Search everything', 'Tasks, trips, funds, friends and pages'], today: ['✅', "Today's progress", 'How much of today is done'], stats: ['📊', 'This week', 'Your week at a glance'],
     cal: ['📅', 'Calendar', 'A small month calendar'], filter: ['🧹', 'Filter tasks', 'Show only some types or people'], up: ['⏰', 'Upcoming deadlines', 'The next 5 deadlines'],
     cd: ['⏳', 'Countdowns', 'Days left until your events'], late: ['⚠️', 'Overdue', 'Tasks past their deadline'], timer: ['⏱', 'Focus timer', 'Pomodoro or a custom timer'], clock: ['🕒', 'Clock', 'The time here or anywhere, full screen too'], fin: ['🐷', 'Savings', 'Your funds and what’s left this month'], trip: ['🧳', 'Next trip', 'Your next trip and its coming plans'],
     arch: ['🗄', 'Archive', 'Done tasks after 7 days'], friends: ['👥', 'Friends', "Show or hide friends' tasks"] };
   let wOn = load('doo.spw', null);
-  if (!Array.isArray(wOn)) wOn = ['pages', 'search', 'up', 'cd', 'timer', 'clock'];
+  if (!Array.isArray(wOn)) wOn = SP_DEF;
   else if (!load('doo.spw.ck', false)) { if (!wOn.includes('clock')) wOn = [...wOn, 'clock']; keep('doo.spw', wOn); } // the new clock shows up once; remove it like any widget
   keep('doo.spw.ck', true);
   if (!load('doo.spw.pg', false)) { wOn = [...new Set(['pages', ...wOn, 'trip'])]; keep('doo.spw', wOn); keep('doo.spw.pg', true); } // the new Pages and Next trip widgets show up once
@@ -105,8 +112,8 @@ export function initSidebar(api) {
   }
   const setW = (k, on) => { wOn = on ? [...new Set([...wOn, k])] : wOn.filter(x => x !== k); keep('doo.spw', wOn); applyW(); if (on) render(); };
   // a small × on each widget to remove it
-  $$('.sps', body).forEach(s => s.querySelector('.sps-t').insertAdjacentHTML('beforeend', `<button class="plain spx" type="button" data-wx="${s.dataset.s}" aria-label="Remove the ${esc(WIDGETS[s.dataset.s]?.[1] || '')} widget" title="Remove widget">&times;</button>`));
-  body.insertAdjacentHTML('afterbegin', '<p class="hint w-hint">No widgets yet. Tap “Add or remove widgets” below.</p>');
+  $$('.sps', body).forEach(s => s.querySelector('.sps-t').insertAdjacentHTML('beforeend', `<button class="plain spx" type="button" data-wx="${s.dataset.s}" aria-label="Remove the ${esc(WIDGETS[s.dataset.s]?.[1] || '')} tool" title="Remove from sidebar">&times;</button>`));
+  body.insertAdjacentHTML('afterbegin', '<p class="hint w-hint">No tools yet. Tap “Add sidebar tool” below.</p>');
   body.addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) setW(x.dataset.wx, false); });
   $('#wList').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) setW(b.dataset.w, b.getAttribute('aria-checked') !== 'true'); });
   $('#spAddW').onclick = () => { applyW(); api.show($('#wDlg')); };

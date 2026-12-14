@@ -200,7 +200,7 @@ export function initTrips(api) {
     const memRows = mem.slice().sort((x, y) => (y === t.owner) - (x === t.owner) || nm(x).localeCompare(nm(y))).map(m => `<li>${avS(who(m), 'mini')}<span><b>${esc(nm(m))}</b><small>${m === t.owner ? 'Made the trip' : 'Can add and change plans'}</small></span>${m === t.owner ? '<span class="fin-role r-owner">Owner</span>' : ''}`
       + (own && m !== me() ? `<button type="button" class="ic x" data-tkick="${esc(m)}" aria-label="Remove ${esc(nm(m))} from the trip" title="Remove from trip">&times;</button>` : '') + '</li>').join('');
     const memH = `<section class="fin-card"><h4>${grp ? `👥 Going · ${mem.length}` : '🙋 Just you'}${inv && own ? `<small>${inv} invited</small>` : ''}</h4><ul class="fin-rows">${memRows}</ul>`
-      + (local() ? '<p class="fin-none">Turn on sync to plan this trip with friends.</p>' : own ? `<button type="button" class="btn sm wide" data-tinv>${grp ? 'Invite more friends' : 'Plan it with friends'}</button>` : '') + '</section>';
+      + (local() ? '<p class="fin-none">Turn on sync to plan this trip with friends.</p>' : own ? `<button type="button" class="btn sm wide" data-tinv>Invite friends or circles</button>` : '') + '</section>';
     const cal = !hiddenCal().has(t.id);
     const setH = `<section class="fin-card fin-bset"><button type="button" class="w-row tog" role="switch" data-tcal aria-checked="${cal}"><span class="w-t"><b>Show on calendar</b><small>The trip and its plans show on your Calendar and on the Tasks time grid</small></span><i aria-hidden="true"></i></button>`
       + `<div class="fin-acts"><button type="button" class="btn sm" data-tedit><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit trip</button><button type="button" class="btn sm danger" data-tleave>${own ? 'Delete trip' : 'Leave trip'}</button></div></section>`;
@@ -401,6 +401,7 @@ export function initTrips(api) {
     const t = tripById(TI); if (!t) return close(idlg);
     $('#tpInvSub').textContent = t.name;
     const fr = [...(social.s?.friends || [])].filter(([fid, x]) => x.status === 'friends' && !(t.members || []).includes(fid)).sort((a, b) => fname(a[0]).localeCompare(fname(b[0])));
+    $('#tpInvCir').innerHTML = api.cirRow(fr.map(x => x[0]), m => (t.invited || []).includes(m));
     $('#tpInv').innerHTML = fr.length ? fr.map(([fid]) => {
       const on = (t.invited || []).includes(fid);
       return `<li>${avS(who(fid), 'mini')}<span><b>${esc(fname(fid))}</b><small>${on ? 'Invited · waiting for them' : ''}</small></span><button type="button" class="btn sm${on ? '' : ' ok'}" data-tinvf="${esc(fid)}" data-on="${on ? 0 : 1}">${on ? 'Cancel' : 'Invite'}</button></li>`;
@@ -413,6 +414,17 @@ export function initTrips(api) {
       catch (err) { console.warn('[Bukas] trip invite', err); oops(); }
     });
   });
+
+  $('#tpInvCir').addEventListener('click', e => {
+    const b = e.target.closest('[data-icir]'), t = tripById(TI); if (!b || !t) return;
+    const pool = [...(social.s?.friends || [])].filter(([fid, x]) => x.status === 'friends' && !(t.members || []).includes(fid)).map(x => x[0]);
+    const inv = new Set(t.invited || []), ms = api.cirPool(b.dataset.icir, pool), off = ms.every(m => inv.has(m)), todo = ms.filter(m => inv.has(m) === off);
+    busy(b, async () => {
+      try { for (const m of todo) await social.inviteTrip(t.id, m, !off); toast(off ? `Invites to ${api.cirName(b.dataset.icir)} taken back` : `Invited ${todo.length} from ${api.cirName(b.dataset.icir)}`); }
+      catch (err) { console.warn('[Bukas] trip circle invite', err); oops(); }
+    });
+  });
+  document.addEventListener('bukas:circles', () => idlg.open && drawInv());
 
   // ---------- Packing list and notes ----------
   const packOf = t => (Array.isArray(t.pack) ? t.pack : []);
@@ -534,6 +546,9 @@ export function initTrips(api) {
   return {
     render, calItems, dcard, widget, byKey, byId, savePlan,
     badge: () => invites().length,
+    // trips you and this friend are both on (Friend card)
+    together: fid => sorted().filter(t => (t.members || []).includes(fid) && (t.members || []).includes(me())).map(t => ({ ic: '🧳', t: t.name,
+      sub: [t.dest, t.start && t.end ? `${fmt(parse(t.start), SHORT)} – ${fmt(parse(t.end), SHORT)}` : ''].filter(Boolean).join(' · '), go: () => { api.setSec('plans'); pick(t.id); render(); } })),
     openId(id) { if (id) pick(id); render(); },
     // Search: trips by name or place, and each trip's plans (opens the plan to edit when you can)
     find(w, all) {

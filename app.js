@@ -39,7 +39,7 @@ const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 // State
 const ui = load('doo.ui', {});
 const S = {
-  sec: ['calendar', 'friends', 'portfolio', 'love', 'plans'].includes(ui.sec) ? ui.sec : 'tasks', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
+  sec: ['calendar', 'friends', 'portfolio', 'love', 'plans', 'look'].includes(ui.sec) ? ui.sec : 'tasks', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
   sort: ui.sort === 'asc' ? 'asc' : 'desc', tview: !!ui.tview, wk: 0, dd: T.today,
   nmin: !!ui.nmin, hmin: !!ui.hmin, ctg: !!ui.ctg, cview: ['week', 'year'].includes(ui.cview) ? ui.cview : 'month', cw: weekOf(T.today)[0],
   y: T.today.getFullYear(), m: T.today.getMonth(), yy: T.today.getFullYear(), cy: T.today.getFullYear(), cm: T.today.getMonth(),
@@ -196,7 +196,7 @@ const waitFor = (fn, ms = 4000) => new Promise(res => { const t0 = Date.now(); (
 function setSec(sec) {
   S.sec = sec; saveUI();
   $$('.sec').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === sec));
-  for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love', 'finance', 'plans', 'inbox']) $('#' + s).hidden = sec !== s;
+  for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love', 'finance', 'plans', 'inbox', 'look']) $('#' + s).hidden = sec !== s;
   $('#ibxBtn').setAttribute('aria-current', sec === 'inbox' ? 'page' : 'false');
   if (sec !== 'portfolio') folders?.reset();
   if (sec !== 'finance') fin?.reset();
@@ -263,7 +263,7 @@ function render() {
   const on = fOn();
   $('#fDot').hidden = !on; $('#fBar').hidden = !on; $('#fBarC').hidden = !on;
   if (S.sec === 'tasks') renderTasks(); else if (S.sec === 'calendar') renderCal(); else if (S.sec === 'friends') renderFriends();
-  else if (S.sec === 'portfolio') folders?.render(); else if (S.sec === 'finance') fin?.render(); else if (S.sec === 'plans') trips?.render(); else if (S.sec !== 'inbox') love?.render();
+  else if (S.sec === 'portfolio') folders?.render(); else if (S.sec === 'finance') fin?.render(); else if (S.sec === 'plans') trips?.render(); else if (S.sec === 'look') drawLook(); else if (S.sec !== 'inbox') love?.render();
   ibx?.render(); // the Inbox page, or just its badge in the top bar
   fin?.widget(); trips?.widget(); drawPages();
   if (S.sec !== 'love') love?.render(); // keeps the partner's page listener in step even when the page is closed
@@ -696,14 +696,25 @@ F.due.addEventListener('change', () => {
 form.addEventListener('input', e => e.target.classList?.remove('bad'));
 // Share picker: circles select their members
 const circles = () => (store.prefs.circles || []).map(c => ({ ...c, members: (c.members || []).filter(isFriend) })).filter(c => c.members.length);
+// Circles in every invite picker: a row of circle chips above the friends. Tapping one adds the circle's friends who can
+// still be added (or takes them all off when they're all on). No circles yet: one chip that makes one.
+function cirRow(pool, isOn) {
+  if (!social.on) return '';
+  if (!circles().length) return '<div class="chips cir-row"><button type="button" class="chip cchip cir-new" data-cir-new>◎ Make a circle <small>to invite a group in one tap</small></button></div>';
+  const cs = circles().map(c => ({ ...c, ms: c.members.filter(m => pool.includes(m)) })).filter(c => c.ms.length);
+  return cs.length ? `<div class="chips cir-row" role="group" aria-label="Circles">${cs.map(c => `<button type="button" class="chip cchip" data-icir="${esc(c.id)}" aria-pressed="${c.ms.every(isOn)}">◎ ${esc(c.name)} <small>${c.ms.length}</small></button>`).join('')}</div>` : '';
+}
+const cirPool = (id, pool) => (circles().find(c => c.id === id)?.members || []).filter(m => pool.includes(m));
+const cirName = id => circles().find(c => c.id === id)?.name || 'the circle';
+document.addEventListener('click', e => { if (e.target.closest('[data-cir-new]')) people.openCircle(); });
 function renderShare(t) {
   const s = S.soc, box = $('#shareBox');
   const fr = s ? [...s.friends].filter(([, f]) => f.status === 'friends').map(([fid]) => fid) : [];
   const ids = [...new Set([...fr, ...(t ? others(t) : []), ...shareSel])];
   box.hidden = !social.on || !ids.length;
   $('#sharePick').innerHTML = ids.map(id => `<button type="button" class="chip pchip" data-u="${esc(id)}" aria-pressed="${shareSel.has(id)}">${av(s?.profiles.get(id), 'mini')}${esc(fname(id))}</button>`).join('');
-  const cs = circles(); $('#cirPick').hidden = !cs.length;
-  $('#cirPick').innerHTML = cs.map(c => `<button type="button" class="chip cchip" data-cir="${esc(c.id)}" aria-pressed="${c.members.every(m => shareSel.has(m))}">◎ ${esc(c.name)} <small>${c.members.length}</small></button>`).join('');
+  const cs = circles(); $('#cirPick').hidden = !social.on;
+  $('#cirPick').innerHTML = !cs.length ? cirRow(ids, () => false) : cs.map(c => `<button type="button" class="chip cchip" data-cir="${esc(c.id)}" aria-pressed="${c.members.every(m => shareSel.has(m))}">◎ ${esc(c.name)} <small>${c.members.length}</small></button>`).join('');
 }
 $('#sharePick').addEventListener('click', e => {
   const b = e.target.closest('[data-u]'); if (!b) return;
@@ -1048,7 +1059,8 @@ function renderFriends() {
   const pages = Math.max(1, Math.ceil(fr.length / FPAGE)); S.fpage = Math.min(S.fpage, pages);
   $('#fList').innerHTML = fr.slice((S.fpage - 1) * FPAGE, S.fpage * FPAGE).map(r => {
     const n = s.notes.get(r.fid) || {};
-    const sub = [relOf(n), stText(r.p), classNow(r.p.sched), n.pin ? '📌 In bar' : '', n.mute ? '🔕 Muted' : '', r.f.share ? 'You share' : 'Not sharing', n.show ? 'Showing theirs' : 'Theirs hidden'].filter(Boolean).map(esc).join(' · ');
+    const calls = (s.inbound.get(r.fid) || {}).nick;
+    const sub = [r.p.nicked ? r.p.real : '', relOf(n), calls ? `Calls you “${calls}”` : '', stText(r.p), classNow(r.p.sched), n.pin ? '📌 In bar' : '', n.mute ? '🔕 Muted' : '', r.f.share ? 'You share' : 'Not sharing', n.show ? 'Showing theirs' : 'Theirs hidden'].filter(Boolean).map(esc).join(' · ');
     return frow(r.p, sub, `<button class="btn sm danger" data-rem="${r.fid}" data-q="remove">Remove</button><button class="ic gear2" data-set="${r.fid}" aria-label="Settings for ${esc(r.p.name)}" title="Settings"><svg><use href="#i-gear"/></svg></button>`, true, r.fid);
   }).join('');
   $('#fEmpty').hidden = fr.length > 0;
@@ -1106,12 +1118,34 @@ function renderCard() {
   if (card.dataset.fx !== th) { card.dataset.fx = th; bgfx(th, card, true); }
   $('#fcAv').innerHTML = avS(p, 'xl');
   $('#fcName').textContent = p.name;
-  $('#fcUser').textContent = p.user && p.user !== p.name ? '@' + p.user : ''; $('#fcUser').hidden = !$('#fcUser').textContent;
+  $('#fcUser').textContent = [p.nicked ? p.real : '', p.user && p.user !== p.name ? '@' + p.user : ''].filter(Boolean).join(' · '); $('#fcUser').hidden = !$('#fcUser').textContent;
+  const calls = (s.inbound.get(fid) || {}).nick; $('#fcCalls').hidden = !calls; $('#fcCalls').textContent = calls ? `${p.real || p.name} calls you “${calls}” 💕` : '';
+  renderTogether(fid);
   const st = stText(p); $('#fcSt').textContent = st || 'No status set'; $('#fcSt').classList.toggle('none', !st);
   $('#fcSince').textContent = [classNow(p.sched), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
   $('#fcSet').setAttribute('aria-label', `Settings for ${p.name}`);
 }
 $('#fcSet').onclick = () => { const fid = S.fc; close(fcDlg); setTimeout(() => openFriend(fid), 170); };
+// Together: your day counters with them, and every group you're both in (funds, bills, trips, your circles). Each one opens its page.
+let togGo = [];
+function renderTogether(fid) {
+  togGo = [];
+  const row = (ic, t, sub, go) => { const i = togGo.push(go) - 1; return `<button type="button" class="plain tog-r" data-tog="${i}"><span class="tog-i" aria-hidden="true">${ic}</span><span class="tog-m"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><svg class="tog-c" aria-hidden="true"><use href="#i-chev"/></svg></button>`; };
+  const sec = (h, items) => (items.length ? `<div class="tog-g"><h3 class="tog-h">${h}</h3>${items.join('')}</div>` : '');
+  const ctrs = counters.chipsFor(fid);
+  const groups = [...(fin?.together(fid) || []), ...(trips?.together(fid) || [])].map(x => row(x.ic, x.t, x.sub, x.go));
+  const cirs = (store.prefs.circles || []).filter(c => (c.members || []).includes(fid)).map(c => row('◎', c.name, `${(c.members || []).length} in it · tap to edit`, () => people.openCircle(c.id)));
+  const name = esc(fname(fid));
+  $('#fcTog').innerHTML = `<h3 class="tog-title">You and ${name}</h3>`
+    + `<div class="tog-g"><h3 class="tog-h">Day counters</h3><div class="chips tog-ctr">${ctrs}</div></div>`
+    + sec('Funds, bills and trips', groups) + sec('Your circles', cirs)
+    + (!groups.length && !cirs.length ? `<p class="hint left tog-none">No funds, bills, trips or circles with ${name} yet.</p>` : '');
+}
+$('#fcTog').addEventListener('click', e => {
+  const b = e.target.closest('[data-tog]'); if (!b) return;
+  const go = togGo[+b.dataset.tog]; close(fcDlg); setTimeout(() => go?.(), 170);
+});
+
 function renderFrDlg() {
   const fid = S.fr, s = S.soc, f = s?.friends.get(fid);
   if (!f || f.status !== 'friends') return close(frDlg);
@@ -1119,9 +1153,13 @@ function renderFrDlg() {
   $('#frCmp').setAttribute('aria-checked', String(S.cmp === fid));
   $('#frAv').innerHTML = avS(p, 'lg');
   $('#frName').textContent = p.name;
+  if (document.activeElement !== $('#frNick')) $('#frNick').value = n.nick || '';
+  $$('#frNickV button').forEach(b => b.setAttribute('aria-pressed', String(!!n.nickShare === (b.dataset.v === '1'))));
+  $('#frNickV').hidden = !n.nick;
   $('#frSince').textContent = [stText(p), classNow(p.sched), f.since ? 'Friends since ' + fmt(new Date(f.since), LONG) : ''].filter(Boolean).join(' · ');
   counters.renderFor(fid);
   $$('#frDlg .fn').forEach(x => (x.textContent = p.name));
+  $$('#frNickV .fn').forEach(x => (x.textContent = p.real || p.name));
   const rel = RELS.includes(n.rel) || n.rel === 'Custom' ? n.rel : 'Friend';
   $('#frRel').value = rel; $('#frRelC').hidden = rel !== 'Custom';
   if (document.activeElement !== $('#frRelC')) $('#frRelC').value = n.relCustom || '';
@@ -1133,6 +1171,18 @@ function renderFrDlg() {
     : !inb.share ? `${p.name} isn't sharing tasks with you yet.` : `Showing ${p.name}'s shared tasks in your Calendar and Tasks.`;
 }
 const saveNote = (fid, patch, msg) => social.setNote(fid, patch).then(() => msg && toast(msg), oops);
+// Nickname: private in your notes; when shared, also on your friendship record, which that friend can read
+async function saveNick(fid, nick, share) {
+  nick = String(nick || '').trim().slice(0, 24);
+  try {
+    await social.setNote(fid, { nick, nickShare: !!share && !!nick });
+    await social.setShare(fid, { nick: share && nick ? nick : '' });
+    toast(!nick ? 'Nickname removed' : share ? `Nickname saved · ${S.soc?.profiles.get(fid)?.real || 'they'} can see it` : 'Nickname saved · only you see it');
+  } catch (e) { console.warn('[Bukas] nickname', e); oops(); }
+}
+$('#frNick').addEventListener('change', e => saveNick(S.fr, e.target.value, !!S.soc?.notes.get(S.fr)?.nickShare));
+$('#frNick').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+$('#frNickV').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) saveNick(S.fr, $('#frNick').value, b.dataset.v === '1'); });
 $('#frRel').addEventListener('change', e => { $('#frRelC').hidden = e.target.value !== 'Custom'; saveNote(S.fr, { rel: e.target.value }, 'Relationship saved'); if (e.target.value === 'Custom') $('#frRelC').focus(); });
 $('#frRelC').addEventListener('change', e => saveNote(S.fr, { relCustom: e.target.value.trim() }, 'Relationship saved'));
 $('#frShare').addEventListener('click', e => { const b = e.target.closest('button'); if (b) social.setShare(S.fr, { share: b.dataset.v === '1' }).then(() => toast(b.dataset.v === '1' ? 'Sharing your tasks' : 'Stopped sharing'), oops); });
@@ -1376,12 +1426,13 @@ $('#rlBtn').onclick = async () => {
 
 // Bottom bar: pick which buttons it holds and their order (the + button). Pages first; shortcuts open things directly.
 const NAVS = {
-  calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'], finance: ['Finance', 'i-coin'], plans: ['Plans', 'i-bag'],
+  calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'], finance: ['Finance', 'i-coin'], plans: ['Plans', 'i-bag'], look: ['Theme Editor', 'i-brush'],
   add: ['New task', 'i-plus', () => openForm()], timer: ['Focus timer', 'i-clock', () => $('#tmFsGo').click()],
   search: ['Search', 'i-search', () => srch.open()], side: ['Sidebar', 'i-menu', () => $('#logoBtn').click()],
 };
 const NAV_DEF = ['calendar', 'tasks', 'portfolio', 'friends'];
-const navMax = () => (matchMedia('(max-width: 700px)').matches ? 4 : 7);
+const PHONE_Q = '(max-width: 700px), (max-height: 500px)'; // a phone held sideways is wide but short: it still gets the phone's 4-button bar
+const navMax = () => (matchMedia(PHONE_Q).matches ? 4 : 7);
 let navSel = load('doo.nav', null), navPend = '';
 if (!Array.isArray(navSel) || !navSel.length) navSel = NAV_DEF;
 navSel = navSel.filter(k => NAVS[k]);
@@ -1422,7 +1473,7 @@ function drawNavDlg() {
 // bar button, a right click on the bar, or the Pages widget in the sidebar)
 const PAGE_DOT = { friends: '#reqN', love: '#lvN', finance: '#finN', plans: '#tpN' };
 const pageDot = k => { const b = PAGE_DOT[k] && $(PAGE_DOT[k]); return b && !b.hidden ? +b.textContent || 1 : 0; };
-const PAGE_D = { calendar: 'Your month at a glance', tasks: 'Everything to do', portfolio: 'Folders, courses, files', friends: 'Friends and Set tasks', love: 'Your page as a couple', finance: 'Funds, budget, bills', plans: 'Trips, day by day' };
+const PAGE_D = { calendar: 'Your month at a glance', tasks: 'Everything to do', portfolio: 'Folders, courses, files', friends: 'Friends and Set tasks', love: 'Your page as a couple', finance: 'Funds, budget, bills', plans: 'Trips, day by day', look: 'Style, color and background' };
 function pagesHtml(short) {
   const on = navSel.slice(0, navMax());
   return Object.keys(NAVS).filter(k => !NAVS[k][2] === !short).map(k => {
@@ -1472,7 +1523,7 @@ $('#navDlg').addEventListener('click', e => {
   if (e.target.closest('[data-rm]') && k && navSel.length > 1) { navSel = navSel.filter(x => x !== k); return saveNav(); }
   if (e.target.closest('#navReset')) { navSel = [...NAV_DEF]; navPend = ''; saveNav(); }
 });
-matchMedia('(max-width: 700px)').addEventListener?.('change', () => { drawNav(); if ($('#navDlg').open) drawNavDlg(); });
+matchMedia(PHONE_Q).addEventListener?.('change', () => { drawNav(); if ($('#navDlg').open) drawNavDlg(); });
 drawNav();
 
 // Swipe right on a task card to mark it done (or not done). Friends' tasks and events can't be swiped.
@@ -1670,6 +1721,7 @@ function doAct(a, b) {
   else if (a === 'reload') $('#rlBtn').click();
   else if (a === 'tour') tour.open();
   else if (a === 'types') types.open();
+  else if (a === 'look') goPage('look');
 }
 // Full screen (hides the browser's bars). iPhone Safari only allows it for videos, so explain the Home Screen app instead.
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -1855,6 +1907,7 @@ function bgfx(t, host = $('main'), small = false) {
   if (t === 'rays') for (let k = 0; k < 7; k++) h += i('ray', `left:${(-6 + k * 16 + r() * 6).toFixed(1)}%;--w:${(9 + r() * 14).toFixed(0)}vw;--a:${(-22 + k * 7 + r() * 5).toFixed(1)}deg;--t:${(7 + r() * 6).toFixed(1)}s;--d:-${P(9)}s;--o:${(.35 + r() * .35).toFixed(2)}`);
   if (t === 'aurora') for (let k = 0; k < 3; k++) h += i('aur', `--c:var(${pal[k]});top:${4 + k * 13}%;--t:${16 + k * 6}s;--d:-${k * 5}s`);
   if (t === 'fireflies') for (let k = 0; k < 22; k++) h += i('ffly', `left:${P(100)}%;top:${P(100)}%;--s:${(3 + r() * 3).toFixed(1)}px;--t:${(7 + r() * 7).toFixed(1)}s;--b:${(2 + r() * 3).toFixed(1)}s;--d:-${P(12)}s;--x:${(r() * 120 - 60).toFixed(0)}px;--y:${(r() * 120 - 60).toFixed(0)}px`);
+  if (t === 'clouds') h += '<canvas class="fxc sky"></canvas>'; // a WebGL sky (cloudFx); the drawn clouds below are the fallback
   if (t === 'clouds') for (let k = 0; k < 6; k++) h += i('cloud', `top:${(3 + r() * 62).toFixed(1)}%;--w:${(150 + r() * 200).toFixed(0)}px;--t:${(70 + r() * 60).toFixed(0)}s;--d:-${P(130)}s;--o:${(.45 + r() * .35).toFixed(2)}`);
   if (t === 'lava') for (let k = 0; k < 6; k++) h += i('blob', `left:${(r() * 80).toFixed(1)}%;top:${(r() * 80).toFixed(1)}%;--w:${(22 + r() * 18).toFixed(0)}vmax;--c:var(${pal[k % 3]});--t:${(18 + r() * 14).toFixed(1)}s;--d:-${P(20)}s`);
   if (['grain', 'graph', 'grid', 'dots', 'checker'].includes(t)) h += i('pat ' + t, '');
@@ -1863,7 +1916,10 @@ function bgfx(t, host = $('main'), small = false) {
   if (t === 'dither' || t === 'constellations') h += '<canvas class="fxc"></canvas>';
   host.insertAdjacentHTML('afterbegin', `<div class="bgfx${small ? ' in' : ''}${t === 'dither' ? ' dith' : ''}" aria-hidden="true">${h}</div>`);
   const cv = host.querySelector(':scope > .bgfx > canvas');
-  if (cv) host._fxStop = (t === 'dither' ? ditherFx : starsFx)(cv);
+  if (cv && t === 'clouds') {
+    const stop = cloudFx(cv);
+    if (stop) { host._fxStop = stop; host.querySelector(':scope > .bgfx').classList.add('gl'); } else cv.remove(); // no WebGL: keep the drawn clouds
+  } else if (cv) host._fxStop = (t === 'dither' ? ditherFx : starsFx)(cv);
 }
 // Shared loop for canvas backgrounds: pauses while the app is hidden, draws once when motion is reduced
 function fxLoop(draw, fps) {
@@ -1893,6 +1949,48 @@ function ditherFx(cv) {
     g.putImageData(im, 0, 0);
   }, 12);
   return () => { stop(); removeEventListener('resize', size); };
+}
+// Drifting clouds: a WebGL sky of soft, billowing clouds that slowly drift and change shape.
+// Light themes get a daytime blue sky with white clouds; dark themes a deep night sky with dim, moonlit clouds,
+// tinted from the theme, so the app's light text stays readable on it. Drawn at half size (clouds are soft) at 30 fps.
+function cloudFx(cv) {
+  const gl = cv.getContext('webgl', { antialias: false, alpha: false, depth: false, powerPreference: 'low-power' });
+  if (!gl) return null;
+  const cs = getComputedStyle(document.documentElement), col = v => cssColor(cs.getPropertyValue(v)).map(x => x / 255);
+  const lum = c => c.map(x => (x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)).reduce((a, x, k) => a + x * [.2126, .7152, .0722][k], 0);
+  const mix = (a, b, k) => a.map((x, j) => x + (b[j] - x) * k);
+  const dark = lum(col('--ink')) > .45, tint = col('--today'), hdr = col('--hdr');
+  // [sky top, sky horizon, cloud light, cloud shade]
+  const P = dark
+    ? [mix([.05, .08, .2], hdr, .35), mix([.16, .22, .42], tint, .18), mix([.42, .47, .6], tint, .1), [.12, .15, .27]]
+    : [mix([.27, .56, .9], tint, .12), [.72, .86, .97], [1, 1, 1], mix([.62, .7, .84], tint, .08)];
+  const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  const FS = `precision mediump float;uniform vec2 R;uniform float T;uniform vec3 A,B,C,D;uniform float K;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*n(p);p=m*p;a*=.5;}return v;}
+void main(){vec2 uv=gl_FragCoord.xy/R;vec2 p=vec2(uv.x*R.x/R.y,uv.y)*2.2;float t=T*.018;
+vec2 q=vec2(fb(p+vec2(t,0.)),fb(p+vec2(5.2,1.3)-vec2(0.,t*.6)));
+vec2 w=p+1.6*q+vec2(t*1.4,0.);
+float d=fb(w);d=smoothstep(.42,.78,d+.12*(1.-uv.y)-.04);
+float l=fb(w+vec2(.18,.24));float lit=clamp(.55+(d-smoothstep(.42,.78,l))*1.6+uv.y*.25,0.,1.);
+vec3 sky=mix(B,A,pow(uv.y,.8));vec3 cl=mix(D,C,lit);
+gl_FragColor=vec4(mix(sky,cl,d*K),1.);}`;
+  const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return gl.getShaderParameter(x, gl.COMPILE_STATUS) ? x : null; };
+  const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS); if (!vs || !fs) return null;
+  const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+  gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const at = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+  const U = k => gl.getUniformLocation(pr, k);
+  ['A', 'B', 'C', 'D'].forEach((k, j) => gl.uniform3fv(U(k), P[j]));
+  gl.uniform1f(U('K'), dark ? .8 : .97);
+  const size = () => { const sc = Math.min(.5, 900 / Math.max(innerWidth, 1)); cv.width = Math.max(2, Math.round(innerWidth * sc)); cv.height = Math.max(2, Math.round(innerHeight * sc)); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U('R'), cv.width, cv.height); };
+  size(); addEventListener('resize', size);
+  const t0 = performance.now() - 40000; // start mid-drift, not from a blank pattern
+  const stop = fxLoop(now => { gl.uniform1f(U('T'), ((now || performance.now()) - t0) / 1000); gl.drawArrays(gl.TRIANGLES, 0, 3); }, 30);
+  return () => { stop(); removeEventListener('resize', size); gl.getExtension('WEBGL_lose_context')?.loseContext(); };
 }
 // Constellations: drifting stars that link up with faint lines when they pass close to each other
 function starsFx(cv) {
@@ -1974,13 +2072,16 @@ $('#bgSel').addEventListener('change', e => reveal(e.target, () => setBg(e.targe
 $('#youTh').innerHTML = '<option value="">Card color: default</option>' + [...$$('#themeSel optgroup')].map(g => `<optgroup label="${esc(g.label)}">${[...g.children].map(o => `<option value="${o.value}">${esc(o.textContent)}</option>`).join('')}</optgroup>`).join('');
 $('#youTh').addEventListener('change', e => api.patchMe({ card: e.target.value }).then(() => toast('Card color saved'), oops));
 // Style: the app's look (Original, Clean, Pixelated), picked separately from the color theme
+const FONTS = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600', brutal: 'Archivo:wght@500;600;700;800', industrial: 'JetBrains+Mono:wght@400;500;700' };
+function loadFont(v) { // fonts load only when their style is picked (or its Theme Editor tile is shown)
+  if (FONTS[v] && !$('#font-' + v)) document.head.insertAdjacentHTML('beforeend', `<link id="font-${v}" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${FONTS[v]}&display=swap">`);
+}
 function setStyle(v) {
   if (!STYLES.includes(v)) v = 'original';
   document.documentElement.dataset.style = v;
   try { localStorage.setItem('doo.style', v); } catch {}
   $('#styleSel').value = v; drawPresets();
-  const font = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600', brutal: 'Archivo:wght@500;600;700;800', industrial: 'JetBrains+Mono:wght@400;500;700' }[v]; // fonts load only when their style is picked
-  if (font && !$('#font-' + v)) document.head.insertAdjacentHTML('beforeend', `<link id="font-${v}" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${font}&display=swap">`);
+  loadFont(v);
   if (v === 'glass') glassFilters();
 }
 // Glass: SVG filters that bend the backdrop at a surface's rounded edge, splitting red, green and blue a little (chromatic aberration).
@@ -2029,6 +2130,7 @@ function drawPresets() {
     + '<option disabled>──────────</option><option value="new">＋ New preset…</option>' + (ps.length ? '<option value="manage">✎ Edit or delete presets…</option>' : '');
   for (const el of [$('#preSel'), $('#tmFsPre')]) if (el) { el.innerHTML = html; el.value = on < 0 ? '' : String(on); }
   if ($('#preDlg').open && !pdrag) drawPreList();
+  if (S.sec === 'look') drawLook();
 }
 function drawPreList() {
   const ps = presets(), c = curLook();
@@ -2085,6 +2187,96 @@ function onPreSel(el) {
   applyPreset(p, el);
 }
 $('#preSel').addEventListener('change', e => onPreSel(e.target));
+// Theme Editor: its own page. A card shows the look you have on; Style, Color and Background each get their own tab of
+// picture tiles, and a tap changes the whole app at once. Your Theme Presets sit above, with Save as preset.
+// (var, not let: setStyle and setTheme can reach drawLook while the app boots, before this code has run)
+var teOn = false, teTab = 's', teBuilt = {};
+try { teTab = localStorage.getItem('doo.tetab') || 's'; } catch {}
+const ST_D = { original: 'Rounded and friendly', clean: 'Flat and calm, serif titles', pixel: 'Square pixels, retro type', square: 'Crisp, nearly square corners', fancy: 'Soft, frosted and light', glass: 'Clear glass that bends light', brutal: 'Thick borders, hard shadows', industrial: 'Mono type, utility parts' };
+const BG_ART = ['dither', 'constellations', 'clouds']; // drawn on a canvas the size of the screen: their tiles get a picture instead
+// the stand-in pictures: constellations get a few linked stars; dither and clouds are drawn in CSS from the theme's colors
+const teArt = v => `<div class="bgfx in te-art art-${v}" aria-hidden="true">${v === 'constellations' ? '<svg viewBox="0 0 120 70" preserveAspectRatio="xMidYMid slice"><g class="ln"><path d="M12 52 30 34 52 42 70 18 96 26 108 50M52 42 60 62M70 18 84 8"/></g><g class="st"><circle cx="12" cy="52" r="1.6"/><circle cx="30" cy="34" r="1.8"/><circle cx="52" cy="42" r="1.6"/><circle cx="70" cy="18" r="2"/><circle cx="96" cy="26" r="1.6"/><circle cx="108" cy="50" r="1.8"/><circle cx="60" cy="62" r="1.4"/><circle cx="84" cy="8" r="1.4"/></g></svg>' : v === 'clouds' ? '<i></i><i></i><i></i>' : ''}</div>`;
+const optGroups = sel => [...$$(sel + ' optgroup')].map(g => [g.label, [...g.children].map(o => [o.value, o.textContent])]);
+const teName = (b, d) => `<span class="te-n"><b>${esc(b)}</b>${d ? `<small>${esc(d)}</small>` : ''}</span>`;
+function teBuild(tab) {
+  if (teBuilt[tab]) return; teBuilt[tab] = true;
+  if (tab === 's') {
+    Object.keys(FONTS).forEach(loadFont); // so every tile shows its own type
+    $('#teSG').innerHTML = [...$$('#styleSel option')].map(o => `<button type="button" class="plain te-t te-st" data-ts="${o.value}" aria-pressed="false">`
+      + `<span class="te-sm sm-${o.value}" aria-hidden="true"><i class="sm-h"></i><i class="sm-c"><b>Aa</b><i class="sm-l"></i><i class="sm-k"></i></i></span>`
+      + teName(o.textContent, ST_D[o.value]) + '</button>').join('');
+  } else if (tab === 'c') {
+    $('#teCG').innerHTML = optGroups('#themeSel').map(([g, os]) => `<h3 class="te-h">${esc(g)}</h3><div class="te-grid te-cg">${os.map(([v, n]) =>
+      `<button type="button" class="plain te-t te-ct" data-tc="${v}" aria-pressed="false">${swatch({ s: 'original', t: v }, true)}${teName(n)}</button>`).join('')}</div>`).join('');
+  } else {
+    const none = ['', [['none', 'None']]];
+    $('#teBG').innerHTML = [none, ...optGroups('#bgSel')].map(([g, os]) => `${g ? `<h3 class="te-h">${esc(g)}</h3>` : ''}<div class="te-grid te-bg">${os.map(([v, n]) =>
+      `<button type="button" class="plain te-t te-bt" data-tb="${v}" aria-pressed="false"><span class="te-bs" aria-hidden="true">${BG_ART.includes(v) ? teArt(v) : ''}</span>${teName(n)}</button>`).join('')}</div>`).join('');
+    $$('#teBG [data-tb]').forEach(b => { const v = b.dataset.tb; if (v !== 'none' && !BG_ART.includes(v)) bgfx(v, b.firstElementChild, true); });
+  }
+}
+function drawTeCard(c) {
+  const card = $('#teCard'), ps = presets(), p = ps.find(x => x.s === c.s && x.t === c.t && x.b === c.b);
+  if (!card.firstChild) card.innerHTML = '<div class="te-cv" aria-hidden="true"><div class="te-mock"><i class="mk-h"><b>Bukas</b><i class="mk-av"></i></i>'
+    + '<span class="mk-card"><span class="mk-t"><b>Study for the exam</b><small>Today · 3:00 PM</small></span><span class="mk-k">Done</span></span>'
+    + '<span class="mk-card mk-2"><span class="mk-t"><b>Baguio weekend</b><small>Plans · Dec 26</small></span><i class="mk-dot"></i></span></div></div><div class="te-cap"></div>';
+  const cv = card.firstChild;
+  if (cv.dataset.bg !== c.b) {
+    cv.dataset.bg = c.b;
+    if (BG_ART.includes(c.b)) { bgfx('none', cv, true); cv.insertAdjacentHTML('afterbegin', teArt(c.b)); } else bgfx(c.b, cv, true);
+  }
+  card.lastChild.innerHTML = `<small class="te-k">${p ? 'Theme Preset' : 'Your look'}</small><b class="te-v">${esc(p ? p.n : ps.length ? 'Custom look (not saved)' : 'Custom look')}</b>`
+    + `<span class="te-chips"><span><small>Style</small> ${esc(optTxt('#styleSel', c.s))}</span><span><small>Color</small> ${esc(optTxt('#themeSel', c.t))}</span><span><small>Background</small> ${esc(optTxt('#bgSel', c.b))}</span></span>`;
+}
+function drawTePre(c) {
+  const ps = presets();
+  $('#teSave').disabled = ps.length >= PRE_MAX; $('#teSave').title = ps.length >= PRE_MAX ? `You can keep up to ${PRE_MAX} presets` : 'Save the look you have on now';
+  $('#tePre').innerHTML = ps.length ? ps.map((p, i) => `<button type="button" class="plain te-p" data-tp="${i}" aria-pressed="${p.s === c.s && p.t === c.t && p.b === c.b}" title="${esc(lookTxt(p))}">${swatch(p)}<span>${esc(p.n)}</span></button>`).join('')
+    + '<button type="button" class="plain te-p te-man" data-tman><span class="te-man-i" aria-hidden="true">✎</span><span>Edit or delete</span></button>'
+    : '<p class="hint left te-none">No presets yet. Make a look below, then save it to switch back in one tap (from here or the profile menu).</p>';
+}
+// Backgrounds are made for the whole screen, so each tile (and the card) draws a bigger one and shrinks it to fit
+function teScale() {
+  for (const el of $$('#look .te-bs, #look .te-cv')) {
+    if (!el.clientWidth) continue;
+    const k = Math.min(1, Math.max(el.clientWidth / innerWidth, .42)); // a close-up, so small things (the sun, rain, fireflies) still show
+    el.style.setProperty('--k', k.toFixed(4)); el.style.setProperty('--bw', (el.clientWidth / k).toFixed(1) + 'px'); el.style.setProperty('--bh', (el.clientHeight / k).toFixed(1) + 'px');
+  }
+}
+addEventListener('resize', () => { if (teOn && !$('#look').hidden) teScale(); });
+function drawLook() {
+  if (!teOn || $('#look').hidden) return;
+  const c = curLook();
+  drawTeCard(c); drawTePre(c);
+  $$('.te-tab').forEach(b => { const on = b.dataset.tab === teTab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+  for (const [k, id] of [['s', '#teS'], ['c', '#teC'], ['b', '#teB']]) $(id).hidden = teTab !== k;
+  teBuild(teTab);
+  $$('#teSG [data-ts]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ts === c.s)));
+  $$('#teCG [data-tc]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tc === c.t)));
+  $$('#teBG [data-tb]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tb === c.b)));
+  teScale();
+}
+function teSetTab(t, focus) {
+  teTab = t; try { localStorage.setItem('doo.tetab', t); } catch {}
+  drawLook(); if (focus) $(`.te-tab[data-tab="${t}"]`).focus();
+}
+$('.te-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) teSetTab(b.dataset.tab); });
+$('.te-tabs').addEventListener('keydown', e => {
+  const order = ['s', 'c', 'b'], i = order.indexOf(teTab);
+  const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: 2 }[e.key]; if (j === undefined) return;
+  e.preventDefault(); teSetTab(order[(j + 3) % 3], true);
+});
+$('#look').addEventListener('click', e => {
+  const b = e.target.closest('[data-ts], [data-tc], [data-tb], [data-tp], [data-tman]'); if (!b) return;
+  if ('tman' in b.dataset) return openPresets();
+  if (b.dataset.tp) { const p = presets()[+b.dataset.tp]; if (p && b.getAttribute('aria-pressed') !== 'true') applyPreset(p, b); return; }
+  if (b.getAttribute('aria-pressed') === 'true') return;
+  if (b.dataset.ts) reveal(b, () => setStyle(b.dataset.ts));
+  else if (b.dataset.tc) reveal(b, () => { const t = b.dataset.tc; setTheme(t); if (ANIM.includes(t) && document.documentElement.dataset.bg === 'none') setBg(t); });
+  else reveal(b, () => setBg(b.dataset.tb));
+});
+$('#teSave').onclick = () => openPreEd(-1);
+teOn = true;
 $('#preNew').onclick = () => openPreEd(-1);
 $('#preList').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -2244,7 +2436,7 @@ function logFocus(min, id) {
 // Feature modules
 const api = {
   S, pool, archived, pager, swipe, keyOf, byKey, byId, items, fPass, fSpan, setFilters, openTask, openDay, askDone, goDay, signOut, toast, oops, render, setSec,
-  saveTask, setArchived, delTask, openForm, newTask, fname, isFriend, circles, show, close, busy, logFocus, autoStatus, notify, others, renderTasks, bgfx,
+  saveTask, setArchived, delTask, openForm, newTask, fname, isFriend, circles, cirRow, cirPool, cirName, show, close, busy, logFocus, autoStatus, notify, others, renderTasks, bgfx,
   setShow: (fid, show) => saveNote(fid, { show }, show ? `Showing ${fname(fid)}'s tasks` : `${fname(fid)}'s tasks hidden`),
   quiet: () => QUIET.includes(S.user?.status),
   patchMe: p => auth.patch(p).then(u => { S.user = { ...S.user, ...u }; renderMe(); if (S.sec === 'friends') renderFriends(); }),
@@ -2276,7 +2468,6 @@ srch = initSearch(api, {
     { key: 'set:prof', svg: 'i-gear', t: 'Profile management', sub: 'Settings · name, picture, password, notifications', go: () => $('#setBtn').click() },
     { key: 'set:nav', svg: 'i-menu', t: 'Customize bottom bar', sub: 'Settings · pick and order its buttons', go: () => { navPend = ''; drawNavDlg(); show($('#navDlg')); } },
     { key: 'set:types', svg: 'i-list', t: 'Task types', sub: 'Settings · add, rename or remove types', go: () => types.open() },
-    { key: 'set:look', svg: 'i-gear', t: 'Style and color theme', sub: 'Settings · look, theme, background', go: () => meBtn.click() },
     { key: 'set:rl', svg: 'i-reload', t: 'Check for updates', sub: 'Reload the app', go: () => $('#rlBtn').click() },
   ],
 });

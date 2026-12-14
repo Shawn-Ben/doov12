@@ -64,9 +64,10 @@ export function initPeople(api) {
     const c = { id: cirEdit || newId().slice(0, 10), name, members: [...cirSel] };
     store.setPrefs({ circles: [...all().filter(x => x.id !== c.id), c].slice(0, 30) });
     close($('#cirDlg')); toast(cirEdit ? 'Circle saved' : `Circle "${name}" made`);
+    setTimeout(() => document.dispatchEvent(new Event('bukas:circles')), 50); // open invite pickers redraw with it
   };
   $('#cirName').addEventListener('input', () => $('#cirName').classList.remove('bad'));
-  $('#cirDel').onclick = async () => { if (!(await ask('Delete this circle? Your friends stay.'))) return; store.setPrefs({ circles: all().filter(x => x.id !== cirEdit) }); close($('#cirDlg')); toast('Circle deleted'); };
+  $('#cirDel').onclick = async () => { if (!(await ask('Delete this circle? Your friends stay.'))) return; store.setPrefs({ circles: all().filter(x => x.id !== cirEdit) }); close($('#cirDlg')); toast('Circle deleted'); setTimeout(() => document.dispatchEvent(new Event('bukas:circles')), 50); };
 
   /* ---------- Block & report ---------- */
   function renderBlocked() {
@@ -161,8 +162,8 @@ export function initPeople(api) {
       ? `<button type="button" class="chip pchip in" aria-pressed="true" disabled title="Already in this session">${avS(prof(id), 'mini')}${esc(fname(id))} ✓</button>`
       : `<button type="button" class="chip pchip" data-u="${esc(id)}" aria-pressed="${sesSel.has(id)}">${avS(prof(id), 'mini')}${esc(fname(id))}</button>`).join('') : '<p class="hint left">Add friends first.</p>';
     const cs = api.circles();
-    $('#sesCir').hidden = !cs.length;
-    $('#sesCir').innerHTML = cs.map(c => `<button type="button" class="chip cchip" data-cir="${esc(c.id)}" aria-pressed="${c.members.every(m => sesSel.has(m) || sesIn.has(m))}">◎ ${esc(c.name)}</button>`).join('');
+    $('#sesCir').hidden = false;
+    $('#sesCir').innerHTML = !cs.length ? api.cirRow(fr, () => false) : cs.map(c => `<button type="button" class="chip cchip" data-cir="${esc(c.id)}" aria-pressed="${c.members.every(m => sesSel.has(m) || sesIn.has(m))}">◎ ${esc(c.name)}</button>`).join('');
   }
   $('#sesLen').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { sesLen = +b.dataset.m; renderSes(); } });
   $('#sesPick').addEventListener('click', e => {
@@ -224,5 +225,6 @@ export function initPeople(api) {
   }
   function renderFriendsExtras() { if (!social.s) return; renderFeed(); renderCircles(); renderBlocked(); }
 
-  return { renderFriendsExtras, block, report, openInvite, openComments, openSession, joinSession, checkSessions, onSocial };
+  document.addEventListener('bukas:circles', () => { if ($('#sesDlg').open) renderSes(); });
+  return { renderFriendsExtras, block, report, openInvite, openComments, openSession, joinSession, checkSessions, onSocial, openCircle: id => openCircle(id) };
 }
