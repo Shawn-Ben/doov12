@@ -450,7 +450,7 @@ export function initFinance(api) {
     const rows = days.map(d => {
       const xs = list.filter(x => x.date === d), net = r2(xs.reduce((a, x) => a + (x.kind === 'in' ? x.amt : -x.amt), 0));
       return `<li class="fin-day"><h5><span>${fmt(parse(d), { weekday: 'short', ...SHORT })}</span>${xs.length > 1 ? `<small>${net >= 0 ? '+' : ''}${money(net, cur)}</small>` : ''}</h5><ul>${xs.map(x =>
-        `<li><button type="button" class="plain fin-ent" data-ent="${esc(x.id)}"><span class="fin-emo" aria-hidden="true">${emo(x.kind, x.cat)}</span><span><b>${esc(x.note || x.cat)}</b><small>${esc(x.cat)}${x.fc ? ' · from a fund' : x.bl ? ' · from a bill' : ''}</small></span><span class="fin-amt ${x.kind}">${x.kind === 'in' ? '+' : '−'}${money(x.amt, cur)}</span></button></li>`).join('')}</ul></li>`;
+        `<li><button type="button" class="plain fin-ent" data-ent="${esc(x.id)}"><span class="fin-emo" aria-hidden="true">${emo(x.kind, x.cat)}</span><span><b>${esc(x.note || x.cat)}</b><small>${esc(x.cat)}${x.fc ? ' · from a fund' : x.bl ? ' · from a bill' : x.tp ? ' · from a trip plan' : ''}</small></span><span class="fin-amt ${x.kind}">${x.kind === 'in' ? '+' : '−'}${money(x.amt, cur)}</span></button></li>`).join('')}</ul></li>`;
     }).join('');
     const now = bm === 0;
     return `<div class="fin-month"><button type="button" class="ic" data-bm="-1" aria-label="Previous month"><svg><use href="#i-chev"/></svg></button><b>${MONTHS[m.getMonth()]} ${m.getFullYear()}</b>`
@@ -930,6 +930,8 @@ export function initFinance(api) {
   return {
     render, dues, dcard, remind, widget,
     badge: () => invites().length + binvites().length,
+    // my budget entries, for pages that log into it (Plans: a plan's cost)
+    money: { all: moneyAll, put: putMoney, del: delMoney, cur: myCur },
     reset() { open = null; bopen = null; },
     // a fund id, or 'b:' + a bill id
     openId(id) { if (String(id || '').startsWith('b:')) { tab = 'bills'; bopen = id.slice(2) || null; } else { tab = 'funds'; open = id || null; } render(); },

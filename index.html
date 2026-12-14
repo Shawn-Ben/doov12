@@ -64,6 +64,8 @@
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></symbol>
   <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></symbol>
   <symbol id="i-coin" viewBox="0 0 24 24"><path d="M21 18v1c0 1.1-.9 2-2 2H5a2 2 0 0 1-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9zm-9-2h10V8H12v8zm4-2.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M17 6h-2V3c0-.55-.45-1-1-1h-4c-.55 0-1 .45-1 1v3H7c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2 0 .55.45 1 1 1s1-.45 1-1h6c0 .55.45 1 1 1s1-.45 1-1c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM9.5 18H8V9h1.5v9zm3.25 0h-1.5V9h1.5v9zm.75-12h-3V3.5h3V6zM16 18h-1.5V9H16v9z"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></symbol>
   <symbol id="i-cake" viewBox="0 0 24 24"><path d="M12 6a2 2 0 0 0 2-2c0-.38-.1-.73-.29-1.03L12 0l-1.71 2.97A2 2 0 0 0 12 6zm6 3h-5V7h-2v2H6a3 3 0 0 0-3 3v1.54A1.96 1.96 0 0 0 6.34 14.9l2.14-2.13 2.14 2.13c.74.74 2.02.74 2.76 0l2.14-2.13 2.14 2.13A1.96 1.96 0 0 0 21 13.54V12a3 3 0 0 0-3-3zm-1 7.1-1.14-1.14L12 18.83l-3.86-3.87L7 16.1V21h10v-4.9z"/></symbol>
 </svg>
 
@@ -132,6 +134,10 @@
 <aside class="sp" id="sp" aria-label="Sidebar" hidden>
   <div class="sp-head"><span class="logo">Bukas</span><button class="ic x" id="spClose" aria-label="Close sidebar">&times;</button></div>
   <div class="sp-body">
+    <section class="sps" data-s="pages">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Pages<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b"><div class="pg-w" id="pgW"></div></div>
+    </section>
     <section class="sps" data-s="search">
       <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><div class="sbox"><svg><use href="#i-search"/></svg><input class="f" id="spQ" placeholder="Search tasks" maxlength="40" aria-label="Search tasks" autocomplete="off"></div></div>
       <div class="sp-list" id="spRes"></div>
@@ -185,6 +191,10 @@
     <section class="sps" data-s="fin">
       <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Savings<svg><use href="#i-chev"/></svg></button></div>
       <div class="sps-b"><div class="fin-w" id="finW"></div></div>
+    </section>
+    <section class="sps" data-s="trip">
+      <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Next trip<svg><use href="#i-chev"/></svg></button></div>
+      <div class="sps-b"><div class="fin-w" id="tpW"></div></div>
     </section>
     <section class="sps" data-s="timer">
       <div class="sps-t"><button class="plain grip" type="button" aria-label="Move section (drag, or use arrow keys)" title="Drag to move"><svg><use href="#i-grip"/></svg></button><button class="plain sps-h" aria-expanded="true">Focus timer<svg><use href="#i-chev"/></svg></button></div>
@@ -301,6 +311,15 @@
   <section id="portfolio" class="view pf" hidden></section>
   <section id="love" class="view lv" hidden></section>
   <section id="finance" class="view fin" hidden></section>
+  <section id="plans" class="view fin tp" hidden>
+    <div id="tpHead" class="tp-head"></div>
+    <div class="fin-body">
+      <div id="tpMain" class="fin-body"></div>
+      <div class="tg-wrap tp-wrap" id="ptgWrap" hidden><div class="tg tp-g" id="ptg" data-nodock="1"></div></div>
+      <div id="tpList" class="tp-list" hidden></div>
+      <div id="tpLow" class="fin-body"></div>
+    </div>
+  </section>
 </main>
 
 <nav class="bnav" role="tablist" aria-label="Sections">
@@ -310,7 +329,8 @@
   <button class="sec" role="tab" data-sec="friends" aria-label="Friends" title="Friends"><svg><use href="#i-users"/></svg><b class="dotn" id="reqN" hidden></b></button>
   <button class="sec" role="tab" data-sec="love" aria-label="Love" title="Love"><svg><use href="#i-hearts"/></svg><b class="dotn" id="lvN" hidden></b></button>
   <button class="sec" role="tab" data-sec="finance" aria-label="Finance" title="Finance"><svg><use href="#i-coin"/></svg><b class="dotn" id="finN" hidden></b></button>
-  <button class="nadd" id="navAdd" type="button" aria-label="Customize the bottom bar" title="Customize"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+  <button class="sec" role="tab" data-sec="plans" aria-label="Plans" title="Plans"><svg><use href="#i-bag"/></svg><b class="dotn" id="tpN" hidden></b></button>
+  <button class="nadd" id="navAdd" type="button" aria-label="All pages" title="All pages (or press and hold any button)" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-apps"/></svg><b class="dotn" id="moreN" hidden></b></button>
   <div class="npins" id="nPins" hidden></div>
   <button class="nmin" id="navMin" type="button" aria-label="Minimize navigation bar" aria-expanded="true" title="Minimize"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
 </nav>
@@ -423,6 +443,77 @@
     <h3 class="nv-h">Add a button</h3>
     <div class="nv-add" id="navAvail"></div>
     <button type="button" class="link plain" id="navReset">Reset to default</button>
+  </div>
+</dialog>
+
+<!-- All pages (the bottom bar's grid button, or press and hold any bar button) -->
+<dialog class="dlg small2" id="pgDlg" aria-labelledby="pgT">
+  <div class="dlg-body">
+    <div class="dlg-top"><div><h2 id="pgT">All pages</h2><p class="sub">Open any page, even ones that aren't on the bottom bar.</p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="pg-grid" id="pgGrid"></div>
+    <h3 class="nv-h">Shortcuts</h3>
+    <div class="pg-grid sm" id="pgShort"></div>
+    <button type="button" class="btn sm wide" id="pgCustom"><svg aria-hidden="true"><use href="#i-pen"/></svg>Customize the bottom bar</button>
+  </div>
+</dialog>
+
+<!-- Plans -->
+<dialog class="dlg small2" id="tpTripDlg" aria-labelledby="tpTripT">
+  <form class="dlg-body" id="tpTripForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="tpTripT">New trip</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <label class="lbl" for="tpTName">Trip name</label>
+    <input class="f" id="tpTName" maxlength="60" placeholder="e.g. Baguio with the barkada">
+    <label class="lbl" for="tpTDest">Destination</label>
+    <input class="f" id="tpTDest" maxlength="80" placeholder="e.g. Baguio City, Benguet">
+    <div class="fin-2">
+      <div><label class="lbl" for="tpTStart">First day</label><input class="f" id="tpTStart" type="date"></div>
+      <div><label class="lbl" for="tpTEnd">Last day</label><input class="f" id="tpTEnd" type="date"></div>
+    </div>
+    <label class="lbl" for="tpTArr">Arrival <small>(optional)</small></label>
+    <input class="f" id="tpTArr" maxlength="120" placeholder="e.g. Victory Liner, arrives 6:00 AM">
+    <p class="fin-prev" id="tpTPrev" aria-live="polite"></p>
+    <p class="err" role="alert" id="tpTErr"></p>
+    <div class="dlg-actions"><button class="btn" type="submit" id="tpTOk">Create trip</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="tpPlanDlg" aria-labelledby="tpPlanT">
+  <form class="dlg-body" id="tpPlanForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="tpPlanT">New plan</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="fin-dsub" id="tpPSub"></p>
+    <label class="lbl" for="tpPName">Activity</label>
+    <input class="f" id="tpPName" maxlength="80" placeholder="e.g. Strawberry picking">
+    <span class="lbl">Kind</span>
+    <div class="chips sm tp-kinds" id="tpKinds" role="group" aria-label="Kind of plan"></div>
+    <label class="lbl" for="tpPDay">Day</label>
+    <select class="f" id="tpPDay"></select>
+    <div class="fin-2">
+      <div><label class="lbl" for="tpPTime">Start</label><input class="f" id="tpPTime" type="text" placeholder="Any time"></div>
+      <div><label class="lbl" for="tpPEnd">End</label><input class="f" id="tpPEnd" type="text" placeholder="End (optional)" disabled></div>
+    </div>
+    <label class="lbl" for="tpPPlace" id="tpPPlaceL">Place</label>
+    <input class="f" id="tpPPlace" maxlength="120" placeholder="e.g. Burnham Park">
+    <div id="tpPToW" hidden><label class="lbl" for="tpPTo">To</label><input class="f" id="tpPTo" maxlength="120" placeholder="e.g. Baguio Victory Liner terminal"></div>
+    <a class="tp-maps" id="tpMaps" href="#" target="_blank" rel="noopener" hidden></a>
+    <label class="lbl" for="tpPUrl">Link <small>(Google Maps, booking or any page)</small></label>
+    <input class="f" id="tpPUrl" type="url" inputmode="url" maxlength="500" placeholder="https://">
+    <label class="lbl" for="tpPCost">Cost <small>(optional)</small></label>
+    <span class="fin-money"><span id="tpCur" aria-hidden="true">₱</span><input class="f" id="tpPCost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"></span>
+    <button type="button" class="w-row tog" role="switch" id="tpFinSw" aria-checked="false" hidden><span class="w-t"><b>Log it in Finance</b><small></small></span><i aria-hidden="true"></i></button>
+    <button type="button" class="w-row tog" role="switch" id="tpBookSw" aria-checked="false"><span class="w-t"><b>Booked</b><small>Tickets bought or a reservation made</small></span><i aria-hidden="true"></i></button>
+    <label class="lbl" for="tpPNote">Notes <small>(optional)</small></label>
+    <textarea class="f" id="tpPNote" maxlength="500" rows="2" placeholder="e.g. Bring a jacket, booking code ABC123"></textarea>
+    <p class="err" role="alert" id="tpPErr"></p>
+    <div class="dlg-actions"><button class="btn danger" type="button" id="tpPDel" hidden>Delete</button><button class="btn" type="submit" id="tpPOk">Add plan</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg mid" id="tpInvDlg" aria-labelledby="tpInvT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="tpInvT">Plan it with friends</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="fin-dsub" id="tpInvSub"></p>
+    <ul class="fin-rows fin-dl" id="tpInv"></ul>
+    <p class="hint">Friends you invite see the trip once they join. Everyone on it can add, move and change plans.</p>
   </div>
 </dialog>
 

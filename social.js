@@ -22,6 +22,8 @@
 //   users/{uid}/money/{id}      kind (in|out), amt, cat, note, date, fc (fundId/cid when it came from a fund), bl (billId/date for a paid bill)
 //   bills/{id}                  name, amt, cur, cycle, kind (bill|sub), start, mode (split|payer), payer, owner, members[], invited[],
 //                               paid{'YYYY-MM-DD_uid': true}, pk (the key a tick changed), rt, at, updated
+//   trips/{id}                  name, dest, start, end, arrive, notes, pack[{id, t, done}], cur, owner, members[], invited[], rt, at, updated
+//   trips/{id}/plans/{pid}      day, time, dur, name, kind, place, to, url, cost, booked, note, by, at, updated
 import { cleanProfile } from './auth.js';
 import { descId } from './util.js';
 
@@ -32,6 +34,7 @@ const blank = () => ({
   friends: new Map(), notes: new Map(), profiles: new Map(), inbound: new Map(), ftasks: new Map(), shared: [], nudges: [], me: null,
   acts: new Map(), sessions: [], blocked: new Set(), counters: [], ctrReady: false, folders: [], love: [],
   funds: [], finv: [], fcon: new Map(), fundsReady: false, money: [], moneyReady: false, bills: [], binv: [], billsReady: false,
+  trips: [], tinv: [], tplans: new Map(), tripsReady: false,
 });
 const emit = () => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f(st)); }); };
 const ref = (...p) => F.doc(db, ...p);
@@ -47,6 +50,7 @@ const onDrop = key => {
   if (key.startsWith('t:')) { st?.ftasks.delete(fid); emit(); }
   if (key.startsWith('a:') && fid !== me) { st?.acts.delete(fid); emit(); }
   if (key.startsWith('fc:')) { st?.fcon.delete(fid); emit(); }
+  if (key.startsWith('tp:')) { st?.tplans.delete(fid); emit(); }
 };
 const cats = c => (Array.isArray(c) ? c : ['*']);
 const shown = p => ({ ...p, user: p.name, name: p.nick || p.name }); // friends see the display name; .user keeps the username
@@ -56,7 +60,7 @@ const byCat = (c, q) => (c.includes('*') ? q : F.query(q, F.where('cat', 'in', c
 // Keep listeners in step with friends, sharing, Set-task and session members
 function sync() {
   if (!st) return;
-  const keep = new Set(['f', 'n', 's', 'me', 'z', 'ss', 'b', 'ct', 'fd', 'lv', 'fn', 'fi', 'my', 'bl', 'bi', 'a:' + me]);
+  const keep = new Set(['f', 'n', 's', 'me', 'z', 'ss', 'b', 'ct', 'fd', 'lv', 'fn', 'fi', 'my', 'bl', 'bi', 'tr', 'ti', 'a:' + me]);
   const people = new Set();
   st.shared.forEach(t => (t.members || []).forEach(m => people.add(m)));
   st.sessions.forEach(x => (x.members || []).forEach(m => people.add(m)));
@@ -66,6 +70,12 @@ function sync() {
   [...st.funds, ...st.finv].forEach(x => [...(x.members || []), ...Object.keys(x.roles || {})].forEach(m => people.add(m)));
   [...st.bills, ...st.binv].forEach(x => (x.members || []).forEach(m => people.add(m)));
   st.fcon.forEach(list => list.forEach(c => people.add(c.uid)));
+  [...st.trips, ...st.tinv].forEach(x => [...(x.members || []), x.owner].forEach(m => m && people.add(m)));
+  // Plans of every trip I'm in (they show on the Plans page and the calendar)
+  for (const t of st.trips) {
+    const key = 'tp:' + t.id; keep.add(key);
+    listen(key, F.query(col('trips', t.id, 'plans'), F.limit(500)), s => { st.tplans.set(t.id, s.docs.map(d => ({ ...d.data(), id: d.id }))); emit(); });
+  }
   // Contributions of every fund I'm in (they make the totals)
   for (const f of st.funds) {
     const key = 'fc:' + f.id; keep.add(key);
@@ -117,6 +127,8 @@ export const social = {
     listen('fi', F.query(col('funds'), F.where('invited', 'array-contains', me)), s => { st.finv = s.docs.map(d => ({ ...d.data(), id: d.id })); sync(); });
     listen('bl', F.query(col('bills'), F.where('members', 'array-contains', me)), s => { st.bills = s.docs.map(d => ({ ...d.data(), id: d.id })); st.billsReady = true; sync(); });
     listen('bi', F.query(col('bills'), F.where('invited', 'array-contains', me)), s => { st.binv = s.docs.map(d => ({ ...d.data(), id: d.id })); sync(); });
+    listen('tr', F.query(col('trips'), F.where('members', 'array-contains', me)), s => { st.trips = s.docs.map(d => ({ ...d.data(), id: d.id })); st.tripsReady = true; sync(); });
+    listen('ti', F.query(col('trips'), F.where('invited', 'array-contains', me)), s => { st.tinv = s.docs.map(d => ({ ...d.data(), id: d.id })); sync(); });
     listen('my', col('users', me, 'money'), s => { st.money = s.docs.map(d => ({ ...d.data(), id: d.id })); st.moneyReady = true; emit(); });
   },
   stop(silent) { L.forEach(u => u()); L.clear(); st = null; watched.clear(); if (!silent) emit(); },
@@ -255,6 +267,22 @@ export const social = {
   // Finance: my income and expense log
   putMoney: x => { const { id, ...rest } = x; return F.setDoc(ref('users', me, 'money', id), rest); },
   delMoney: id => F.deleteDoc(ref('users', me, 'money', id)),
+
+  // Plans: trips (personal, or shared with friends: every member edits; the owner invites, removes and deletes)
+  createTrip: t => { const { id, ...rest } = t; return F.setDoc(ref('trips', id), { ...rest, owner: me, members: [me], invited: [], at: Date.now(), updated: Date.now() }); },
+  patchTrip: (id, patch) => F.updateDoc(ref('trips', id), { ...patch, updated: Date.now() }),
+  inviteTrip: (id, fid, on) => F.updateDoc(ref('trips', id), { invited: on ? F.arrayUnion(fid) : F.arrayRemove(fid), rt: fid, updated: Date.now() }),
+  joinTrip: id => F.updateDoc(ref('trips', id), { members: F.arrayUnion(me), invited: F.arrayRemove(me), updated: Date.now() }),
+  declineTrip: id => F.updateDoc(ref('trips', id), { invited: F.arrayRemove(me), updated: Date.now() }),
+  kickTrip: (id, uid) => F.updateDoc(ref('trips', id), { members: F.arrayRemove(uid), rt: uid, updated: Date.now() }),
+  leaveTrip: id => F.updateDoc(ref('trips', id), { members: F.arrayRemove(me), updated: Date.now() }),
+  async deleteTrip(id) {
+    const s = await F.getDocs(col('trips', id, 'plans'));
+    for (let i = 0; i < s.docs.length; i += 400) { const b = F.writeBatch(db); s.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
+    await F.deleteDoc(ref('trips', id));
+  },
+  putPlan: (tid, p) => { const { id, ...rest } = p; return F.setDoc(ref('trips', tid, 'plans', id), rest); },
+  delPlan: (tid, pid) => F.deleteDoc(ref('trips', tid, 'plans', pid)),
 
   // Calendar subscription token
   feed: async () => (await F.getDoc(ref('users', me, 'meta', 'feed'))).data()?.token || '',

@@ -9,6 +9,7 @@ import { initTour } from './tour.js';
 import { initFolders } from './folders.js';
 import { initLove } from './love.js';
 import { initFinance } from './finance.js';
+import { initTrips } from './trips.js';
 import { initDrag } from './drag.js';
 import { pushState, enablePush, disablePush, refreshPush, notify, localNote } from './push.js';
 import {
@@ -28,7 +29,7 @@ const RELS = ['Friend', 'Sibling', 'Parent', 'Boyfriend', 'Girlfriend', 'Relativ
 const NUDGES = ['Did you finish it? 👀', 'You got this! 💪', "Let's study together 📚", "Don't forget the deadline ⏰", 'Good luck! 🍀'];
 const QUIET = ['dnd', 'sleeping']; // statuses that hold nudges and pop-ups
 const PAGE = 12, DPAGE = 6, FPAGE = 8, MAXF = 7, ARCH_DAYS = 7;
-let folders = null, love = null, fin = null; // Portfolio, Love and Finance pages (set up after the api exists)
+let folders = null, love = null, fin = null, trips = null; // Portfolio, Love, Finance and Plans pages (set up after the api exists)
 const F0 = { types: [], pri: [], from: '', to: '', state: 'all', src: [] };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -36,7 +37,7 @@ const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 // State
 const ui = load('doo.ui', {});
 const S = {
-  sec: ['calendar', 'friends', 'portfolio', 'love'].includes(ui.sec) ? ui.sec : 'tasks', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
+  sec: ['calendar', 'friends', 'portfolio', 'love', 'plans'].includes(ui.sec) ? ui.sec : 'tasks', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
   sort: ui.sort === 'asc' ? 'asc' : 'desc', tview: !!ui.tview, wk: 0, dd: T.today,
   nmin: !!ui.nmin, hmin: !!ui.hmin, ctg: !!ui.ctg, cview: ['week', 'year'].includes(ui.cview) ? ui.cview : 'month', cw: weekOf(T.today)[0],
   y: T.today.getFullYear(), m: T.today.getMonth(), yy: T.today.getFullYear(), cy: T.today.getFullYear(), cm: T.today.getMonth(),
@@ -65,10 +66,11 @@ function pool(withArch = false) {
 }
 const archived = () => pool(true).filter(o => o.src !== 'fr' && o.t.archived);
 // The calendar also shows class times from Course folders (only when the folder has "Show on my calendar" on)
-const calPool = () => [...pool().filter(fPass), ...(folders?.classes() || []), ...(fin?.dues() || [])];
+const calPool = () => [...pool().filter(fPass), ...(folders?.classes() || []), ...(fin?.dues() || []), ...(trips?.calItems() || [])];
 const keyOf = o => `${o.src}:${o.fid || ''}:${o.t.id}`;
-const byKey = k => pool(true).find(o => keyOf(o) === k);
-const byId = id => pool(true).find(o => o.t.id === id);
+// Trip plans: 'trip:' keys are plans on the Plans page (they move), 'trp:' ones the same plans on Calendar and Tasks (view only)
+const byKey = k => (/^(trip|trp):/.test(k) ? trips?.byKey(k) : pool(true).find(o => keyOf(o) === k)) || null;
+const byId = id => pool(true).find(o => o.t.id === id) || trips?.byId(id) || null;
 const owner = o => (o.src === 'sh' ? { sh: o.t.id } : { uid: o.src === 'fr' ? o.fid : S.user.uid });
 
 // Filters
@@ -142,7 +144,7 @@ const waitFor = (fn, ms = 4000) => new Promise(res => { const t0 = Date.now(); (
 function setSec(sec) {
   S.sec = sec; saveUI();
   $$('.sec').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === sec));
-  for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love', 'finance']) $('#' + s).hidden = sec !== s;
+  for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love', 'finance', 'plans']) $('#' + s).hidden = sec !== s;
   if (sec !== 'portfolio') folders?.reset();
   if (sec !== 'finance') fin?.reset();
   scrollTo(0, 0);
@@ -208,8 +210,8 @@ function render() {
   const on = fOn();
   $('#fDot').hidden = !on; $('#fBar').hidden = !on; $('#fBarC').hidden = !on;
   if (S.sec === 'tasks') renderTasks(); else if (S.sec === 'calendar') renderCal(); else if (S.sec === 'friends') renderFriends();
-  else if (S.sec === 'portfolio') folders?.render(); else if (S.sec === 'finance') fin?.render(); else love?.render();
-  fin?.widget();
+  else if (S.sec === 'portfolio') folders?.render(); else if (S.sec === 'finance') fin?.render(); else if (S.sec === 'plans') trips?.render(); else love?.render();
+  fin?.widget(); trips?.widget(); drawPages();
   if (S.sec !== 'love') love?.render(); // keeps the partner's page listener in step even when the page is closed
   sb.render();
 }
@@ -262,7 +264,10 @@ function renderTasks(dir) {
   $('#tgTip').textContent = tg
     ? `Tip: drag a task to move it, or drag its top or bottom edge to change the time.${S.range === 'day' ? ' Drop it on a day in the strip below to change the day.' : ''} On a phone, press and hold it first. Keyboard: Shift + arrow keys.`
     : 'Tip: drag a card onto a day to move it (on a phone, press and hold it first). Keyboard: Shift + ← or →.';
-  if (tg) { $('#pager').hidden = true; plan.renderGrid(list, a, b); if (dir) slide($('#tg'), dir); return; }
+  if (tg) { // trips and their plans show here too (view only)
+    const tl = (trips?.calItems() || []).filter(o => occs(o.t, a, b, 1).length).map(o => ({ ...o, d: pick(o.t, a, b).d, p: 3 }));
+    $('#pager').hidden = true; plan.renderGrid([...list, ...tl], a, b); if (dir) slide($('#tg'), dir); return;
+  }
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   S.page = Math.min(S.page, pages);
   const page = list.slice((S.page - 1) * PAGE, S.page * PAGE);
@@ -409,6 +414,7 @@ const mins = m => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' :
 const fsize = n => (n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
 function dcard({ o, d, done }) {
   if (o.src === 'fin') return fin.dcard(o); // a fund payment day or goal date: read only
+  if (o.src === 'trp') return trips.dcard(o); // a trip or one of its plans: read only here
   if (o.src === 'cls') { // a class time from a Course folder: read only
     const f = folders.byId(o.fd);
     return `<article class="dcard cls"><h3>📚 ${esc(o.t.name)}</h3>${folders.badge({ folder: o.fd })}<p>Class: ${fmtTime(o.t.time)} – ${fmtTime(o.t.clsTo)}</p>`
@@ -459,6 +465,7 @@ async function saveTask(o, patch) {
   const at = Date.now();
   if (o.src === 'sh') { try { await social.patchShared(o.t.id, { ...patch, updated: at }); return true; } catch { oops(); return false; } }
   if (o.src === 'own') { store.put({ ...o.t, ...patch, updated: at }); return true; }
+  if (o.src === 'trip') return trips.savePlan(o, patch);
   return false;
 }
 // Done state: own tasks in the task, Set tasks per member in mdone[uid]
@@ -1217,6 +1224,7 @@ $('#detList').addEventListener('click', async e => {
 });
 $('#detList').addEventListener('click', e => { const b = e.target.closest('[data-fopen]'); if (!b) return; close(detDlg); setSec('portfolio'); folders.openId(b.dataset.fopen); });
 $('#detList').addEventListener('click', e => { const b = e.target.closest('[data-finopen]'); if (!b) return; close(detDlg); setSec('finance'); fin.openId(b.dataset.finopen); });
+$('#detList').addEventListener('click', e => { const b = e.target.closest('[data-tpopen]'); if (!b) return; close(detDlg); trips.openId(b.dataset.tpopen); setSec('plans'); });
 $('#detAdd').onclick = () => { const k = ymd(S.det.date); close(detDlg); setTimeout(() => openForm(null, k), 170); };
 $('#goTasks').onclick = () => { const d = S.det?.date; close(detDlg); if (d) goDay(d); };
 swipe($('#calendar'), (d, el) => {
@@ -1311,7 +1319,7 @@ $('#rlBtn').onclick = async () => {
 
 // Bottom bar: pick which buttons it holds and their order (the + button). Pages first; shortcuts open things directly.
 const NAVS = {
-  calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'], finance: ['Finance', 'i-coin'],
+  calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'], finance: ['Finance', 'i-coin'], plans: ['Plans', 'i-bag'],
   add: ['New task', 'i-plus', () => openForm()], timer: ['Focus timer', 'i-clock', () => $('#tmFsGo').click()],
   search: ['Search', 'i-search', () => { $('#logoBtn').click(); setTimeout(() => $('#spQ')?.focus(), 300); }], side: ['Sidebar', 'i-menu', () => $('#logoBtn').click()],
 };
@@ -1329,12 +1337,16 @@ function drawNav() {
     bnav.insertAdjacentHTML('beforeend', `<button class="sec nqa" type="button" data-qa="${k}" aria-label="${NAVS[k][0]}" title="${NAVS[k][0]}" style="order:${i}"><svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg></button>`);
   });
   $('#navAdd').style.order = 50; bnav.classList.toggle('many', on.length > 5);
+  // a dot on the grid button when a page that isn't on the bar has something waiting (an invite, a request)
+  const off = Object.keys(PAGE_DOT).filter(k => !on.includes(k) && pageDot(k));
+  $('#moreN').hidden = !off.length;
+  $('#navAdd').setAttribute('aria-label', off.length ? `All pages (${off.map(k => NAVS[k][0]).join(', ')} ${off.length === 1 ? 'has' : 'have'} something new)` : 'All pages');
 }
 bnav.addEventListener('click', e => { const b = e.target.closest('[data-qa]'); if (b) NAVS[b.dataset.qa][2](); });
 const saveNav = () => { keep('doo.nav', navSel); drawNav(); drawNavDlg(); };
 function drawNavDlg() {
   const max = navMax(), n = navSel.length, full = n >= max;
-  $('#navSub').textContent = `Up to ${max} buttons on ${max === 4 ? 'phones' : 'computers'}. More pages are coming soon.`;
+  $('#navSub').textContent = `Up to ${max} buttons on ${max === 4 ? 'phones' : 'computers'}. Pages that aren't on the bar are always in the grid button's All pages list.`;
   const icon = k => `<svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg>`;
   $('#navList').innerHTML = navSel.map((k, i) => `<div class="nv-row${i >= max ? ' off' : ''}${navPend ? ' pick' : ''}" data-k="${k}">`
     + (navPend ? `<button type="button" class="plain nv-swap" data-swap="${k}">${icon(k)}<span>${NAVS[k][0]}</span><small>Replace</small></button>`
@@ -1349,7 +1361,47 @@ function drawNavDlg() {
   $('#navHint').hidden = !navPend && !full;
   $('#navHint').textContent = navPend ? `Tap a button above to replace it with ${NAVS[navPend][0]}.` : `The bar is full (${max}). Pick a button below, then choose which one it replaces.`;
 }
-$('#navAdd').onclick = e => { e.stopPropagation(); navPend = ''; drawNavDlg(); show($('#navDlg')); };
+// All pages: every page and shortcut, one tap away (the grid button at the end of the bar, a long press on any
+// bar button, a right click on the bar, or the Pages widget in the sidebar)
+const PAGE_DOT = { friends: '#reqN', love: '#lvN', finance: '#finN', plans: '#tpN' };
+const pageDot = k => { const b = PAGE_DOT[k] && $(PAGE_DOT[k]); return b && !b.hidden ? +b.textContent || 1 : 0; };
+const PAGE_D = { calendar: 'Your month at a glance', tasks: 'Everything to do', portfolio: 'Folders, courses, files', friends: 'Friends and Set tasks', love: 'Your page as a couple', finance: 'Funds, budget, bills', plans: 'Trips, day by day' };
+function pagesHtml(short) {
+  const on = navSel.slice(0, navMax());
+  return Object.keys(NAVS).filter(k => !NAVS[k][2] === !short).map(k => {
+    const n = pageDot(k), cur = !short && S.sec === k;
+    return `<button type="button" class="plain pg-t${cur ? ' on' : ''}" data-pg="${k}"${cur ? ' aria-current="page"' : ''}><span class="pg-i"><svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg>${n ? `<b class="dotn">${n}</b>` : ''}</span>`
+      + `<span class="pg-n"><b>${NAVS[k][0]}</b>${short ? '' : `<small>${cur ? 'You are here' : on.includes(k) ? PAGE_D[k] : 'Not on the bar · ' + PAGE_D[k].toLowerCase()}</small>`}</span></button>`;
+  }).join('');
+}
+function drawPages() {
+  const here = !navSel.slice(0, navMax()).includes(S.sec); // on a page that isn't on the bar: the grid button stands in for it
+  $('#navAdd').classList.toggle('here', here); $('#navAdd').title = here ? `${NAVS[S.sec]?.[0] || 'This page'} · All pages` : 'All pages (or press and hold any button)';
+  const w = $('#pgW'); if (w) w.innerHTML = pagesHtml(false);
+  if ($('#pgDlg').open) { $('#pgGrid').innerHTML = pagesHtml(false); $('#pgShort').innerHTML = pagesHtml(true); }
+}
+function openPages() { show($('#pgDlg')); drawPages(); }
+function goPage(k) {
+  if (!NAVS[k]) return;
+  if (NAVS[k][2]) return NAVS[k][2]();
+  setSec(k);
+}
+$('#pgDlg').addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (!b) return; close($('#pgDlg')); setTimeout(() => goPage(b.dataset.pg), NAVS[b.dataset.pg][2] ? 170 : 0); });
+$('#pgW').addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (!b) return; sb.close(); setTimeout(() => goPage(b.dataset.pg), NAVS[b.dataset.pg][2] ? 280 : 0); });
+$('#pgCustom').onclick = () => { close($('#pgDlg')); navPend = ''; drawNavDlg(); setTimeout(() => show($('#navDlg')), 170); };
+$('#navAdd').onclick = e => { e.stopPropagation(); openPages(); };
+{ // press and hold (or right click) a bar button
+  let lp = null, fired = 0;
+  const stop = () => { clearTimeout(lp?.t); lp = null; };
+  bnav.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.sec, .nadd'); if (!b || e.button > 0) return;
+    stop(); lp = { x: e.clientX, y: e.clientY, t: setTimeout(() => { lp = null; fired = Date.now(); navigator.vibrate?.(12); openPages(); }, 480) };
+  });
+  bnav.addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) stop(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => bnav.addEventListener(t, stop));
+  bnav.addEventListener('click', e => { if (Date.now() - fired < 700) { e.stopPropagation(); e.preventDefault(); } }, true); // the press already opened the list
+  bnav.addEventListener('contextmenu', e => { if (!e.target.closest('.sec, .nadd')) return; e.preventDefault(); stop(); if (Date.now() - fired > 700) openPages(); });
+}
 $('#navDlg').addEventListener('click', e => {
   const row = e.target.closest('.nv-row'), k = row?.dataset.k, i = navSel.indexOf(k);
   const sw = e.target.closest('[data-swap]'), add = e.target.closest('[data-add]');
@@ -2027,6 +2079,7 @@ async function handleOpen(o = opening) {
   if (o.open === 'friends' || o.open === 'nudges') { setSec('friends'); return popups(); }
   if (o.open === 'today') return goDay(T.today);
   if (o.open === 'finance') { setSec('finance'); return fin?.openId(o.id || null); }
+  if (o.open === 'plans') { trips?.openId(o.id || ''); return setSec('plans'); }
   if (o.open === 'session') return people.checkSessions(o.id);
   if ((o.open === 'task' || o.open === 'comments') && o.id) {
     const x = await waitFor(() => byId(o.id)); if (!x) return toast("That task isn't here anymore.");
@@ -2085,6 +2138,7 @@ const api = {
   patchMe: p => auth.patch(p).then(u => { S.user = { ...S.user, ...u }; renderMe(); if (S.sec === 'friends') renderFriends(); }),
   openSession: () => people.openSession(),
   openNudge: fid => openNudge(fid),
+  picker, renderGrid: (...a) => plan.renderGrid(...a),
 };
 api.drag = initDrag(api);
 const types = initTypes(api); // Task types window (profile menu + Tasks toolbar)
@@ -2097,6 +2151,8 @@ const counters = initCounters(api);
 folders = initFolders(api);
 love = initLove(api);
 fin = initFinance(api);
+api.fin = fin;
+trips = initTrips(api);
 
 // Boot
 { let b = null; try { b = localStorage.getItem('doo.bg'); } catch {} document.documentElement.dataset.bg = b ?? (ANIM.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'none'); } // (boot.js gives a first visit the Dither background)
@@ -2119,6 +2175,8 @@ social.subscribe(st => {
   const lv = st ? (st.love || []).filter(p => p.by !== S.user?.uid && !p.ok?.[S.user?.uid]).length : 0; // partner invites waiting
   $('#lvN').hidden = !lv; $('#lvN').textContent = lv;
   const fv = fin?.badge() || 0; $('#finN').hidden = !fv; $('#finN').textContent = fv; // fund invites waiting
+  const tv = trips?.badge() || 0; $('#tpN').hidden = !tv; $('#tpN').textContent = tv; // trip invites waiting
+  drawNav(); // the grid button shows a dot when a page that isn't on the bar has something waiting
   renderNav();
   render(); if (S.det && detDlg.open) renderDet();
   people.onSocial(); counters.onSocial();

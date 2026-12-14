@@ -2252,3 +2252,126 @@ body.nav-mini .ddock{bottom:calc(44px + env(safe-area-inset-bottom))}
 #tyRmTo:disabled{opacity:.5}
 @media (max-width:520px){.ty-row{flex-wrap:wrap}.ty-acts{width:100%;justify-content:flex-start;padding-left:30px}}
 :root[data-style=pixel] .ty-dot{border-radius:0}
+
+/* ---------- Plans (travel itineraries) ----------
+   Like Finance: cards on --panel-g / --ink, bands and picks on --hi-g / --hi-ink, lines and tints in currentColor.
+   Plan blocks use their kind's color (dark enough for white text) on every theme. */
+.tp-head{display:flex;flex-direction:column;gap:12px}
+.tp-trips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin;align-items:center;-webkit-overflow-scrolling:touch}
+.tp-chip{flex:none;display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.15;max-width:230px;text-align:left}
+.tp-chip span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-chip small{font-size:.78em;opacity:.8}
+.tp-chip.past:not([aria-pressed=true]){opacity:.72}
+.tp-chip.tp-new{flex-direction:row;align-items:center;gap:6px}
+.tp-chip.tp-new svg{width:16px;height:16px;fill:currentColor}
+.tp-past-l{flex:none;font-size:.8em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.75;padding:0 4px 0 8px;border-left:1.5px solid color-mix(in srgb,currentColor 30%,transparent)}
+/* the trip "sheet": a title on one side, Destination / Dates / Arrival lines on the other */
+.tp-sheet{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px 28px;align-items:center}
+.tp-ttl h3{margin:0 0 6px;font-size:clamp(1.8em,5vw,2.7em);line-height:1.02;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
+.tp-lines{margin:0;display:flex;flex-direction:column;gap:10px}
+.tp-ln{display:flex;align-items:baseline;gap:10px}
+.tp-ln dt{flex:none;font-size:.78em;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+.tp-ln dd{flex:1;min-width:0;margin:0;padding-bottom:3px;border-bottom:1.5px dashed color-mix(in srgb,currentColor 40%,transparent);overflow-wrap:anywhere}
+.tp-ph{opacity:.6;font-style:italic;font-size:.92em}
+.tp-stats{grid-column:1 / -1;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;text-align:center!important;padding-top:12px;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+@media (max-width:640px){.tp-sheet{grid-template-columns:1fr}}
+.tp-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.tp-tools .btn{display:inline-flex;align-items:center;gap:8px}
+.tp-tools .btn svg{width:18px;height:18px;fill:currentColor}
+.tp-seg{flex:0 1 380px;gap:10px}
+.tp-seg button{font-size:15px;white-space:nowrap}
+.tp-bar{display:flex;flex-direction:column;gap:10px;padding:12px clamp(12px,2vw,18px)}
+.tp-tip{margin:0;text-align:left;font-size:.88em;line-height:1.4;opacity:.85}
+.tp-stray{background:var(--panel-g);color:var(--ink);box-shadow:inset 0 0 0 2px currentColor,0 4px 0 var(--ledge)}
+/* time grid: one column per trip day, wide enough to read (it scrolls sideways on phones) */
+.tg.tp-g{min-width:calc(var(--gut) + var(--n) * 124px)}
+.tg.tp-g.day1{min-width:0}
+.tp-wrap{max-height:min(72vh,820px);color:var(--ink);background:linear-gradient(color-mix(in srgb,var(--field) 30%,transparent),color-mix(in srgb,var(--field) 30%,transparent)),var(--panel-g);box-shadow:inset 0 0 0 1.5px var(--lo-edge),0 4px 0 var(--ledge),0 8px 18px rgba(0,0,0,.1)}
+.tp-dn{display:block;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ink)}
+.tg.tp-g .tg-c{cursor:copy}
+.tg.tp-g .tg-ad>div{cursor:copy;min-height:24px}
+:is(.tgb,.tga,.tg-ghost):is(.src-trip,.src-trp).t-ev-custom{background:linear-gradient(160deg,color-mix(in srgb,var(--evc) 93%,#fff),var(--evc));color:#fff}
+.tga.src-trp.t-ev-custom,.tgb.src-trp.t-ev-custom{outline:1.5px solid color-mix(in srgb,#fff 55%,transparent);outline-offset:-3px}
+/* list view: a "DAY n" band down the side, then Time / Activity / Place */
+.tp-list{display:flex;flex-direction:column;gap:14px}
+.tp-day{display:grid;grid-template-columns:46px minmax(0,1fr);border-radius:20px;overflow:hidden;background:var(--panel-g);color:var(--ink);box-shadow:0 4px 0 var(--ledge),0 8px 18px rgba(0,0,0,.1)}
+.tp-day.now{box-shadow:inset 0 0 0 2.5px var(--ink),0 4px 0 var(--ledge),0 8px 18px rgba(0,0,0,.1)}
+.tp-band{background:var(--hi-g);color:var(--hi-ink);display:grid;place-items:center;padding:14px 0}
+.tp-band b{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:15px;white-space:nowrap}
+.tp-dbody{padding:clamp(12px,2vw,18px);min-width:0;display:flex;flex-direction:column;gap:8px}
+.tp-dbody h4{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;margin:0;font-size:1.1em}
+.tp-dbody h4 small{margin-left:auto;font-size:.78em;opacity:.75}
+.tp-cols,.tp-row{display:grid;grid-template-columns:minmax(120px,.8fr) minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:center}
+.tp-cols{padding:6px 12px 6px 16px;font-size:.75em;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-bottom:1.5px solid color-mix(in srgb,currentColor 25%,transparent);margin-right:76px}
+.tp-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.tp-rows li{display:flex;align-items:center;gap:6px;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.tp-rows li:last-child{border-bottom:0}
+.tp-row{flex:1;min-width:0;width:auto!important;margin:0!important;padding:10px 12px;border-radius:12px;text-align:left;color:inherit;border-left:4px solid var(--evc)}
+.tp-row:hover{background:color-mix(in srgb,currentColor 7%,transparent)}
+.tp-time{font-variant-numeric:tabular-nums;font-size:.92em}
+.tp-act{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tp-act b{font-weight:700;overflow-wrap:anywhere}
+.tp-act small{opacity:.75;font-size:.82em;line-height:1.3}
+.tp-place{overflow-wrap:anywhere;font-size:.95em}
+.tp-links{flex:none;display:flex;gap:2px;width:70px;justify-content:flex-end}
+.tp-a{color:inherit;text-decoration:none;font-size:18px;padding:.35em .45em}
+.tp-a svg{width:18px;height:18px;fill:currentColor}
+.tp-a:hover,.tp-a:focus-visible{background:color-mix(in srgb,currentColor 10%,transparent)}
+.tp-dadd{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;width:auto!important;margin:2px 0 0!important;opacity:.85}
+.tp-dadd:hover{opacity:1;background:color-mix(in srgb,currentColor 8%,transparent)}
+.tp-dadd svg{width:16px;height:16px;fill:currentColor}
+@media (max-width:620px){
+  .tp-cols{display:none}
+  .tp-row{grid-template-columns:1fr;gap:3px}
+  .tp-time{font-size:.82em;opacity:.85}
+  .tp-place::before{content:'📍 '}
+  .tp-links{width:auto;flex-direction:column}
+}
+/* packing list and notes */
+.tp-checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.tp-checks li{display:flex;align-items:center;gap:4px}
+.tp-ck{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;text-align:left;width:auto!important;margin:0!important;color:inherit}
+.tp-ck:hover{background:color-mix(in srgb,currentColor 7%,transparent)}
+.tp-ck i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;font-style:normal;font-weight:800;font-size:14px;box-shadow:inset 0 0 0 2px currentColor}
+.tp-ck[aria-checked=true] i{background:var(--hi-g);color:var(--hi-ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.tp-ck[aria-checked=true] span{text-decoration:line-through;opacity:.62}
+.tp-ck span{overflow-wrap:anywhere}
+.tp-pkf{display:flex;gap:8px;margin-top:10px}
+.tp-pkf .f,.tp-notes textarea.f,#tpPNote{text-align:left;text-align-last:left}
+.tp-pkf .f{height:44px;padding:0 14px}
+.tp-pkf .btn{flex:none}
+.tp-sug{margin-top:8px;padding:0}
+.tp-notes h4 small{font-weight:400}
+.tp-notes textarea.f,#tpPNote{height:auto;min-height:7.5em;padding:12px 14px;line-height:1.45;resize:vertical;font-size:16px}
+#tpPNote{min-height:3.5em}
+.tp-maps{align-self:flex-start;margin-top:-4px;color:inherit;text-decoration:underline;text-underline-offset:3px;font-size:.95em}
+.tp-kinds{padding:0}
+.tp-kinds .chip{display:inline-flex;align-items:center;gap:4px}
+.tp-wi{flex:none;width:34px;text-align:center;font-size:20px}
+
+/* All pages: the bottom bar's grid button, a long press on the bar, and the sidebar's Pages widget */
+.nadd{position:relative}
+.bnav .nadd.here{border:2px solid var(--k-sel-edge);background:linear-gradient(180deg,var(--k-sel-top),var(--k-sel));color:var(--k-sel-ink)}
+:root:is([data-style=fancy],[data-style=glass]) .bnav .nadd.here{background:var(--modal-ink);color:var(--hdr);border-color:transparent}
+.nadd .dotn{top:-7px;right:-9px;min-width:12px;height:12px;padding:0;font-size:0}
+.pg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px}
+.pg-grid.sm{grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr))}
+.pg-t{display:flex;align-items:center;gap:12px;width:100%;margin:0!important;padding:12px;border-radius:16px;text-align:left;color:inherit;background:color-mix(in srgb,currentColor 8%,transparent);transition:background .15s}
+.pg-t:hover,.pg-t:focus-visible{background:color-mix(in srgb,currentColor 15%,transparent)}
+.pg-t.on{box-shadow:inset 0 0 0 2.5px currentColor;background:color-mix(in srgb,currentColor 13%,transparent)}
+.pg-i{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,currentColor 12%,transparent)}
+.pg-i svg{width:22px;height:22px;fill:currentColor}
+.pg-i .dotn{top:-8px;right:-10px}
+.pg-n{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pg-n b{font-weight:700}
+.pg-n small{opacity:.78;font-size:.8em;line-height:1.3}
+.pg-grid.sm .pg-t{padding:10px}
+.pg-grid.sm .pg-i{width:34px;height:34px}
+#pgCustom{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+#pgCustom svg{width:18px;height:18px;fill:currentColor}
+.pg-w{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pg-w .pg-t{padding:8px;gap:8px;border-radius:12px}
+.pg-w .pg-i{width:30px;height:30px;border-radius:9px}
+.pg-w .pg-i svg{width:18px;height:18px}
+.pg-w .pg-n small{display:none}
+.pg-w .pg-n b{font-size:.95em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,0 +1,540 @@
+// Plans: travel itineraries. A trip runs from its start to its end date; each day holds plans (a time, an activity, a place)
+// drawn on the same time grid as Tasks, where you drag a plan to another time or day and stretch its top or bottom edge.
+// Personal trips work without sync (this device); with sync a trip can be shared with friends, and everyone in it edits.
+//   trips/{id}, trips/{id}/plans/{pid} (see social.js) · this device: doo.trips.<uid>, doo.tplans.<uid>
+//   settings in prefs.trp { hide: [tripId] } (trips hidden from the calendar)
+import { social } from './social.js';
+import { store } from './store.js';
+import { $, $$, esc, newId, ymd, parse, fmt, addD, diff, T, avS, ask, DOW, SHORT, LONG, fmtTime, timeSpan, durFrom, endTime, safeUrl, hostOf } from './util.js';
+
+// kind: [emoji, name, color (white text reads on it), Finance category]
+export const KINDS = {
+  travel: ['✈️', 'Travel', '#3A62BD', 'Transport'], food: ['🍜', 'Food', '#A2560B', 'Food'], stay: ['🏨', 'Stay', '#6C48CC', 'Other'],
+  sight: ['📸', 'Sightseeing', '#17736E', 'Fun'], act: ['🎟️', 'Activity', '#B9304C', 'Fun'], shop: ['🛍️', 'Shopping', '#A03C7D', 'Shopping'],
+};
+const TRIPC = '#2F5AA8', MAXD = 30, HH = 46;
+const kindOf = p => KINDS[p?.kind] || KINDS.act;
+const PACK = ['🛂 Passport or ID', '🔌 Charger', '🔋 Power bank', '🪥 Toiletries', '💊 Medicine', '👕 Clothes', '☂️ Umbrella', '💵 Cash'];
+const r2 = n => Math.round(n * 100) / 100;
+const NF = new Map();
+function money(n, cur) {
+  const c = cur || 'PHP', frac = Math.abs(n % 1) > 1e-9, k = c + frac;
+  if (!NF.has(k)) { try { NF.set(k, new Intl.NumberFormat('en-US', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol', minimumFractionDigits: frac ? 2 : 0, maximumFractionDigits: 2 })); } catch { NF.set(k, new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })); } }
+  return NF.get(k).format(n);
+}
+const sym = cur => money(0, cur).replace(/[\d.,\s]/g, '') || cur;
+export const mapsUrl = (place, to) => (to ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(place || '')}&destination=${encodeURIComponent(to)}`
+  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`);
+
+export function initTrips(api) {
+  const { S, toast, oops, show, close, busy, fname } = api;
+  const me = () => S.user?.uid;
+  const view = $('#plans'), top = $('#tpHead'), main = $('#tpMain'), gwrap = $('#ptgWrap'), pg = $('#ptg'), list = $('#tpList'), low = $('#tpLow');
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  let sel = load('doo.trp.sel', ''), mode = load('doo.trp.view', 'grid') === 'list' ? 'list' : 'grid';
+
+  // ---------- Data ----------
+  const TK = () => 'doo.trips.' + (store.uid || 'local'), PK = () => 'doo.tplans.' + (store.uid || 'local');
+  const rd = k => { const v = load(k, []); return Array.isArray(v) ? v : []; };
+  const local = () => !social.on;
+  const trips = () => (local() ? rd(TK()) : social.s?.trips || []);
+  const ready = () => local() || !!social.s?.tripsReady;
+  const tripById = id => trips().find(t => t.id === id) || null;
+  const plansOf = id => (local() ? rd(PK()).filter(p => p.trip === id) : social.s?.tplans.get(id) || []);
+  const invites = () => (local() ? [] : (social.s?.tinv || []).filter(t => !(t.members || []).includes(me())));
+  const sorted = () => trips().slice().sort((a, b) => (a.start || '').localeCompare(b.start || '') || (a.at || 0) - (b.at || 0));
+  const today = () => ymd(T.today);
+  const daysOf = t => { const a = parse(t.start), n = Math.max(1, Math.min(MAXD, diff(parse(t.end), a) + 1)); return Array.from({ length: n }, (_, i) => addD(a, i)); };
+  const inTrip = (t, day) => day >= t.start && day <= t.end && diff(parse(day), parse(t.start)) < MAXD;
+  const dayNo = (t, day) => diff(parse(day), parse(t.start)) + 1;
+  const changed = () => { api.render(); return Promise.resolve(); };
+  const ops = {
+    create: t => (local() ? (keep(TK(), [...rd(TK()), { ...t, owner: me(), members: [me()], invited: [], at: Date.now(), updated: Date.now() }]), changed()) : social.createTrip(t)),
+    patch: (id, p) => (local() ? (keep(TK(), rd(TK()).map(t => (t.id === id ? { ...t, ...p, updated: Date.now() } : t))), changed()) : social.patchTrip(id, p)),
+    del: id => (local() ? (keep(TK(), rd(TK()).filter(t => t.id !== id)), keep(PK(), rd(PK()).filter(p => p.trip !== id)), changed()) : social.deleteTrip(id)),
+    put: (tid, p) => { const { trip, ...x } = p; return local() ? (keep(PK(), [...rd(PK()).filter(y => y.id !== x.id), { ...x, trip: tid }]), changed()) : social.putPlan(tid, x); },
+    rm: (tid, pid) => (local() ? (keep(PK(), rd(PK()).filter(y => y.id !== pid)), changed()) : social.delPlan(tid, pid)),
+  };
+  const who = uid => (uid === me() ? S.user : social.s?.profiles.get(uid)) || { name: 'Member' };
+  const nm = uid => (uid === me() ? 'You' : social.s?.profiles.get(uid)?.name || 'A member');
+  const setn = () => ({ hide: [], ...(store.prefs.trp || {}) });
+  const hiddenCal = () => new Set(setn().hide || []);
+  const byTime = (a, b) => (a.time || '').localeCompare(b.time || '') || (a.at || 0) - (b.at || 0);
+  // The trip shown: the one picked, else the next or current one, else the last one
+  function current() {
+    const l = sorted(); if (!l.length) return null;
+    return l.find(t => t.id === sel) || l.find(t => t.end >= today()) || l[l.length - 1];
+  }
+  const pick = id => { sel = id; keep('doo.trp.sel', id); gwrap.dataset.scrolled = ''; };
+
+  // Finance: a plan's cost can be logged as an expense in my own budget (only in my currency)
+  const fin = () => api.fin?.money;
+  const MID = pid => 'tp_' + pid;
+  const logged = pid => !!fin()?.all().some(m => m.id === MID(pid));
+  async function syncMoney(tr, p, want) {
+    const f = fin(); if (!f) return;
+    const has = logged(p.id), ok = want && +p.cost > 0 && (tr.cur || f.cur()) === f.cur();
+    if (ok) await f.put({ id: MID(p.id), kind: 'out', amt: r2(+p.cost), cat: kindOf(p)[3], note: p.name.slice(0, 80), date: p.day, tp: `${tr.id}/${p.id}`, at: Date.now() }).catch(() => {});
+    else if (has) await f.del(MID(p.id)).catch(() => {});
+  }
+
+  // ---------- Grid items ----------
+  // src 'trip': a plan on the Plans page (can be dragged). src 'trp': the same plan, or the trip itself, on the Calendar and Tasks (view only).
+  function item(tr, p, src = 'trip') {
+    const k = kindOf(p);
+    return { src, fid: tr.id, fd: tr.id, pl: p.id, p: 3, t: {
+      id: (src === 'trip' ? '' : 'tpl-') + p.id, name: `${k[0]} ${p.name}`, due: p.day, time: p.time || '', dur: p.time ? +p.dur || 0 : 0, repeat: 'never', markable: false,
+      event: 'custom', eventName: k[1], eventColor: k[2], priority: 'none', type: 'Activity', notes: [p.place, p.to].filter(Boolean).join(' → '), subs: [], links: [], files: [] } };
+  }
+  const tripBar = tr => ({ src: 'trp', fid: tr.id, fd: tr.id, p: 3, t: {
+    id: 'trip-' + tr.id, name: `🧳 ${tr.name}`, due: tr.start, repeat: 'dates', dates: [tr.end > tr.start ? `${tr.start}~${tr.end}` : tr.start], until: tr.end, markable: false,
+    event: 'custom', eventName: 'Trip', eventColor: TRIPC, priority: 'none', type: 'Activity', notes: tr.dest || '', subs: [], links: [], files: [] } });
+  // Everything Calendar and Tasks show: each trip as a bar across its days, and its plans
+  function calItems() {
+    const h = hiddenCal();
+    return trips().filter(t => !h.has(t.id)).flatMap(tr => [tripBar(tr), ...plansOf(tr.id).filter(p => inTrip(tr, p.day)).map(p => item(tr, p, 'trp'))]);
+  }
+  function byKey(k) {
+    const [src, tid, id] = String(k).split(':'); if (src !== 'trip' && src !== 'trp') return null;
+    if (src === 'trp') return calItems().find(o => o.fid === tid && o.t.id === id) || null;
+    const tr = tripById(tid), p = tr && plansOf(tid).find(x => x.id === id);
+    return p ? item(tr, p) : null;
+  }
+  function byId(id) {
+    for (const tr of trips()) { const p = plansOf(tr.id).find(x => x.id === id); if (p) return item(tr, p); }
+    return null;
+  }
+  // Drag and the keyboard save through here (patch: due, time, dur)
+  async function savePlan(o, patch) {
+    const tr = tripById(o.fid), p = tr && plansOf(tr.id).find(x => x.id === o.pl);
+    if (!tr || !p) return false;
+    const n = { ...p };
+    if ('due' in patch) {
+      if (!inTrip(tr, patch.due)) { toast(`${fmt(parse(patch.due), { weekday: 'short', ...SHORT })} isn't one of the trip's days.`); return false; }
+      n.day = patch.due;
+    }
+    if ('time' in patch) n.time = patch.time || '';
+    if ('dur' in patch) n.dur = Math.max(0, Math.min(1439, +patch.dur || 0));
+    if (!n.time) n.dur = 0;
+    try {
+      await ops.put(tr.id, { ...n, updated: Date.now() });
+      if (n.day !== p.day && logged(p.id)) syncMoney(tr, n, true);
+      return true;
+    } catch (err) { console.warn('[Bukas] plan', err); oops(); return false; }
+  }
+
+  // ---------- Page ----------
+  const when = t => {
+    const a = diff(parse(t.start), T.today), z = diff(parse(t.end), T.today), n = daysOf(t).length;
+    if (z < 0) return `Ended ${fmt(parse(t.end), SHORT)}`;
+    if (a > 0) return a === 1 ? 'Starts tomorrow' : `Starts in ${a} days`;
+    return `Day ${1 - a} of ${n} · today`;
+  };
+  const span = t => { const a = parse(t.start), z = parse(t.end), n = daysOf(t).length;
+    return `${fmt(a, { weekday: 'short', ...SHORT })}${n > 1 ? ' – ' + fmt(z, { weekday: 'short', ...SHORT }) : ''}${z.getFullYear() !== T.today.getFullYear() ? ', ' + z.getFullYear() : ''} · ${n} day${n === 1 ? '' : 's'}`; };
+
+  function headHtml() {
+    const l = sorted(), t = current(), up = l.filter(x => x.end >= today()), past = l.filter(x => x.end < today());
+    const chip = x => `<button type="button" class="chip tp-chip${x.end < today() ? ' past' : ''}" data-tsel="${esc(x.id)}" aria-pressed="${x.id === t?.id}"><span>🧳 ${esc(x.name)}</span><small>${fmt(parse(x.start), SHORT)}</small></button>`;
+    const inv = invites().map(x => `<div class="fin-inv">${avS(who(x.owner), 'mini')}<span class="fin-inv-t"><span><b>${esc(fname(x.owner))}</b> invited you to <b>${esc(x.name)}</b></span><small>${esc(span(x))}${x.dest ? ' · ' + esc(x.dest) : ''} · ${(x.members || []).length} going</small></span>`
+      + `<span class="fin-inv-b"><button type="button" class="btn sm" data-tjoin="${esc(x.id)}">Join</button><button type="button" class="btn sm" data-tdecl="${esc(x.id)}">Decline</button></span></div>`).join('');
+    return `<div class="fin-head"><h2>Plans</h2></div>${inv}`
+      + (l.length ? `<div class="tp-trips" role="group" aria-label="Your trips">${up.map(chip).join('')}${past.length ? `<span class="tp-past-l">Past</span>${past.slice().reverse().map(chip).join('')}` : ''}`
+        + '<button type="button" class="chip tp-chip tp-new" data-tnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New trip</button></div>' : '');
+  }
+
+  const HOW = [['🧳', 'Start a trip', 'Name it, pick the destination and the days. Each day gets its own time grid.'],
+    ['🗓', 'Plan each day', 'Add plans with a time, the activity and the place. Drag them around, or stretch them to change the time.'],
+    ['👥', 'Bring your barkada', 'Share the trip with friends. Everyone in it can add and move plans.']];
+  function emptyHtml() {
+    return `<div class="fin-card fin-empty"><p class="fin-big" aria-hidden="true">🧳</p><h3>No trips yet</h3><p>Plan a trip day by day: what you'll do, when, and where. Like a travel itinerary that's easy to change.</p>`
+      + '<div class="fin-acts"><button type="button" class="btn" data-tnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New trip</button></div></div>'
+      + `<ol class="fin-how">${HOW.map(([i, t, d]) => `<li class="fin-card"><span aria-hidden="true">${i}</span><b>${t}</b><small>${d}</small></li>`).join('')}</ol>`;
+  }
+
+  // The trip "sheet": title on the left, Destination / Dates / Arrival lines on the right (like a paper itinerary)
+  function sheetHtml(t, ps) {
+    const cost = r2(ps.reduce((a, p) => a + (+p.cost || 0), 0)), booked = ps.filter(p => p.booked).length, grp = (t.members || []).length > 1;
+    const row = (k, v, ph) => `<div class="tp-ln"><dt>${k}</dt><dd>${v ? esc(v) : `<span class="tp-ph">${ph}</span>`}</dd></div>`;
+    return `<section class="fin-card tp-sheet" aria-label="Trip details"><div class="tp-ttl"><h3>${esc(t.name)}</h3><span class="fin-pill">${esc(when(t))}</span>${grp ? `<span class="fin-pill">👥 ${(t.members || []).length} going</span>` : ''}</div>`
+      + `<dl class="tp-lines">${row('Destination', t.dest, 'Add it in Edit trip')}${row('Dates', span(t))}${row('Arrival', t.arrive, 'Flight, bus or time you arrive')}</dl>`
+      + `<dl class="fin-stats tp-stats"><div><dt>Plans</dt><dd class="fin-v">${ps.length}</dd></div><div><dt>Booked</dt><dd class="fin-v">${booked}</dd></div><div><dt>Costs</dt><dd class="fin-v">${money(cost, t.cur)}</dd></div></dl></section>`;
+  }
+
+  function toolsHtml(t) {
+    return `<section class="fin-card tp-bar"><div class="tp-tools"><div class="seg tp-seg" role="group" aria-label="Show plans as"><button type="button" data-tview="grid" aria-pressed="${mode === 'grid'}">🗓 Time grid</button><button type="button" data-tview="list" aria-pressed="${mode === 'list'}">📋 List</button></div>`
+      + `<button type="button" class="btn" data-padd><svg aria-hidden="true"><use href="#i-plus"/></svg>Add plan</button></div>`
+      + `<p class="hint tp-tip">${mode === 'grid' ? 'Tip: drag a plan to another time or day, or drag its top or bottom edge to change the time. Tap an empty spot to add a plan there. On a phone, press and hold a plan first.' : 'Tap a plan to change it. Switch to Time grid to drag plans around.'}</p></section>`;
+  }
+
+  // List view: one block per day, a "DAY n" band down the side and Time / Activity / Place columns
+  function listHtml(t, ps) {
+    return daysOf(t).map((d, i) => {
+      const k = ymd(d), day = ps.filter(p => p.day === k).sort(byTime), cost = r2(day.reduce((a, p) => a + (+p.cost || 0), 0));
+      const rows = day.map(p => {
+        const kd = kindOf(p), place = [p.place, p.to].filter(Boolean).join(' → '), url = safeUrl(p.url || '');
+        return `<li><button type="button" class="plain tp-row" data-pedit="${esc(p.id)}" style="--evc:${kd[2]}"><span class="tp-time">${p.time ? esc(timeSpan({ time: p.time, dur: p.dur })) : 'Any time'}</span>`
+          + `<span class="tp-act"><b><span aria-hidden="true">${kd[0]}</span> ${esc(p.name)}</b><small>${esc(kd[1])}${p.booked ? ' · ✓ Booked' : ''}${+p.cost > 0 ? ' · ' + esc(money(+p.cost, t.cur)) : ''}${p.note ? ' · ' + esc(p.note) : ''}</small></span>`
+          + `<span class="tp-place">${place ? esc(place) : '<span class="tp-ph">—</span>'}</span></button>`
+          + `<span class="tp-links">${place ? `<a class="ic tp-a" href="${esc(mapsUrl(p.place || p.to, p.place && p.to ? p.to : ''))}" target="_blank" rel="noopener" aria-label="Open ${esc(place)} in Google Maps" title="Google Maps">📍</a>` : ''}${url ? `<a class="ic tp-a" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Open the link (${esc(hostOf(url))})" title="${esc(hostOf(url))}"><svg aria-hidden="true"><use href="#i-link"/></svg></a>` : ''}</span></li>`;
+      }).join('');
+      return `<section class="tp-day${k === today() ? ' now' : ''}" aria-label="Day ${i + 1}"><div class="tp-band" aria-hidden="true"><b>Day ${i + 1}</b></div><div class="tp-dbody">`
+        + `<h4>${fmt(d, { weekday: 'long', ...SHORT })}${k === today() ? ' · Today' : ''}<small>${day.length} plan${day.length === 1 ? '' : 's'}${cost ? ' · ' + money(cost, t.cur) : ''}</small></h4>`
+        + `<div class="tp-cols" aria-hidden="true"><span>Time</span><span>Activity</span><span>Place</span></div>`
+        + (rows ? `<ul class="tp-rows">${rows}</ul>` : '<p class="fin-none">Nothing planned yet.</p>')
+        + `<button type="button" class="plain tp-dadd" data-padd="${k}"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add a plan to day ${i + 1}</button></div></section>`;
+    }).join('');
+  }
+
+  function lowHtml(t) {
+    const pack = Array.isArray(t.pack) ? t.pack : [], left = pack.filter(x => !x.done).length;
+    const sug = PACK.filter(s => !pack.some(x => x.t === s)).slice(0, 8);
+    const packH = `<section class="fin-card tp-pack"><h4>🎒 Packing list${pack.length ? `<small>${pack.length - left} of ${pack.length} packed</small>` : ''}</h4>`
+      + (pack.length ? `<ul class="tp-checks">${pack.map(x => `<li><button type="button" class="plain tp-ck" role="checkbox" aria-checked="${!!x.done}" data-pk="${esc(x.id)}"><i aria-hidden="true">${x.done ? '✓' : ''}</i><span>${esc(x.t)}</span></button><button type="button" class="ic x" data-pkx="${esc(x.id)}" aria-label="Remove ${esc(x.t)}">&times;</button></li>`).join('')}</ul>` : '<p class="fin-none">Nothing on the list yet. Tap a suggestion or type your own.</p>')
+      + `<form class="tp-pkf" data-pkform autocomplete="off"><input class="f" id="tpPkIn" maxlength="60" placeholder="Add something to pack" aria-label="Add something to pack"><button class="btn sm" type="submit">Add</button></form>`
+      + (sug.length ? `<div class="chips sm tp-sug">${sug.map(s => `<button type="button" class="chip" data-pks="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>` : '') + '</section>';
+    const notesH = `<section class="fin-card tp-notes"><h4>📝 Bookings &amp; notes<small id="tpNotesSt" aria-live="polite"></small></h4>`
+      + `<textarea class="f" id="tpNotes" maxlength="2000" rows="6" placeholder="Hotel address, booking codes, emergency contacts, what to bring…" aria-label="Bookings and notes">${esc(t.notes || '')}</textarea></section>`;
+    const own = t.owner === me(), mem = t.members || [me()], grp = mem.length > 1, inv = (t.invited || []).length;
+    const memRows = mem.slice().sort((x, y) => (y === t.owner) - (x === t.owner) || nm(x).localeCompare(nm(y))).map(m => `<li>${avS(who(m), 'mini')}<span><b>${esc(nm(m))}</b><small>${m === t.owner ? 'Made the trip' : 'Can add and change plans'}</small></span>${m === t.owner ? '<span class="fin-role r-owner">Owner</span>' : ''}`
+      + (own && m !== me() ? `<button type="button" class="ic x" data-tkick="${esc(m)}" aria-label="Remove ${esc(nm(m))} from the trip" title="Remove from trip">&times;</button>` : '') + '</li>').join('');
+    const memH = `<section class="fin-card"><h4>${grp ? `👥 Going · ${mem.length}` : '🙋 Just you'}${inv && own ? `<small>${inv} invited</small>` : ''}</h4><ul class="fin-rows">${memRows}</ul>`
+      + (local() ? '<p class="fin-none">Turn on sync to plan this trip with friends.</p>' : own ? `<button type="button" class="btn sm wide" data-tinv>${grp ? 'Invite more friends' : 'Plan it with friends'}</button>` : '') + '</section>';
+    const cal = !hiddenCal().has(t.id);
+    const setH = `<section class="fin-card fin-bset"><button type="button" class="w-row tog" role="switch" data-tcal aria-checked="${cal}"><span class="w-t"><b>Show on calendar</b><small>The trip and its plans show on your Calendar and on the Tasks time grid</small></span><i aria-hidden="true"></i></button>`
+      + `<div class="fin-acts"><button type="button" class="btn sm" data-tedit><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit trip</button><button type="button" class="btn sm danger" data-tleave>${own ? 'Delete trip' : 'Leave trip'}</button></div></section>`;
+    return `<div class="fin-lower">${packH}${notesH}</div><div class="fin-lower">${memH}${setH}</div>`;
+  }
+
+  // Plans whose day is outside the trip (its dates changed): offer to bring them back in
+  function strayHtml(t, ps) {
+    const out = ps.filter(p => !inTrip(t, p.day));
+    if (!out.length) return '';
+    return `<div class="fin-inv tp-stray"><span class="fin-inv-t"><span><b>${out.length} plan${out.length === 1 ? ' is' : 's are'} outside the trip's dates</b></span><small>${out.slice(0, 3).map(p => esc(p.name)).join(', ')}${out.length > 3 ? '…' : ''}</small></span>`
+      + '<span class="fin-inv-b"><button type="button" class="btn sm" data-tstray>Move into the trip</button></span></div>';
+  }
+
+  function render() {
+    if (view.hidden) return;
+    // keep what you're typing (the page redraws when a trip member changes something)
+    const a = document.activeElement, fid = a && view.contains(a) && a.id ? a.id : '', fv = fid ? a.value : null, s0 = a?.selectionStart, s1 = a?.selectionEnd;
+    top.innerHTML = headHtml();
+    const t = ready() ? current() : null;
+    if (!ready()) { main.innerHTML = '<p class="fin-load" role="status">Loading your trips…</p>'; gwrap.hidden = list.hidden = true; low.innerHTML = ''; return; }
+    if (!t) { main.innerHTML = emptyHtml(); gwrap.hidden = list.hidden = true; low.innerHTML = ''; return; }
+    if (t.id !== sel) sel = t.id;
+    const ps = plansOf(t.id);
+    main.innerHTML = sheetHtml(t, ps) + strayHtml(t, ps) + toolsHtml(t);
+    gwrap.hidden = mode !== 'grid'; list.hidden = mode !== 'list';
+    if (mode === 'grid') drawGrid(t, ps); else list.innerHTML = listHtml(t, ps);
+    low.innerHTML = lowHtml(t);
+    if (fid) { const n = document.getElementById(fid); if (n) { if (fv != null && 'value' in n) n.value = fv; n.focus({ preventScroll: true }); try { n.setSelectionRange(s0, s1); } catch {} } }
+  }
+  function drawGrid(t, ps) {
+    if (api.drag?.active()) return; // a plan is being dragged: redraw when it's dropped
+    const ds = daysOf(t), items = ps.filter(p => inTrip(t, p.day)).map(p => ({ ...item(t, p), d: parse(p.day) }));
+    const timed = ps.filter(p => p.time && inTrip(t, p.day)).map(p => +p.time.slice(0, 2) * 60 + +p.time.slice(3));
+    api.renderGrid(items, ds[0], ds[ds.length - 1], pg, {
+      head: (d, i) => `<span class="${ymd(d) === today() ? 'now' : ''}"><i class="tp-dn">Day ${i + 1}</i>${DOW[d.getDay()]}<b>${d.getDate()}</b></span>`,
+      scroll: timed.length ? Math.min(...timed) - 30 : 7 * 60,
+    });
+  }
+
+  // ---------- Trip window ----------
+  const tdlg = $('#tpTripDlg');
+  let TE = null;
+  function openTrip(t) {
+    TE = t || null;
+    $('#tpTripT').textContent = t ? 'Edit trip' : 'New trip';
+    $('#tpTOk').textContent = t ? 'Save' : 'Create trip';
+    $('#tpTName').value = t?.name || ''; $('#tpTDest').value = t?.dest || ''; $('#tpTArr').value = t?.arrive || '';
+    $('#tpTStart').value = t?.start || ymd(addD(T.today, 7)); $('#tpTEnd').value = t?.end || ymd(addD(T.today, 9));
+    $('#tpTErr').textContent = ''; prevTrip();
+    show(tdlg); if (!t) setTimeout(() => $('#tpTName').focus(), 60);
+  }
+  function readTrip() {
+    const name = $('#tpTName').value.trim(), dest = $('#tpTDest').value.trim(), arrive = $('#tpTArr').value.trim(), start = $('#tpTStart').value, end = $('#tpTEnd').value;
+    let err = '';
+    if (!name) err = 'Give the trip a name.';
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) err = 'Pick the first day of the trip.';
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) err = 'Pick the last day of the trip.';
+    else if (end < start) err = 'The last day has to be on or after the first day.';
+    else if (diff(parse(end), parse(start)) >= MAXD) err = `A trip can be up to ${MAXD} days. Split a longer one into two trips.`;
+    return { name, dest, arrive, start, end, err };
+  }
+  function prevTrip() {
+    const v = readTrip();
+    if (v.err && !/^(Give)/.test(v.err)) { $('#tpTPrev').textContent = v.err; return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.start) || !/^\d{4}-\d{2}-\d{2}$/.test(v.end)) { $('#tpTPrev').textContent = ''; return; }
+    const n = diff(parse(v.end), parse(v.start)) + 1;
+    $('#tpTPrev').innerHTML = `<b>${n} day${n === 1 ? '' : 's'}</b>: Day 1 is ${esc(fmt(parse(v.start), { weekday: 'long', ...SHORT }))}${n > 1 ? `, Day ${n} is ${esc(fmt(parse(v.end), { weekday: 'long', ...SHORT }))}` : ''}.`
+      + (TE && v.start !== TE.start ? ' Plans keep their day number and move with the dates.' : '');
+  }
+  ['#tpTStart', '#tpTEnd', '#tpTName'].forEach(s => $(s).addEventListener('input', () => { $('#tpTErr').textContent = ''; prevTrip(); }));
+  $('#tpTripForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = readTrip();
+    if (v.err) { $('#tpTErr').textContent = v.err; return; }
+    busy($('#tpTOk'), async () => {
+      try {
+        const fields = { name: v.name.slice(0, 60), dest: v.dest.slice(0, 80), arrive: v.arrive.slice(0, 120), start: v.start, end: v.end };
+        if (TE) {
+          // Plans keep their day number when the trip moves; ones past a shorter end move to the last day (after asking)
+          const shift = diff(parse(v.start), parse(TE.start)), ps = plansOf(TE.id);
+          const moved = ps.map(p => ({ p, day: ymd(addD(parse(p.day), shift)) }));
+          const past = moved.filter(x => x.day > v.end && inTrip(TE, x.p.day));
+          if (past.length && !(await ask(`${past.length} plan${past.length === 1 ? ' is' : 's are'} on days past the new last day. Move ${past.length === 1 ? 'it' : 'them'} to Day ${diff(parse(v.end), parse(v.start)) + 1}?`, { ok: 'Move and save', title: 'Shorter trip' }))) return;
+          await ops.patch(TE.id, fields);
+          for (const x of moved) {
+            const day = x.day > v.end && inTrip(TE, x.p.day) ? v.end : x.day;
+            if (day !== x.p.day) await ops.put(TE.id, { ...x.p, day, updated: Date.now() });
+          }
+          toast('Trip saved');
+        } else {
+          const id = newId().replace(/-/g, '').slice(0, 20);
+          await ops.create({ id, ...fields, notes: '', pack: [], cur: fin()?.cur() || 'PHP' });
+          pick(id);
+          toast(`${v.name} is ready 🧳 Add your first plan.`);
+        }
+        close(tdlg); api.render();
+      } catch (err) { console.warn('[Bukas] trip', err); $('#tpTErr').textContent = "Couldn't save. Check your connection."; }
+    });
+  });
+
+  // ---------- Plan window ----------
+  const pdlg = $('#tpPlanDlg');
+  let PE = null, PT = null, pKind = 'act', pFin = false, pBook = false;
+  const setStart = api.picker($('#tpPTime'), 'time'), setEnd = api.picker($('#tpPEnd'), 'time');
+  const HM = /^\d{2}:\d{2}$/;
+  function drawKinds() {
+    $('#tpKinds').innerHTML = Object.entries(KINDS).map(([k, [i, n]]) => `<button type="button" class="chip" data-kind="${k}" aria-pressed="${k === pKind}"><span aria-hidden="true">${i}</span> ${n}</button>`).join('');
+    $('#tpPToW').hidden = pKind !== 'travel';
+    $('#tpPPlaceL').textContent = pKind === 'travel' ? 'From' : 'Place';
+    $('#tpPPlace').placeholder = pKind === 'travel' ? 'e.g. NAIA Terminal 3' : pKind === 'stay' ? 'e.g. the hotel or Airbnb' : 'e.g. Burnham Park';
+  }
+  const sw = (el, v) => el.setAttribute('aria-checked', String(v));
+  function syncFin() {
+    const f = fin(), c = +$('#tpPCost').value > 0, same = !!f && (PT?.cur || f.cur()) === f.cur();
+    $('#tpFinSw').hidden = !c || !same; sw($('#tpFinSw'), pFin);
+    $('#tpFinSw small').textContent = `Adds it to your budget as ${kindOf({ kind: pKind })[3]} on the plan's day. Only you see it.`;
+  }
+  function syncEnd() {
+    const on = HM.test($('#tpPTime').value);
+    $('#tpPEnd').disabled = !on; if (!on && $('#tpPEnd').value) setEnd('');
+    $('#tpPEnd').parentElement.title = on ? '' : 'Set a start time first';
+  }
+  function mapsHint() {
+    const pl = $('#tpPPlace').value.trim(), to = pKind === 'travel' ? $('#tpPTo').value.trim() : '';
+    const h = $('#tpMaps');
+    h.hidden = !pl && !to;
+    if (!h.hidden) { h.href = mapsUrl(pl || to, pl && to ? to : ''); h.textContent = pl && to ? '📍 Directions in Google Maps' : '📍 Find it in Google Maps'; }
+  }
+  // t: the trip; p: a plan to change (null: a new one); at: { day, time } for a new plan
+  function openPlan(t, p, at) {
+    PT = t; PE = p || null;
+    const ds = daysOf(t);
+    $('#tpPlanT').textContent = p ? 'Edit plan' : 'New plan';
+    $('#tpPSub').textContent = t.name;
+    $('#tpPOk').textContent = p ? 'Save' : 'Add plan';
+    $('#tpPName').value = p?.name || '';
+    pKind = p?.kind || 'act'; drawKinds();
+    const day = p?.day && inTrip(t, p.day) ? p.day : at?.day && inTrip(t, at.day) ? at.day : inTrip(t, today()) ? today() : t.start;
+    $('#tpPDay').innerHTML = ds.map((d, i) => `<option value="${ymd(d)}">Day ${i + 1} · ${esc(fmt(d, { weekday: 'short', ...SHORT }))}</option>`).join('');
+    $('#tpPDay').value = day;
+    const tm = p ? p.time || '' : at?.time || '';
+    setStart(tm); setEnd(tm && (p ? +p.dur > 0 : true) ? endTime(tm, p ? p.dur : 60) : ''); syncEnd();
+    $('#tpPPlace').value = p?.place || ''; $('#tpPTo').value = p?.to || ''; $('#tpPUrl').value = p?.url || '';
+    $('#tpPCost').value = +p?.cost > 0 ? p.cost : ''; $('#tpCur').textContent = sym(t.cur || fin()?.cur());
+    $('#tpPNote').value = p?.note || '';
+    pBook = !!p?.booked; sw($('#tpBookSw'), pBook);
+    pFin = p ? logged(p.id) : false; syncFin(); mapsHint();
+    $('#tpPDel').hidden = !p; $('#tpPErr').textContent = '';
+    show(pdlg); if (!p) setTimeout(() => $('#tpPName').focus(), 60);
+  }
+  $('#tpKinds').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) { pKind = b.dataset.kind; drawKinds(); syncFin(); mapsHint(); } });
+  $('#tpPTime').addEventListener('input', syncEnd); $('#tpPTime').addEventListener('change', syncEnd);
+  ['#tpPPlace', '#tpPTo'].forEach(s => $(s).addEventListener('input', mapsHint));
+  $('#tpPCost').addEventListener('input', syncFin);
+  $('#tpFinSw').onclick = () => { pFin = !pFin; sw($('#tpFinSw'), pFin); };
+  $('#tpBookSw').onclick = () => { pBook = !pBook; sw($('#tpBookSw'), pBook); };
+  $('#tpPlanForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = PT && tripById(PT.id); if (!t) return close(pdlg);
+    const name = $('#tpPName').value.trim(), day = $('#tpPDay').value, tm = HM.test($('#tpPTime').value) ? $('#tpPTime').value : '', en = tm && HM.test($('#tpPEnd').value) ? $('#tpPEnd').value : '';
+    let url = $('#tpPUrl').value.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+    const cost = r2(+$('#tpPCost').value || 0);
+    let err = '';
+    if (!name) err = 'Say what the plan is, like "Lunch at Café by the Ruins".';
+    else if (!inTrip(t, day)) err = 'Pick one of the trip\'s days.';
+    else if (en && en === tm) err = 'The end time must be different from the start time.';
+    else if (url && !safeUrl(url)) err = 'That link doesn\'t look right. It should start with https://';
+    else if (cost < 0 || cost > 1e9) err = 'Enter a cost of 0 or more.';
+    if (err) { $('#tpPErr').textContent = err; return; }
+    busy($('#tpPOk'), async () => {
+      try {
+        const p = { ...(PE || {}), id: PE?.id || newId().replace(/-/g, '').slice(0, 20), name: name.slice(0, 80), kind: pKind, day, time: tm, dur: en ? durFrom(tm, en) % 1440 : 0,
+          place: $('#tpPPlace').value.trim().slice(0, 120), to: pKind === 'travel' ? $('#tpPTo').value.trim().slice(0, 120) : '', url: url ? safeUrl(url).slice(0, 500) : '',
+          cost, booked: pBook, note: $('#tpPNote').value.trim().slice(0, 500), by: PE?.by || me(), at: PE?.at || Date.now(), updated: Date.now() };
+        delete p.trip;
+        await ops.put(t.id, p);
+        await syncMoney(t, p, pFin && !$('#tpFinSw').hidden);
+        close(pdlg);
+        toast(PE ? 'Plan saved' : `Added to Day ${dayNo(t, day)}${tm ? ' · ' + fmtTime(tm) : ''}`);
+      } catch (err2) { console.warn('[Bukas] plan', err2); $('#tpPErr').textContent = "Couldn't save. Check your connection."; }
+    });
+  });
+  $('#tpPDel').onclick = async () => {
+    const t = PT && tripById(PT.id), p = PE; if (!t || !p) return;
+    close(pdlg);
+    const had = logged(p.id), m = had ? fin().all().find(x => x.id === MID(p.id)) : null;
+    try {
+      await ops.rm(t.id, p.id); if (had) await fin().del(MID(p.id)).catch(() => {});
+      toast(`“${p.name}” deleted`, { label: 'Undo', fn: async () => { try { await ops.put(t.id, p); if (m) await fin().put(m); toast('Put back'); } catch { oops(); } } });
+    } catch (err) { console.warn('[Bukas] plan', err); oops(); }
+  };
+
+  // ---------- Invite friends ----------
+  const idlg = $('#tpInvDlg');
+  let TI = null;
+  function drawInv() {
+    const t = tripById(TI); if (!t) return close(idlg);
+    $('#tpInvSub').textContent = t.name;
+    const fr = [...(social.s?.friends || [])].filter(([fid, x]) => x.status === 'friends' && !(t.members || []).includes(fid)).sort((a, b) => fname(a[0]).localeCompare(fname(b[0])));
+    $('#tpInv').innerHTML = fr.length ? fr.map(([fid]) => {
+      const on = (t.invited || []).includes(fid);
+      return `<li>${avS(who(fid), 'mini')}<span><b>${esc(fname(fid))}</b><small>${on ? 'Invited · waiting for them' : ''}</small></span><button type="button" class="btn sm${on ? '' : ' ok'}" data-tinvf="${esc(fid)}" data-on="${on ? 0 : 1}">${on ? 'Cancel' : 'Invite'}</button></li>`;
+    }).join('') : '<li class="fin-none">All your friends are on it already, or add friends first.</li>';
+  }
+  $('#tpInv').addEventListener('click', e => {
+    const b = e.target.closest('[data-tinvf]'), t = tripById(TI); if (!b || !t) return;
+    busy(b, async () => {
+      try { await social.inviteTrip(t.id, b.dataset.tinvf, b.dataset.on === '1'); toast(b.dataset.on === '1' ? `Invited ${fname(b.dataset.tinvf)}` : 'Invite taken back'); }
+      catch (err) { console.warn('[Bukas] trip invite', err); oops(); }
+    });
+  });
+
+  // ---------- Packing list and notes ----------
+  const packOf = t => (Array.isArray(t.pack) ? t.pack : []);
+  const setPack = (t, pack) => ops.patch(t.id, { pack }).catch(oops);
+  function addPack(t, text) {
+    const v = String(text || '').trim().slice(0, 60); if (!v) return;
+    const pack = packOf(t);
+    if (pack.length >= 100) return toast('The packing list is full (100 things).');
+    if (pack.some(x => x.t.toLowerCase() === v.toLowerCase())) return toast(`“${v}” is already on the list`);
+    setPack(t, [...pack, { id: newId().slice(0, 8), t: v, done: false }]);
+  }
+  let noteT = 0;
+  function saveNotes(now) {
+    clearTimeout(noteT);
+    const go = () => {
+      const t = current(), el = $('#tpNotes'); if (!t || !el) return;
+      const v = el.value.slice(0, 2000); if (v === (t.notes || '')) return;
+      $('#tpNotesSt').textContent = 'Saving…';
+      ops.patch(t.id, { notes: v }).then(() => { const s = $('#tpNotesSt'); if (s) s.textContent = 'Saved ✓'; }, () => { const s = $('#tpNotesSt'); if (s) s.textContent = "Couldn't save"; });
+    };
+    if (now) go(); else noteT = setTimeout(go, 900);
+  }
+  view.addEventListener('input', e => { if (e.target.id === 'tpNotes') { $('#tpNotesSt').textContent = ''; saveNotes(false); } });
+  view.addEventListener('focusout', e => { if (e.target.id === 'tpNotes') saveNotes(true); });
+  view.addEventListener('submit', e => {
+    if (!e.target.closest('[data-pkform]')) return;
+    e.preventDefault();
+    const t = current(), i = $('#tpPkIn'); if (!t || !i) return;
+    addPack(t, i.value); i.value = '';
+  });
+
+  // ---------- Clicks ----------
+  view.addEventListener('click', async e => {
+    const g = e.target.closest('#ptg');
+    if (g) return gridClick(e);
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset, t = current();
+    if (d.tsel) { pick(d.tsel); render(); }
+    else if ('tnew' in d) openTrip(null);
+    else if (d.tjoin) busy(b, async () => { try { const x = invites().find(y => y.id === d.tjoin); await social.joinTrip(d.tjoin); pick(d.tjoin); render(); toast(`You joined ${x?.name || 'the trip'} 🧳`); } catch (err) { console.warn('[Bukas] trip join', err); oops(); } });
+    else if (d.tdecl) { if (await ask('Decline this trip? They can invite you again later.', { ok: 'Decline' })) social.declineTrip(d.tdecl).catch(oops); }
+    else if (!t) return;
+    else if (d.tview) { mode = d.tview; keep('doo.trp.view', mode); gwrap.dataset.scrolled = ''; render(); }
+    else if (d.padd !== undefined) openPlan(t, null, d.padd ? { day: d.padd } : null);
+    else if (d.pedit) { const p = plansOf(t.id).find(x => x.id === d.pedit); if (p) openPlan(t, p); }
+    else if ('tedit' in d) openTrip(t);
+    else if ('tinv' in d) { TI = t.id; drawInv(); show(idlg); }
+    else if ('tcal' in d) { const h = hiddenCal(); if (h.has(t.id)) h.delete(t.id); else h.add(t.id); store.setPrefs({ trp: { ...setn(), hide: [...h] } }); api.render(); toast(h.has(t.id) ? 'Hidden from your calendar' : 'The trip shows on your calendar'); }
+    else if (d.tkick) { if (await ask(`Remove ${nm(d.tkick)} from ${t.name}? The plans stay.`, { ok: 'Remove' })) social.kickTrip(t.id, d.tkick).then(() => toast(`${nm(d.tkick)} was removed`), oops); }
+    else if ('tstray' in d) {
+      const out = plansOf(t.id).filter(p => !inTrip(t, p.day));
+      try { for (const p of out) await ops.put(t.id, { ...p, day: p.day < t.start ? t.start : daysOf(t).map(ymd).pop(), updated: Date.now() }); toast(`Moved ${out.length} plan${out.length === 1 ? '' : 's'} into the trip`); } catch { oops(); }
+    }
+    else if ('tleave' in d) {
+      const own = t.owner === me(), grp = (t.members || []).length > 1;
+      if (own) {
+        if (!(await ask(grp ? `Delete “${t.name}” for everyone on it? All its plans go too.` : `Delete “${t.name}” and all its plans?`, { ok: 'Delete', title: 'Delete trip' }))) return;
+        try {
+          const mine = plansOf(t.id).filter(p => logged(p.id));
+          await ops.del(t.id); pick('');
+          toast(mine.length ? `${t.name} deleted. Costs you logged stay in Finance.` : `${t.name} deleted`); render();
+        } catch (err) { console.warn('[Bukas] trip', err); oops(); }
+      } else {
+        if (!(await ask(`Leave “${t.name}”? You can be invited again.`, { ok: 'Leave' }))) return;
+        try { await social.leaveTrip(t.id); pick(''); toast(`You left ${t.name}`); render(); } catch (err) { console.warn('[Bukas] trip', err); oops(); }
+      }
+    }
+    else if (d.pk) { const pack = packOf(t).map(x => (x.id === d.pk ? { ...x, done: !x.done } : x)); setPack(t, pack); }
+    else if (d.pkx) { const pack = packOf(t), x = pack.find(y => y.id === d.pkx); setPack(t, pack.filter(y => y.id !== d.pkx)); if (x) toast(`Removed “${x.t}”`, { label: 'Undo', fn: () => { const n = current(); if (n && !packOf(n).some(y => y.id === x.id)) setPack(n, [...packOf(n), x]); } }); }
+    else if (d.pks) addPack(t, d.pks);
+  });
+  // Time grid: a plan opens its window; an empty spot adds a plan there
+  function gridClick(e) {
+    if (api.drag?.busy()) return;
+    const t = current(); if (!t) return;
+    const b = e.target.closest('[data-k]');
+    if (b) { const o = byKey(b.dataset.k); const p = o && plansOf(t.id).find(x => x.id === o.pl); if (p) openPlan(t, p); return; }
+    const c = e.target.closest('.tg-c');
+    if (c) {
+      const i = [...pg.querySelectorAll('.tg-c')].indexOf(c), r = c.getBoundingClientRect();
+      const m = Math.max(0, Math.min(23 * 60 + 30, Math.floor((e.clientY - r.top) / HH * 2) * 30));
+      openPlan(t, null, { day: ymd(addD(parse(t.start), i)), time: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` });
+      return;
+    }
+    const ad = e.target.closest('.tg-ad > div');
+    if (ad) { const i = [...pg.querySelectorAll('.tg-ad > div')].indexOf(ad); openPlan(t, null, { day: ymd(addD(parse(t.start), i)) }); }
+  }
+
+  // ---------- Calendar card ----------
+  function dcard(o) {
+    const tr = tripById(o.fid); if (!tr) return '';
+    const btn = `<button class="btn sm" data-tpopen="${esc(tr.id)}">Open in Plans</button>`;
+    if (!o.pl) return `<article class="dcard cls"><h3>${esc(o.t.name)}</h3><p>${esc(span(tr))}${tr.dest ? ' · ' + esc(tr.dest) : ''}</p>`
+      + `<p class="ev-note">${esc(when(tr))}${tr.arrive ? ' · Arrival: ' + esc(tr.arrive) : ''} · ${plansOf(tr.id).length} plans</p>${btn}</article>`;
+    const p = plansOf(tr.id).find(x => x.id === o.pl); if (!p) return '';
+    const place = [p.place, p.to].filter(Boolean).join(' → ');
+    return `<article class="dcard cls"><h3>${esc(o.t.name)}</h3><p>Day ${dayNo(tr, p.day)} of ${esc(tr.name)} · ${p.time ? esc(timeSpan({ time: p.time, dur: p.dur })) : 'Any time'}</p>`
+      + (place ? `<p><a href="${esc(mapsUrl(p.place || p.to, p.place && p.to ? p.to : ''))}" target="_blank" rel="noopener">📍 ${esc(place)}</a></p>` : '')
+      + `<p class="ev-note">${esc(kindOf(p)[1])}${p.booked ? ' · ✓ Booked' : ''}${+p.cost > 0 ? ' · ' + esc(money(+p.cost, tr.cur)) : ''}${p.note ? ' · ' + esc(p.note) : ''} · from Plans</p>${btn}</article>`;
+  }
+
+  // ---------- Sidebar widget: the next or current trip ----------
+  function widget() {
+    const el = $('#tpW'); if (!el) return;
+    const t = sorted().find(x => x.end >= today());
+    if (!t) { el.innerHTML = '<button type="button" class="plain fin-wb" data-wtrip=""><span><b>No trip coming up</b></span><small>Plan one in Plans</small></button>'; return; }
+    const ps = plansOf(t.id).filter(p => inTrip(t, p.day)), now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    const next = ps.filter(p => p.day > today() || (p.day === today() && (!p.time || +p.time.slice(0, 2) * 60 + +p.time.slice(3) >= nowM))).sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b)).slice(0, 3);
+    el.innerHTML = `<button type="button" class="plain fin-wb" data-wtrip="${esc(t.id)}"><span><b>🧳 ${esc(t.name)}</b><b>${esc(when(t).replace(' · today', ''))}</b></span><small>${esc(span(t))}${t.dest ? ' · ' + esc(t.dest) : ''}</small></button>`
+      + next.map(p => `<button type="button" class="plain fin-wr" data-wtrip="${esc(t.id)}"><span class="tp-wi" aria-hidden="true">${kindOf(p)[0]}</span><span><b>${esc(p.name)}</b><small>Day ${dayNo(t, p.day)}${p.time ? ' · ' + esc(fmtTime(p.time)) : ''}${p.place ? ' · ' + esc(p.place) : ''}</small></span></button>`).join('');
+  }
+  $('#tpW')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-wtrip]'); if (!b) return;
+    api.sb?.close?.();
+    if (b.dataset.wtrip) pick(b.dataset.wtrip);
+    api.setSec('plans');
+  });
+
+  return {
+    render, calItems, dcard, widget, byKey, byId, savePlan,
+    badge: () => invites().length,
+    openId(id) { if (id) pick(id); render(); },
+    names: () => sorted(),
+  };
+}

@@ -23,6 +23,8 @@ export function initDrag(api) {
     if (o.src === 'fr') return `${api.fname(o.fid)}'s task is view only. Copy it to your tasks to change it.`;
     if (o.src === 'cls') return 'Class times come from your Course folder. Change them in Portfolio.';
     if (o.src === 'fin') return 'Fund and bill dates follow their plan. Change them on the Finance page.';
+    if (o.src === 'trp') return 'Trip plans move on the Plans page.';
+    if (o.src === 'trip') return '';
     if (o.src !== 'own' && o.src !== 'sh') return "This item can't be moved.";
     if (day && o.t && fixedDays(o.t)) return 'Repeating tasks keep their days. Edit the task to change them.';
     return '';
@@ -131,7 +133,7 @@ export function initDrag(api) {
     const minAt = py => (py - body.getBoundingClientRect().top) / HH * 60 + h0;
     const grab = timed ? minAt(y) - s0 : 15;
     // Day view on Tasks: other days come from the dock
-    const useDock = tg.dataset.n === '1' && !rep && edge === 'move';
+    const useDock = tg.dataset.n === '1' && !tg.dataset.nodock && !rep && edge === 'move'; // (Plans keeps to the trip's own days)
     if (useDock) dock.open('week', d0, d0);
     const colAt = px => {
       let best = 0, bd = Infinity;
@@ -254,7 +256,7 @@ export function initDrag(api) {
       b.parentElement.appendChild(k);
     }
   }
-  const grids = () => [$('#tg'), $('#ctg')].filter(Boolean);
+  const grids = () => [$('#tg'), $('#ctg'), $('#ptg')].filter(Boolean);
   const decorateAll = () => grids().forEach(decorate);
   function unselect() {
     if (!sel) return;
@@ -263,8 +265,8 @@ export function initDrag(api) {
   }
 
   /* ---------- Pointer plumbing ---------- */
-  const BOXES = ['#tg', '#ctg', '#grid'];
-  const SRC = '#tg .tgb:not(.tail), #tg .tga, #ctg .tgb:not(.tail), #ctg .tga, #grid .card'; // a past-midnight piece (.tail) only opens the task
+  const BOXES = ['#tg', '#ctg', '#ptg', '#grid'];
+  const SRC = '#tg .tgb:not(.tail), #tg .tga, #ctg .tgb:not(.tail), #ctg .tga, #ptg .tgb:not(.tail), #ptg .tga, #grid .card'; // a past-midnight piece (.tail) only opens the task
   let P = null, D = null, lastX = 0, lastY = 0, dropAt = 0, raf = 0;
   const busy = () => !!D || Date.now() - dropAt < 400;
   function begin(el, x, y, target, touch) {

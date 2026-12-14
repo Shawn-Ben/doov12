@@ -388,6 +388,67 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.owner == me();
     }
 
+    // Plans: trips (personal, or shared with friends). Every member edits the trip and its plans; only the owner
+    // invites, removes people or deletes it; other members can leave. rt names the person an invite or removal is about.
+    function tppath(id) { return /databases/$(database)/documents/trips/$(id); }
+    function inTrip(id) { return exists(tppath(id)) && me() in get(tppath(id)).data.members; }
+    match /trips/{id} {
+      function okTrip(d) {
+        return d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.start is string && d.start.size() == 10 && d.end is string && d.end.size() == 10 && d.end >= d.start
+          && d.owner is string && d.owner in d.members && d.members is list && d.members.size() <= 20
+          && d.invited is list && d.invited.size() <= 20
+          && (!('dest' in d) || (d.dest is string && d.dest.size() <= 80))
+          && (!('arrive' in d) || (d.arrive is string && d.arrive.size() <= 120))
+          && (!('notes' in d) || (d.notes is string && d.notes.size() <= 2000))
+          && (!('pack' in d) || (d.pack is list && d.pack.size() <= 100))
+          && (!('cur' in d) || (d.cur is string && d.cur.size() <= 4));
+      }
+      allow read: if signedIn() && (me() in resource.data.members || me() in resource.data.invited);
+      allow create: if signedIn() && okTrip(request.resource.data) && request.resource.data.owner == me()
+        && request.resource.data.members == [me()] && request.resource.data.invited == [];
+      allow update: if signedIn() && okTrip(request.resource.data) && request.resource.data.owner == resource.data.owner && (
+        // any member edits the trip (not who is in it)
+        (me() in resource.data.members && request.resource.data.members == resource.data.members
+          && request.resource.data.invited == resource.data.invited && request.resource.data.get('rt', '') == resource.data.get('rt', ''))
+        // the owner invites a friend, or takes an invite back
+        || (me() == resource.data.owner && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invited', 'rt', 'updated'])
+          && ((request.resource.data.invited == resource.data.invited.concat([request.resource.data.rt])
+              && isFriend(me(), request.resource.data.rt) && !(request.resource.data.rt in resource.data.members)
+              && !(request.resource.data.rt in resource.data.invited))
+            || request.resource.data.invited == resource.data.invited.removeAll([request.resource.data.rt])))
+        // the owner removes someone
+        || (me() == resource.data.owner && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'rt', 'updated'])
+          && request.resource.data.rt != me() && request.resource.data.members == resource.data.members.removeAll([request.resource.data.rt]))
+        // accept or decline an invite
+        || (me() in resource.data.invited && !(me() in resource.data.members)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'invited', 'updated'])
+          && request.resource.data.members == resource.data.members.concat([me()])
+          && request.resource.data.invited == resource.data.invited.removeAll([me()]))
+        || (me() in resource.data.invited
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invited', 'updated'])
+          && request.resource.data.invited == resource.data.invited.removeAll([me()]))
+        // leave (not the owner)
+        || (me() in resource.data.members && me() != resource.data.owner
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updated'])
+          && request.resource.data.members == resource.data.members.removeAll([me()])));
+      allow delete: if signedIn() && resource.data.owner == me();
+
+      match /plans/{pid} {
+        allow read, delete: if signedIn() && inTrip(id);
+        allow create, update: if signedIn() && inTrip(id)
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+          && request.resource.data.day is string && request.resource.data.day.size() == 10
+          && request.resource.data.time is string && request.resource.data.time.size() <= 5
+          && request.resource.data.dur is number && request.resource.data.dur >= 0 && request.resource.data.dur < 1440
+          && (!('place' in request.resource.data) || (request.resource.data.place is string && request.resource.data.place.size() <= 120))
+          && (!('to' in request.resource.data) || (request.resource.data.to is string && request.resource.data.to.size() <= 120))
+          && (!('url' in request.resource.data) || (request.resource.data.url is string && request.resource.data.url.size() <= 500))
+          && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 500))
+          && (!('cost' in request.resource.data) || (request.resource.data.cost is number && request.resource.data.cost >= 0 && request.resource.data.cost <= 1000000000));
+      }
+    }
+
     // Reports: write-only for users, reviewed in the Firebase console
     match /reports/{id} {
       allow create: if signedIn() && request.resource.data.from == me()

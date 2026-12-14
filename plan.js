@@ -38,8 +38,9 @@ export function initPlan(api) {
   /* ---------- Week time grid ---------- */
   const HH = 46, DAY = 1440; // HH: px per hour
   const toMin = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
-  // el: the grid to draw into (#tg on Tasks, #ctg for the Calendar's week time grid)
-  function renderGrid(list, a, b, el = $('#tg')) {
+  // el: the grid to draw into (#tg on Tasks, #ctg for the Calendar's week time grid, #ptg on Plans)
+  // opts.head(d, i): a day's header; opts.scroll: the minute it first opens at (default an hour before now)
+  function renderGrid(list, a, b, el = $('#tg'), opts = {}) {
     const N = diff(b, a) + 1, days = Array.from({ length: N }, (_, i) => addD(a, i));
     el.style.setProperty('--n', N); el.classList.toggle('day1', N === 1);
     const timed = [], allDay = days.map(() => []), bars = [];
@@ -85,7 +86,7 @@ export function initPlan(api) {
       const when = timeSpan(e.t), sub = e.tail ? `till ${fmtTime(endTime(e.t.time, e.t.dur))}` : when;
       return `<button class="plain tgb p${e.p}${k ? ' t-' + k : ''}${e.done ? ' done' : ''}${h < 40 ? ' one' : ''}${mv ? ' mv' : ''}${e.ov ? ' ov' : ''}${e.tail ? ' tail' : ''} src-${e.src}" data-k="${esc(api.keyOf(e))}" data-o="${ymd(e.d)}" data-s="${e.s}" data-len="${e.len}" data-i="${e.i}"${e.ov ? ` data-ov="${e.ov}"` : ''}${e.tail ? '' : mvA(e)} style="top:${top}px;height:${h}px;left:calc(${e.k} * 100% / ${e.n});width:calc(100% / ${e.n} - 2px)${k === 'ev-custom' ? ';--evc:' + evColor(e.t) : ''}" title="${esc(e.t.name)} · ${esc(when)}">${mv ? '<i class="tg-rz top" aria-hidden="true"></i>' : ''}<b>${esc(e.t.name)}</b><small${+e.t.dur > 0 && !e.tail ? ' class="rg"' : ''}>${esc(sub)}</small>${mv ? '<i class="tg-rz bot" aria-hidden="true"></i>' : ''}</button>`;
     };
-    let h = `<div class="tg-top"><div class="tg-h"><span></span>${days.map(d => `<span class="${+d === +T.today ? 'now' : ''}">${DOW[d.getDay()]}<b>${d.getDate()}</b></span>`).join('')}</div>`;
+    let h = `<div class="tg-top"><div class="tg-h"><span></span>${days.map((d, i) => (opts.head ? opts.head(d, i) : `<span class="${+d === +T.today ? 'now' : ''}">${DOW[d.getDay()]}<b>${d.getDate()}</b></span>`)).join('')}</div>`;
     // Bars take lanes on top of the All day row (first come, first lane), then each day's own items sit below them
     bars.sort((x, y) => x.i - y.i || y.i1 - x.i1);
     const lanes = []; bars.forEach(b => { let k = lanes.findIndex(l => l < b.i); if (k < 0) k = lanes.length; lanes[k] = b.i1; b.lane = k; });
@@ -105,7 +106,7 @@ export function initPlan(api) {
     Object.assign(el.dataset, { a: ymd(days[0]), n: N, h0, h1 });
     if (el.id === 'tg') $('#empty').hidden = list.length > 0;
     const w = el.parentElement;
-    if (!w.dataset.scrolled) { w.dataset.scrolled = '1'; requestAnimationFrame(() => { w.scrollTop = Math.max(0, (nowM / 60 - h0 - 1) * HH); }); }
+    if (!w.dataset.scrolled) { w.dataset.scrolled = '1'; const at = opts.scroll ?? nowM - 60; requestAnimationFrame(() => { w.scrollTop = Math.max(0, (at / 60 - h0) * HH); }); }
     api.drag?.decorate(el);
   }
   $('#tg').addEventListener('click', e => { if (api.drag?.busy()) return; const b = e.target.closest('[data-k]'); if (b) api.openTask(b.dataset.k, b.dataset.o); });
