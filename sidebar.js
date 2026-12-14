@@ -298,7 +298,10 @@ export function initSidebar(api) {
     const l = leftNow();
     ck.draw(clockSt(l));
     $('#tmGo').textContent = tm.sid ? (tm.host ? 'End for all' : 'Leave') : tm.running ? 'Pause' : l < total() ? 'Resume' : 'Start';
-    $('#tmReset').hidden = !!tm.sid || !(tm.running || l < total()); // Stop: only once a timer has started $('#tmMode').hidden = !!tm.sid; $('#tmFriends').hidden = !social.on || !!tm.sid || tm.running;
+    $('#tmReset').hidden = !!tm.sid || !(tm.running || l < total()); // Stop: only once a timer has started
+    $('#tmMode').hidden = !!tm.sid;
+    const ppl = social.on && (tm.sid ? !!tm.host : !tm.running); // with friends: before a timer starts, or the host adds people mid-session
+    for (const b of [$('#tmFriends'), $('#tmFsPpl')]) { b.hidden = !ppl; b.textContent = tm.sid ? '👥 Add people' : '📚 Focus with friends'; }
     $$('#tmMode [data-m]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === tm.mode)));
     $('#tmCust').hidden = tm.mode !== 'custom' || !!tm.sid || tm.running; if (document.activeElement !== $('#tmCustN')) $('#tmCustN').value = MODES.custom[0];
     $$('#tmQuick [data-q]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.q === MODES.custom[0])));
@@ -306,7 +309,8 @@ export function initSidebar(api) {
     // Who is in the session
     const x = sesDoc(), who = x ? Object.keys(x.joined || {}).filter(u => x.joined[u]) : [];
     $('#tmWho').hidden = !tm.sid;
-    if (tm.sid) $('#tmWho').innerHTML = who.map(u => (u === api.S.user?.uid ? avS(api.S.user, 'mini') : avS(social.s.profiles.get(u) || { name: '…' }, 'mini'))).join('') + `<small>${who.length} focusing together</small>`;
+    if (tm.sid) $('#tmWho').innerHTML = who.map(u => (u === api.S.user?.uid ? avS(api.S.user, 'mini') : avS(social.s.profiles.get(u) || { name: '…' }, 'mini'))).join('') + `<small>${who.length} focusing together${x && x.members.length > who.length ? ` · ${x.members.length - who.length} invited` : ''}</small>`;
+    $('#tmFsWho').hidden = !tm.sid; if (tm.sid) $('#tmFsWho').innerHTML = $('#tmWho').innerHTML;
     // The host ended it early
     if (tm.sid && social.s && !x && Date.now() - (tm.at || 0) > 8000 && l > 3000) { logElapsed(); tm = fresh(); run(); api.autoStatus(false); api.toast('The focus session ended'); return; }
     if (!$('#tmFs').hidden) drawFs(l);
@@ -347,7 +351,8 @@ export function initSidebar(api) {
   $('#tmCustN').addEventListener('change', e => custTo(e.target.value));
   $('#tmQuick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) { e.preventDefault(); custTo(b.dataset.q); } });
   $('#tmTask').addEventListener('change', e => { tm.task = e.target.value; keep('doo.timer', tm); });
-  $('#tmFriends').onclick = () => { close(); setTimeout(() => api.openSession(), 200); };
+  $('#tmFriends').onclick = () => { if (tm.sid) return api.openSession(tm.sid); close(); setTimeout(() => api.openSession(), 200); };
+  $('#tmFsPpl').onclick = () => api.openSession(tm.sid || null);
   function joinSession({ id, endAt, min, host }) {
     logElapsed();
     tm = { mode: 'focus', len: min * 60e3, left: min * 60e3, endAt, running: true, sid: id, host: !!host, at: Date.now(), task: tm.task || '' };

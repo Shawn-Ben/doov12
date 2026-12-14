@@ -1929,9 +1929,9 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 @media (hover:hover){.fs-eye.gone:hover{opacity:1;transform:none}}
 @media (hover:none){.fs-eye.gone{pointer-events:none}}
 .fs-eye.gone:focus-visible{opacity:1;transform:none}
-.tmfs :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z){transition:opacity .35s ease,visibility 0s linear 0s}
-.tmfs.bare :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z){opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s ease,visibility 0s linear .35s}
-@media (prefers-reduced-motion:reduce){.fs-eye,.tmfs :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z){transition:none}}
+.tmfs :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z,.tmfs-who){transition:opacity .35s ease,visibility 0s linear 0s}
+.tmfs.bare :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z,.tmfs-who){opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s ease,visibility 0s linear .35s}
+@media (prefers-reduced-motion:reduce){.fs-eye,.tmfs :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z,.tmfs-who){transition:none}}
 
 /* Desktop quick access: full screen beside reload in the top bar (phones keep it in the profile menu) */
 .fs-btn{display:none}
@@ -2387,3 +2387,39 @@ body.nav-mini .ddock{bottom:calc(44px + env(safe-area-inset-bottom))}
 .pg-w .pg-i svg{width:18px;height:18px}
 .pg-w .pg-n small{display:none}
 .pg-w .pg-n b{font-size:.95em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Inbox: top-bar button with an unread count, and its page */
+.ibx-btn{position:relative}
+.ibx-btn[aria-current=page]{background:color-mix(in srgb,var(--logo) 16%,transparent)}
+.ibx-n{position:absolute;top:0;right:-2px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#D42330;color:#fff;font:700 11px/19px system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0;text-align:center;box-shadow:0 0 0 2px #fff;pointer-events:none;animation:pop .3s var(--ease)}
+.hdr.mini .hmin.ibx-dot::before{content:'';position:absolute;inset:1px 1px auto auto;z-index:1;width:11px;height:11px;border-radius:50%;background:#D42330;box-shadow:0 0 0 2px #fff}
+.ibx .panel-top{justify-content:space-between}
+.ibx-sub{margin:-8px 0 0;font-size:15px;line-height:1.4;opacity:.85}
+.ibx-f{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;padding:4px 2px 8px}
+.ibx-f button{font-size:15px;padding:.45em .9em;white-space:nowrap}
+.ibx-c{font-size:12px;opacity:.75;margin-left:2px}
+.ibx-row{align-items:center}
+.ibx-row.new{box-shadow:0 3px 0 var(--ledge),inset 4px 0 0 #D42330}
+.ibx-open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:2px 0;text-align:left;color:inherit;background:none;border:0;box-shadow:none;font:inherit}
+.ibx-av{position:relative;flex:none;display:grid}
+.ibx-av i{position:absolute;right:-7px;bottom:-5px;width:23px;height:23px;display:grid;place-items:center;border-radius:50%;font-style:normal;font-size:13px;line-height:1;background:var(--field);box-shadow:0 0 0 2px var(--field)}
+.ibx .fi{gap:4px}
+.ibx-t{font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.ibx .fi .ibx-t b{display:inline;font-size:inherit;font-weight:700;white-space:normal}
+.ibx-q{display:block;font-size:14.5px;font-style:italic;line-height:1.35;overflow-wrap:anywhere}
+.ibx .fi small{white-space:normal;line-height:1.35;opacity:1;color:color-mix(in srgb,currentColor 85%,transparent)} /* faded text, but the New tag keeps full strength */
+.ibx-new{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;background:#D42330;color:#fff;font-style:normal;font-weight:700;font-size:11px;line-height:17px;letter-spacing:.03em;vertical-align:1px}
+.ibx-row .fa{gap:8px}
+.ibx-x{flex:none}
+.ibx-empty{display:grid;justify-items:center;gap:6px;padding:34px 12px 22px;text-align:center}
+.ibx-empty span{font-size:46px;line-height:1}
+.ibx-empty b{font-weight:400;font-size:21px}
+.ibx-empty p{max-width:430px;line-height:1.45;opacity:.85}
+@media (max-width:560px){
+  .ibx-row{flex-wrap:wrap}
+  .ibx-row .fa{width:100%;justify-content:flex-end;padding:0 0 2px}
+}
+
+/* Focus with friends: the full-screen timer shows who is in; people already in a session cannot be picked again */
+.tmfs-who small{font-size:clamp(14px,2vmin,17px);opacity:.85}
+.pchip.in:disabled{opacity:1;cursor:default}

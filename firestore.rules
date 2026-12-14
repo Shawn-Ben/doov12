@@ -161,9 +161,14 @@ service cloud.firestore {
       allow read: if signedIn() && me() in resource.data.members;
       allow create: if signedIn() && request.resource.data.by == me() && okMembers(request.resource.data.members)
         && request.resource.data.min is int && request.resource.data.min > 0 && request.resource.data.min <= 180;
-      allow update: if signedIn() && me() in resource.data.members
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['joined'])
-        && request.resource.data.joined.diff(resource.data.joined).affectedKeys().hasOnly([me()]);
+      // Members say whether they're in; the host can also invite more friends while it runs (never removing anyone)
+      allow update: if signedIn() && me() in resource.data.members && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['joined'])
+          && request.resource.data.joined.diff(resource.data.joined).affectedKeys().hasOnly([me()]))
+        || (resource.data.by == me()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && request.resource.data.members.hasAll(resource.data.members)
+          && okMembers(request.resource.data.members)));
       allow delete: if signedIn() && me() in resource.data.members
         && (resource.data.by == me() || resource.data.endAt < request.time.toMillis());
     }

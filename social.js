@@ -204,6 +204,7 @@ export const social = {
     return id;
   },
   joinSession: (id, on) => F.updateDoc(ref('sessions', id), { ['joined.' + me]: on }),
+  addToSession: (id, fids) => F.updateDoc(ref('sessions', id), { members: F.arrayUnion(...fids) }), // the host invites more mid-session
   endSession: id => F.deleteDoc(ref('sessions', id)),
 
   // Day counters (private, or shared with the friend: then both can edit)

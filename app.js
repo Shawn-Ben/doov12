@@ -10,6 +10,7 @@ import { initFolders } from './folders.js';
 import { initLove } from './love.js';
 import { initFinance } from './finance.js';
 import { initTrips } from './trips.js';
+import { initInbox } from './inbox.js';
 import { initDrag } from './drag.js';
 import { pushState, enablePush, disablePush, refreshPush, notify, localNote } from './push.js';
 import {
@@ -29,7 +30,7 @@ const RELS = ['Friend', 'Sibling', 'Parent', 'Boyfriend', 'Girlfriend', 'Relativ
 const NUDGES = ['Did you finish it? 👀', 'You got this! 💪', "Let's study together 📚", "Don't forget the deadline ⏰", 'Good luck! 🍀'];
 const QUIET = ['dnd', 'sleeping']; // statuses that hold nudges and pop-ups
 const PAGE = 12, DPAGE = 6, FPAGE = 8, MAXF = 7, ARCH_DAYS = 7;
-let folders = null, love = null, fin = null, trips = null; // Portfolio, Love, Finance and Plans pages (set up after the api exists)
+let folders = null, love = null, fin = null, trips = null, ibx = null; // Portfolio, Love, Finance, Plans and Inbox pages (set up after the api exists)
 const F0 = { types: [], pri: [], from: '', to: '', state: 'all', src: [] };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -144,7 +145,8 @@ const waitFor = (fn, ms = 4000) => new Promise(res => { const t0 = Date.now(); (
 function setSec(sec) {
   S.sec = sec; saveUI();
   $$('.sec').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === sec));
-  for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love', 'finance', 'plans']) $('#' + s).hidden = sec !== s;
+  for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love', 'finance', 'plans', 'inbox']) $('#' + s).hidden = sec !== s;
+  $('#ibxBtn').setAttribute('aria-current', sec === 'inbox' ? 'page' : 'false');
   if (sec !== 'portfolio') folders?.reset();
   if (sec !== 'finance') fin?.reset();
   scrollTo(0, 0);
@@ -210,7 +212,8 @@ function render() {
   const on = fOn();
   $('#fDot').hidden = !on; $('#fBar').hidden = !on; $('#fBarC').hidden = !on;
   if (S.sec === 'tasks') renderTasks(); else if (S.sec === 'calendar') renderCal(); else if (S.sec === 'friends') renderFriends();
-  else if (S.sec === 'portfolio') folders?.render(); else if (S.sec === 'finance') fin?.render(); else if (S.sec === 'plans') trips?.render(); else love?.render();
+  else if (S.sec === 'portfolio') folders?.render(); else if (S.sec === 'finance') fin?.render(); else if (S.sec === 'plans') trips?.render(); else if (S.sec !== 'inbox') love?.render();
+  ibx?.render(); // the Inbox page, or just its badge in the top bar
   fin?.widget(); trips?.widget(); drawPages();
   if (S.sec !== 'love') love?.render(); // keeps the partner's page listener in step even when the page is closed
   sb.render();
@@ -1148,18 +1151,19 @@ $('#nudgeForm').addEventListener('submit', e => {
 let inNow = null;
 const seenN = new Set();
 // Show waiting pop-ups (nudges, study invites) unless I'm in Do not disturb / Sleeping
-function popups() { checkNudges(); people.checkSessions(); counters.check(); }
+function popups() { checkNudges(); people.checkSessions(); counters.check(); ibx?.sweep(); }
+// A nudge pops up once; after that it waits in the Inbox until it's cleared there
 function checkNudges() {
   const all = (S.soc?.nudges || []).filter(n => !seenN.has(n.id));
   all.filter(n => S.soc.notes.get(n.from)?.mute || S.soc.blocked.has(n.from)).forEach(n => { seenN.add(n.id); social.dismiss(n.id).catch(() => {}); });
-  const z = all.filter(n => !seenN.has(n.id));
+  const z = all.filter(n => !seenN.has(n.id) && !ibx?.popped(n.id));
   if (document.body.dataset.auth !== 'in' || inNow || !z.length || document.querySelector('dialog[open]') || QUIET.includes(S.user?.status)) return;
   inNow = z[0]; seenN.add(inNow.id); const p = S.soc.profiles.get(inNow.from) || { name: 'A friend' };
   $('#inAv').innerHTML = avS(p, 'xl'); $('#inTitle').textContent = `${p.name} nudged you 👋`; $('#inText').textContent = inNow.text;
   $('#inReply').hidden = !isFriend(inNow.from);
   show(inDlg);
 }
-async function dismissNudge() { const n = inNow; if (!n) return; try { await social.dismiss(n.id); } catch {} inNow = null; }
+async function dismissNudge() { const n = inNow; if (!n) return; inNow = null; ibx?.pop(n.id); } // it stays in the Inbox
 $('#inOk').onclick = async () => { close(inDlg); await dismissNudge(); };
 $('#inReply').onclick = async () => { const from = inNow?.from; close(inDlg); await dismissNudge(); setTimeout(() => openNudge(from), 180); };
 inDlg.addEventListener('close', () => { if (inNow) dismissNudge(); });
@@ -1375,7 +1379,7 @@ function pagesHtml(short) {
   }).join('');
 }
 function drawPages() {
-  const here = !navSel.slice(0, navMax()).includes(S.sec); // on a page that isn't on the bar: the grid button stands in for it
+  const here = !!NAVS[S.sec] && !navSel.slice(0, navMax()).includes(S.sec); // on a page that isn't on the bar: the grid button stands in for it
   $('#navAdd').classList.toggle('here', here); $('#navAdd').title = here ? `${NAVS[S.sec]?.[0] || 'This page'} · All pages` : 'All pages (or press and hold any button)';
   const w = $('#pgW'); if (w) w.innerHTML = pagesHtml(false);
   if ($('#pgDlg').open) { $('#pgGrid').innerHTML = pagesHtml(false); $('#pgShort').innerHTML = pagesHtml(true); }
@@ -2040,7 +2044,7 @@ async function enter(user) {
 }
 async function signOut() {
   for (const d of $$('dialog[open]')) d.close();
-  sb.close(); plan.compare(null); store.reset(); social.stop(); love.stop(); folders.reset();
+  sb.close(); plan.compare(null); store.reset(); social.stop(); love.stop(); folders.reset(); ibx?.reset();
   try { await auth.logout(); } catch (e) { console.warn(e); }
   S.user = null; inNow = null; authForm.reset(); setMode('login'); setAuth('out'); toast('Signed out');
 }
@@ -2081,6 +2085,7 @@ async function handleOpen(o = opening) {
   if (o.open === 'finance') { setSec('finance'); return fin?.openId(o.id || null); }
   if (o.open === 'plans') { trips?.openId(o.id || ''); return setSec('plans'); }
   if (o.open === 'session') return people.checkSessions(o.id);
+  if (o.open === 'inbox') return setSec('inbox');
   if ((o.open === 'task' || o.open === 'comments') && o.id) {
     const x = await waitFor(() => byId(o.id)); if (!x) return toast("That task isn't here anymore.");
     if (o.open === 'comments') return people.openComments(o.id);
@@ -2136,8 +2141,9 @@ const api = {
   setShow: (fid, show) => saveNote(fid, { show }, show ? `Showing ${fname(fid)}'s tasks` : `${fname(fid)}'s tasks hidden`),
   quiet: () => QUIET.includes(S.user?.status),
   patchMe: p => auth.patch(p).then(u => { S.user = { ...S.user, ...u }; renderMe(); if (S.sec === 'friends') renderFriends(); }),
-  openSession: () => people.openSession(),
-  openNudge: fid => openNudge(fid),
+  openSession: sid => people.openSession(sid),
+  openNudge: fid => openNudge(fid), openCard: fid => openCard(fid), slide,
+  joinSession: x => people.joinSession(x),
   picker, renderGrid: (...a) => plan.renderGrid(...a),
 };
 api.drag = initDrag(api);
@@ -2153,6 +2159,7 @@ love = initLove(api);
 fin = initFinance(api);
 api.fin = fin;
 trips = initTrips(api);
+ibx = initInbox(api);
 
 // Boot
 { let b = null; try { b = localStorage.getItem('doo.bg'); } catch {} document.documentElement.dataset.bg = b ?? (ANIM.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'none'); } // (boot.js gives a first visit the Dither background)

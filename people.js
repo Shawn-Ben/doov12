@@ -138,35 +138,52 @@ export function initPeople(api) {
   });
 
   /* ---------- Study together ---------- */
-  let sesLen = 25, sesSel = new Set();
+  // Start a session with friends, or (the host, mid-session) add more people to the one running: addSid
+  let sesLen = 25, sesSel = new Set(), addSid = null, sesIn = new Set();
   const live = x => x.endAt > Date.now();
-  function openSession() {
+  const sesMax = () => (addSid ? 8 - sesIn.size : 7); // 8 people in a session at most
+  function openSession(sid) {
     if (!social.on) return toast('Focusing with friends needs sync turned on.');
+    const x = sid ? social.s.sessions.find(z => z.id === sid && live(z)) : null;
+    if (sid && !x) return toast('That session already ended.');
+    addSid = x ? x.id : null; sesIn = new Set(x ? x.members : []);
     sesSel = new Set(); $('#sesErr').textContent = ''; $('#sesName').value = '';
+    $('#sesH').textContent = x ? 'Add people' : 'Focus with friends';
+    $('#sesSub').textContent = x ? 'They get an invite in their Inbox and join the countdown where it is now.' : 'Everyone gets the same countdown, and your status shows 📚 Studying.';
+    for (const el of ['#sesLenL', '#sesLen', '#sesName']) $(el).hidden = !!x;
+    $('#sesGo').textContent = x ? 'Invite' : 'Start';
     renderSes(); show($('#sesDlg'));
   }
   function renderSes() {
     $$('#sesLen button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === sesLen)));
     const fr = [...social.s.friends].filter(([, f]) => f.status === 'friends').map(([fid]) => fid).sort((a, b) => fname(a).localeCompare(fname(b)));
-    $('#sesPick').innerHTML = fr.length ? fr.map(id => `<button type="button" class="chip pchip" data-u="${esc(id)}" aria-pressed="${sesSel.has(id)}">${avS(prof(id), 'mini')}${esc(fname(id))}</button>`).join('') : '<p class="hint left">Add friends first.</p>';
+    $('#sesPick').innerHTML = fr.length ? fr.map(id => sesIn.has(id)
+      ? `<button type="button" class="chip pchip in" aria-pressed="true" disabled title="Already in this session">${avS(prof(id), 'mini')}${esc(fname(id))} ✓</button>`
+      : `<button type="button" class="chip pchip" data-u="${esc(id)}" aria-pressed="${sesSel.has(id)}">${avS(prof(id), 'mini')}${esc(fname(id))}</button>`).join('') : '<p class="hint left">Add friends first.</p>';
     const cs = api.circles();
     $('#sesCir').hidden = !cs.length;
-    $('#sesCir').innerHTML = cs.map(c => `<button type="button" class="chip cchip" data-cir="${esc(c.id)}" aria-pressed="${c.members.every(m => sesSel.has(m))}">◎ ${esc(c.name)}</button>`).join('');
+    $('#sesCir').innerHTML = cs.map(c => `<button type="button" class="chip cchip" data-cir="${esc(c.id)}" aria-pressed="${c.members.every(m => sesSel.has(m) || sesIn.has(m))}">◎ ${esc(c.name)}</button>`).join('');
   }
   $('#sesLen').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { sesLen = +b.dataset.m; renderSes(); } });
   $('#sesPick').addEventListener('click', e => {
     const b = e.target.closest('[data-u]'); if (!b) return;
-    if (!sesSel.has(b.dataset.u) && sesSel.size >= 7) return toast('Up to 7 friends');
+    if (!sesSel.has(b.dataset.u) && sesSel.size >= sesMax()) return toast(addSid ? 'A session holds 8 people at most' : 'Up to 7 friends');
     sesSel.has(b.dataset.u) ? sesSel.delete(b.dataset.u) : sesSel.add(b.dataset.u); renderSes();
   });
   $('#sesCir').addEventListener('click', e => {
     const b = e.target.closest('[data-cir]'); if (!b) return;
     const c = api.circles().find(x => x.id === b.dataset.cir); if (!c) return;
-    c.members.every(m => sesSel.has(m)) ? c.members.forEach(m => sesSel.delete(m)) : c.members.forEach(m => sesSel.add(m));
-    sesSel = new Set([...sesSel].slice(0, 7)); renderSes();
+    const ms = c.members.filter(m => !sesIn.has(m));
+    ms.every(m => sesSel.has(m)) ? ms.forEach(m => sesSel.delete(m)) : ms.forEach(m => sesSel.add(m));
+    sesSel = new Set([...sesSel].slice(0, sesMax())); renderSes();
   });
   $('#sesGo').onclick = () => {
     if (!sesSel.size) return ($('#sesErr').textContent = 'Invite at least one friend.');
+    if (addSid) return busy($('#sesGo'), async () => {
+      const n = sesSel.size;
+      try { await social.addToSession(addSid, [...sesSel]); close($('#sesDlg')); toast(n === 1 ? `Invited ${fname([...sesSel][0])} 📚` : `Invited ${n} friends 📚`); }
+      catch (err) { console.warn('[Bukas] add to session', err); $('#sesErr').textContent = "Couldn't invite. Check your connection."; }
+    });
     busy($('#sesGo'), async () => {
       try {
         const id = await social.startSession([...sesSel], sesLen, $('#sesName').value.trim().slice(0, 40));
@@ -194,8 +211,12 @@ export function initPeople(api) {
   $('#sesInNo').onclick = () => close($('#sesInDlg'));
   $('#sesInJoin').onclick = () => {
     const x = inv; close($('#sesInDlg')); if (!x || !live(x)) return toast('That session already ended.');
-    social.joinSession(x.id, true).then(() => { api.sb.joinSession({ id: x.id, endAt: x.endAt, min: x.min }); api.sb.open(); toast('Joined · focus time 📚'); }, oops);
+    joinSession(x);
   };
+  function joinSession(x) {
+    if (!x || !live(x)) return toast('That session already ended.');
+    social.joinSession(x.id, true).then(() => { api.sb.joinSession({ id: x.id, endAt: x.endAt, min: x.min }); api.sb.open(); toast('Joined · focus time 📚'); }, oops);
+  }
 
   function onSocial() {
     if (S.sec === 'friends') renderFriendsExtras();
@@ -203,5 +224,5 @@ export function initPeople(api) {
   }
   function renderFriendsExtras() { if (!social.s) return; renderFeed(); renderCircles(); renderBlocked(); }
 
-  return { renderFriendsExtras, block, report, openInvite, openComments, openSession, checkSessions, onSocial };
+  return { renderFriendsExtras, block, report, openInvite, openComments, openSession, joinSession, checkSessions, onSocial };
 }
