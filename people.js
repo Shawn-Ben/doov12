@@ -9,19 +9,24 @@ export function initPeople(api) {
   const { S, toast, oops, show, close, busy, fname } = api;
   const prof = uid => (uid === S.user?.uid ? S.user : social.s?.profiles.get(uid)) || { name: '…' };
 
-  /* ---------- Activity feed ---------- */
+  /* ---------- Activity feed (newest 20, 5 to a page) ---------- */
+  const APAGE = 5; let apage = 1, apages = 1;
+  const goAct = p => { const n = Math.min(Math.max(1, p), apages); if (n === apage) return; apage = n; renderFeed(); };
+  api.swipe($('#fAct'), d => goAct(apage + d));
   function renderFeed() {
     const s = social.s; if (!s) return;
     const all = [...s.acts.values()].flat().filter(a => a.owner === S.user.uid || (api.isFriend(a.owner) && !s.blocked.has(a.owner)))
       .sort((a, b) => b.at - a.at).slice(0, 20);
     $('#fActWrap').hidden = !all.length;
-    $('#fAct').innerHTML = all.map(a => {
+    apages = Math.max(1, Math.ceil(all.length / APAGE)); apage = Math.min(apage, apages); // new activity keeps you on the page you're reading
+    $('#fAct').innerHTML = all.slice((apage - 1) * APAGE, apage * APAGE).map(a => {
       const mine = a.owner === S.user.uid, p = prof(a.owner), r = a.reacts || {}, my = r[S.user.uid];
       const counts = REACTS.map(e => [e, Object.values(r).filter(x => x === e).length]);
       const btns = mine ? counts.filter(([, n]) => n).map(([e, n]) => `<span class="rx on">${e} ${n}</span>`).join('') || '<small class="rx-h">Friends can react to this</small>'
         : counts.map(([e, n]) => `<button class="plain rx${my === e ? ' on' : ''}" data-rx="${esc(e)}" data-owner="${esc(a.owner)}" data-id="${esc(a.id)}" aria-pressed="${my === e}">${e}${n ? ' ' + n : ''}</button>`).join('');
       return `<div class="act">${avS(p)}<div class="fi"><b>${mine ? 'You' : esc(p.name)} finished <em>${esc(a.name)}</em></b><small>${esc(a.type || '')}${a.type ? ' · ' : ''}${ago(a.at)}</small><div class="rxs">${btns}</div></div></div>`;
     }).join('');
+    api.pager($('#fActPager'), apage, apages, goAct);
   }
   $('#fAct').addEventListener('click', e => {
     const b = e.target.closest('[data-rx]'); if (!b) return;

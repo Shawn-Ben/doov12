@@ -2131,7 +2131,7 @@ function logFocus(min, id) {
 
 // Feature modules
 const api = {
-  S, pool, archived, keyOf, byKey, byId, items, fPass, fSpan, setFilters, openTask, openDay, askDone, goDay, signOut, toast, oops, render, setSec,
+  S, pool, archived, pager, swipe, keyOf, byKey, byId, items, fPass, fSpan, setFilters, openTask, openDay, askDone, goDay, signOut, toast, oops, render, setSec,
   saveTask, setArchived, delTask, openForm, newTask, fname, isFriend, circles, show, close, busy, logFocus, autoStatus, notify, others, renderTasks, bgfx,
   setShow: (fid, show) => saveNote(fid, { show }, show ? `Showing ${fname(fid)}'s tasks` : `${fname(fid)}'s tasks hidden`),
   quiet: () => QUIET.includes(S.user?.status),
