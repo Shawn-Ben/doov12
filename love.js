@@ -110,12 +110,12 @@ export function initLove(api) {
   // Folders: a vertical list with pages; tapping one opens it (back arrow + name + edit)
   function fRow(k) {
     const fs = folders(k), open = fsel[k] && fs.find(f => f.id === fsel[k]);
-    if (open) return `<div class="lv-fhead"><button type="button" class="ic" data-fsel="" data-sec="${esc(k)}" aria-label="Back to all folders">&lsaquo;</button><span class="lv-fic" aria-hidden="true"></span><b>${esc(open.title)}</b><button type="button" class="ic" data-fed="${esc(open.id)}" aria-label="Rename or delete ${esc(open.title)}">✎</button></div>`;
+    if (open) return `<div class="lv-fhead"><button type="button" class="ic" data-fsel="" data-sec="${esc(k)}" aria-label="Back to all folders"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button><span class="lv-fic" aria-hidden="true"></span><b>${esc(open.title)}</b><button type="button" class="ic" data-fed="${esc(open.id)}" aria-label="Rename or delete ${esc(open.title)}">✎</button></div>`;
     const pages = Math.max(1, Math.ceil(fs.length / FPER)); fpage[k] = Math.min(fpage[k], pages - 1);
     const shown = fs.slice(fpage[k] * FPER, fpage[k] * FPER + FPER);
     return `<div class="lv-fl">${shown.map(f => { const n = items.filter(x => x.folder === f.id).length;
-        return `<button type="button" class="lv-frow" data-fsel="${esc(f.id)}" data-sec="${esc(k)}"><span class="lv-fic" aria-hidden="true"></span><b>${esc(f.title)}</b><small>${n} item${n === 1 ? '' : 's'}</small><i aria-hidden="true">&rsaquo;</i></button>`; }).join('')}
-      ${pages > 1 ? `<div class="lv-pg"><button type="button" class="ic" data-fpg="${esc(k)}" data-d="-1" aria-label="Previous folders"${fpage[k] ? '' : ' disabled'}>&lsaquo;</button><span>${fpage[k] + 1} / ${pages}</span><button type="button" class="ic" data-fpg="${esc(k)}" data-d="1" aria-label="More folders"${fpage[k] < pages - 1 ? '' : ' disabled'}>&rsaquo;</button></div>` : ''}
+        return `<button type="button" class="lv-frow" data-fsel="${esc(f.id)}" data-sec="${esc(k)}"><span class="lv-fic" aria-hidden="true"></span><b>${esc(f.title)}</b><small>${n} item${n === 1 ? '' : 's'}</small><i aria-hidden="true"><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></i></button>`; }).join('')}
+      ${pages > 1 ? `<div class="lv-pg"><button type="button" class="ic" data-fpg="${esc(k)}" data-d="-1" aria-label="Previous folders"${fpage[k] ? '' : ' disabled'}><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button><span>${fpage[k] + 1} / ${pages}</span><button type="button" class="ic" data-fpg="${esc(k)}" data-d="1" aria-label="More folders"${fpage[k] < pages - 1 ? '' : ' disabled'}><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></button></div>` : ''}
       <button type="button" class="lv-fnew" data-fnew="${esc(k)}">＋ New folder</button></div>`;
   }
 

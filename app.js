@@ -99,7 +99,7 @@ function items(a, b) {
 function pager(el, page, pages, go) {
   el.hidden = pages <= 1;
   el.innerHTML = pages <= 1 ? '' :
-    `<button data-p="${page - 1}" ${page <= 1 ? 'disabled' : ''} aria-label="Previous page">‹</button><span>${page} / ${pages}</span><button data-p="${page + 1}" ${page >= pages ? 'disabled' : ''} aria-label="Next page">›</button>`;
+    `<button data-p="${page - 1}" ${page <= 1 ? 'disabled' : ''} aria-label="Previous page"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button><span>${page} / ${pages}</span><button data-p="${page + 1}" ${page >= pages ? 'disabled' : ''} aria-label="Next page"><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></button>`;
   el.onclick = e => { const b = e.target.closest('[data-p]'); if (b && !b.disabled) go(+b.dataset.p); };
 }
 function slide(el, dir) { el.classList.remove('slide-l', 'slide-r'); void el.offsetWidth; el.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); }
@@ -202,6 +202,7 @@ function setSec(sec) {
   $$('.sec').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === sec));
   for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love', 'finance', 'plans', 'inbox', 'look']) $('#' + s).hidden = sec !== s;
   $('#ibxBtn').setAttribute('aria-current', sec === 'inbox' ? 'page' : 'false');
+  if (sec !== 'look') preMode = false;
   if (sec !== 'portfolio') folders?.reset();
   if (sec !== 'finance') fin?.reset();
   scrollTo(0, 0);
@@ -2196,25 +2197,15 @@ function drawPresets() {
     + ps.map((p, i) => `<option value="${i}">${esc(p.n)}</option>`).join('')
     + '<option disabled>──────────</option><option value="new">＋ New preset…</option>' + (ps.length ? '<option value="manage">✎ Edit or delete presets…</option>' : '');
   for (const el of [$('#preSel'), $('#tmFsPre')]) if (el) { el.innerHTML = html; el.value = on < 0 ? '' : String(on); }
-  if ($('#preDlg').open && !pdrag) drawPreList();
   if (S.sec === 'look') drawLook();
 }
-function drawPreList() {
-  const ps = presets(), c = curLook();
-  $('#preEmpty').hidden = !!ps.length; $('#preHint').hidden = ps.length < 2;
-  $('#preNew').disabled = ps.length >= PRE_MAX; $('#preNew').title = ps.length >= PRE_MAX ? `You can keep up to ${PRE_MAX} presets` : '';
-  $('#preList').innerHTML = ps.map((p, i) => {
-    const on = p.s === c.s && p.t === c.t && p.b === c.b;
-    return `<div class="pre-it${on ? ' on' : ''}" role="listitem" data-i="${i}">`
-      + `<button type="button" class="plain pre-grip" data-pmove="${i}" aria-label="Move ${esc(p.n)}. Use up and down arrow keys" title="Drag to reorder"><svg aria-hidden="true"><use href="#i-grip"/></svg></button>`
-      + swatch(p) + `<div class="pre-tx"><b>${esc(p.n)}${on ? ' <small class="pre-on">On now</small>' : ''}</b><small>${esc(lookTxt(p))}</small></div>`
-      + `<div class="pre-act"><button type="button" class="btn sm" data-papply="${i}"${on ? ' disabled' : ''}>Apply</button>`
-      + `<button type="button" class="ic" data-pedit="${i}" aria-label="Edit ${esc(p.n)}" title="Edit"><svg aria-hidden="true"><use href="#i-pen"/></svg></button>`
-      + `<button type="button" class="ic pre-del" data-pdel="${i}" aria-label="Delete ${esc(p.n)}" title="Delete"><svg aria-hidden="true"><use href="#i-trash"/></svg></button></div></div>`;
-  }).join('');
-}
 function applyPreset(p, el) { reveal(el, () => { setStyle(p.s); setTheme(p.t); setBg(p.b); }); toast(`Preset “${p.n}” on`); }
-function openPresets() { closeMenu(); drawPreList(); show($('#preDlg')); }
+// Edit or delete: the cards in the Theme Editor start rocking, each with a trash and a pencil (from the profile menu or the timer, go there first)
+function openPresets() {
+  closeMenu(); for (const x of ['#tmFsX', '#ckFsX']) if (!$(x).closest('.tmfs').hidden) $(x).click();
+  if (S.sec !== 'look') setSec('look'); setPreMode(true); $('#tePre').scrollIntoView({ block: 'center' }); $('#tePre .te-man')?.focus({ preventScroll: true });
+}
+function setPreMode(on) { if (preMode === on) return; preMode = on && !!presets().length; drawLook(); }
 // Editor: name + its own style, color and background (your current look only changes when you apply it)
 let preEd = -1;
 function drawPrePrev() {
@@ -2257,7 +2248,7 @@ $('#preSel').addEventListener('change', e => onPreSel(e.target));
 // Theme Editor: its own page. A card shows the look you have on; Style, Color and Background each get their own tab of
 // picture tiles, and a tap changes the whole app at once. Your Theme Presets sit above, with Save as preset.
 // (var, not let: setStyle and setTheme can reach drawLook while the app boots, before this code has run)
-var teOn = false, teTab = 's', teBuilt = {}, lookUi = null;
+var preMode = false, pdrag = null, teOn = false, teTab = 's', teBuilt = {}, lookUi = null;
 try { teTab = localStorage.getItem('doo.tetab') || 's'; } catch {}
 const ST_D = { original: 'Rounded and friendly', clean: 'Flat and calm, serif titles', pixel: 'Square pixels, retro type', square: 'Crisp, nearly square corners', fancy: 'Soft, frosted and light', glass: 'Clear glass that bends light', brutal: 'Thick borders, hard shadows', industrial: 'Mono type, utility parts', clay: 'Puffy, soft and squishy', notebook: 'Handwritten, on ruled paper', terminal: 'Thin lines and [ brackets ]', magazine: 'Big serif titles, fine lines' };
 const BG_ART = ['dither', 'constellations', 'clouds']; // drawn on a canvas the size of the screen: their tiles get a picture instead
@@ -2299,9 +2290,17 @@ function drawTeCard(c) {
 function drawTePre(c) {
   const ps = presets();
   $('#teSave').disabled = ps.length >= PRE_MAX; $('#teSave').title = ps.length >= PRE_MAX ? `You can keep up to ${PRE_MAX} presets` : 'Save the look you have on now';
-  $('#tePre').innerHTML = ps.length ? ps.map((p, i) => `<button type="button" class="plain te-p" data-tp="${i}" aria-pressed="${p.s === c.s && p.t === c.t && p.b === c.b}" title="${esc(lookTxt(p))}">${swatch(p)}<span>${esc(p.n)}</span></button>`).join('')
-    + '<button type="button" class="plain te-p te-man" data-tman><span class="te-man-i" aria-hidden="true">✎</span><span>Edit or delete</span></button>'
-    : '<p class="hint left te-none">No presets yet. Make a look below, then save it to switch back in one tap (from here or the profile menu).</p>';
+  if (!ps.length) preMode = false;
+  const row = $('#tePre'), on = p => p.s === c.s && p.t === c.t && p.b === c.b, ic = k => `<svg aria-hidden="true"><use href="#i-${k}"/></svg>`;
+  const html = !ps.length ? '<p class="hint left te-none">No presets yet. Make a look below, then save it to switch back in one tap (from here or the profile menu).</p>'
+    : ps.map((p, i) => (preMode
+      ? `<div class="te-p te-ped" role="group" aria-label="${esc(p.n)}" data-i="${i}"><button type="button" class="ic te-pb" data-pdel="${i}" aria-label="Delete ${esc(p.n)}" title="Delete">${ic('trash')}</button>`
+        + `<button type="button" class="ic te-pb" data-pedit="${i}" aria-label="Edit ${esc(p.n)}" title="Edit">${ic('pen')}</button>`
+        + `<button type="button" class="plain te-pg" data-pmove="${i}" aria-label="Move ${esc(p.n)}. Use the arrow keys" title="Drag to reorder">${swatch(p)}<span>${esc(p.n)}</span></button></div>`
+      : `<button type="button" class="plain te-p" data-tp="${i}" aria-pressed="${on(p)}" title="${esc(lookTxt(p))}">${swatch(p)}<span>${esc(p.n)}</span></button>`)).join('')
+      + `<button type="button" class="plain te-p te-man" data-tman aria-pressed="false"><span class="te-man-i" aria-hidden="true">${ic(preMode ? 'check' : 'pen')}</span><span>${preMode ? 'Done' : 'Edit or delete'}</span></button>`;
+  $('#tePreTip').hidden = !preMode || ps.length < 2; row.classList.toggle('ed', preMode);
+  if (!pdrag && row._html !== html) { row._html = html; row.innerHTML = html; } // only when something changed, so the rocking never jumps
 }
 // Backgrounds are made for the whole screen, so each tile (and the card) draws a bigger one and shrinks it to fit
 function teScale() {
@@ -2355,7 +2354,7 @@ $('.te-tabs').addEventListener('keydown', e => {
 $('#look').addEventListener('click', e => {
   const b = e.target.closest('[data-ts], [data-tc], [data-tb], [data-tp], [data-tman], [data-tnew]'); if (!b) return;
   if ('tnew' in b.dataset) return lookUi.color(null);
-  if ('tman' in b.dataset) return openPresets();
+  if ('tman' in b.dataset) { setPreMode(!preMode); $('#tePre .te-man')?.focus({ preventScroll: true }); return; }
   if (b.dataset.tp) { const p = presets()[+b.dataset.tp]; if (p && b.getAttribute('aria-pressed') !== 'true') applyPreset(p, b); return; }
   if (b.getAttribute('aria-pressed') === 'true') { if (themeOf(b.dataset.tc)) lookUi.color(b.dataset.tc); return; }
   if (b.dataset.tb === 'photo' && !pic.cur) return lookUi.photo();
@@ -2366,46 +2365,56 @@ $('#look').addEventListener('click', e => {
 });
 $('#teSave').onclick = () => openPreEd(-1);
 teOn = true;
-$('#preNew').onclick = () => openPreEd(-1);
-$('#preList').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const ps = presets();
-  if (b.dataset.papply) { const p = ps[+b.dataset.papply]; if (p) { applyPreset(p, b); setTimeout(drawPresets, 700); } }
-  else if (b.dataset.pedit) openPreEd(+b.dataset.pedit);
-  else if (b.dataset.pdel) {
-    const i = +b.dataset.pdel, p = ps[i]; if (!p) return;
-    ps.splice(i, 1); savePresets(ps);
+// Presets while they rock: trash, pencil, drag to reorder (press and hold on a touch screen, so a swipe still scrolls), arrow keys, Esc to finish
+{
+  const row = $('#tePre'), cards = () => [...row.querySelectorAll('.te-ped')], mv = (el, x, y) => { el.style.translate = `${x}px ${y}px`; };
+  const still = () => calm() || !row.animate;
+  row.addEventListener('click', async e => {
+    const b = e.target.closest('[data-pdel],[data-pedit]'); if (!b) return;
+    if (b.dataset.pedit) return openPreEd(+b.dataset.pedit);
+    const i = +b.dataset.pdel, p = presets()[i], el = b.closest('.te-ped'); if (!p || el.dataset.gone) return;
+    el.dataset.gone = 1; if (!still()) await el.animate({ scale: [1, .6], opacity: [1, 0] }, { duration: 160, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+    const ps = presets(), k = ps.findIndex(x => x.n === p.n); if (k < 0) return; ps.splice(k, 1); savePresets(ps);
+    (row.querySelector(`[data-pdel="${Math.min(i, ps.length - 1)}"]`) || $('#teSave')).focus({ preventScroll: true });
     toast(`Preset “${p.n}” deleted`, { label: 'Undo', fn: () => { const now = presets(); now.splice(Math.min(i, now.length), 0, p); savePresets(now); } });
-  }
-});
-// Reorder: drag the grip (mouse or touch), or focus it and press the arrow keys
-let pdrag = null;
-$('#preList').addEventListener('pointerdown', e => {
-  const g = e.target.closest('.pre-grip'); if (!g || e.button > 0) return;
-  e.preventDefault(); g.setPointerCapture(e.pointerId);
-  const it = g.closest('.pre-it'); pdrag = { it, id: e.pointerId }; it.classList.add('drag'); $('#preList').classList.add('dragging');
-});
-$('#preList').addEventListener('pointermove', e => {
-  if (!pdrag || e.pointerId !== pdrag.id) return;
-  const list = $('#preList'), rest = [...list.children].filter(x => x !== pdrag.it);
-  const before = rest.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; }) || null;
-  if (pdrag.it.nextElementSibling !== before) list.insertBefore(pdrag.it, before);
-});
-const preDrop = () => {
-  if (!pdrag) return;
-  const { it } = pdrag, order = [...$('#preList').children].map(x => +x.dataset.i), ps = presets();
-  it.classList.remove('drag'); $('#preList').classList.remove('dragging'); pdrag = null;
-  if (order.some((v, k) => v !== k)) { savePresets(order.map(k => ps[k])); toast('Order saved'); } else drawPreList();
-};
-$('#preList').addEventListener('pointerup', preDrop); $('#preList').addEventListener('pointercancel', preDrop);
-$('#preList').addEventListener('keydown', e => {
-  const g = e.target.closest('.pre-grip'); if (!g || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
-  e.preventDefault();
-  const ps = presets(), i = +g.dataset.pmove, j = i + (e.key === 'ArrowUp' ? -1 : 1);
-  if (j < 0 || j >= ps.length) return;
-  [ps[i], ps[j]] = [ps[j], ps[i]]; savePresets(ps);
-  $(`#preList [data-pmove="${j}"]`)?.focus();
-});
+  });
+  let hold = 0;
+  const lift = () => { const d = pdrag; d.on = true; d.el.classList.add('drag'); const q = d.el.getBoundingClientRect(); d.ox = d.x - q.left; d.oy = d.y - q.top; try { d.g.setPointerCapture(d.id); } catch {} if (d.touch) navigator.vibrate?.(12); };
+  const place = () => {
+    const d = pdrag, el = d.el; mv(el, 0, 0); let q = el.getBoundingClientRect();
+    const over = cards().find(x => { if (x === el) return false; const b = x.getBoundingClientRect(); return d.x > b.left && d.x < b.right && d.y > b.top && d.y < b.bottom; });
+    if (over && over !== d.last) { // the others slide out of the way
+      const all = cards(), was = all.map(x => [x.offsetLeft, x.offsetTop]); over[all.indexOf(over) > all.indexOf(el) ? 'after' : 'before'](el);
+      if (!still()) all.forEach((x, k) => { const dx = was[k][0] - x.offsetLeft, dy = was[k][1] - x.offsetTop; if (x !== el && (dx || dy)) x.animate({ translate: [`${dx}px ${dy}px`, '0px 0px'] }, { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+      q = el.getBoundingClientRect();
+    }
+    d.last = over; mv(el, d.x - d.ox - q.left, d.y - d.oy - q.top);
+  };
+  row.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.te-pg'); if (!g || e.button > 0 || pdrag) return;
+    pdrag = { g, el: g.closest('.te-ped'), id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, touch: e.pointerType !== 'mouse' };
+    if (pdrag.touch) hold = setTimeout(() => pdrag && lift(), 260);
+  });
+  addEventListener('pointermove', e => {
+    if (!pdrag || e.pointerId !== pdrag.id) return; pdrag.x = e.clientX; pdrag.y = e.clientY;
+    if (!pdrag.on) { if (Math.hypot(e.clientX - pdrag.sx, e.clientY - pdrag.sy) < 7) return; if (pdrag.touch) { clearTimeout(hold); pdrag = null; return; } lift(); }
+    place();
+  });
+  row.addEventListener('touchmove', e => { if (pdrag?.on && e.cancelable) e.preventDefault(); }, { passive: false });
+  row.addEventListener('contextmenu', e => { if (preMode && e.target.closest('.te-pg')) e.preventDefault(); });
+  const drop = e => {
+    if (!pdrag || e.pointerId !== pdrag.id) return; clearTimeout(hold); const d = pdrag; pdrag = null; if (!d.on) return;
+    const from = d.el.style.translate, ps = presets(), order = cards().map(x => +x.dataset.i), moved = order.some((v, k) => v !== k), end = () => { d.el.classList.remove('drag'); if (moved) { row._html = ''; savePresets(order.map(k => ps[k]).filter(Boolean)); } };
+    d.el.style.translate = ''; if (still()) end(); else d.el.animate({ translate: [from, '0px 0px'] }, { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished.then(end, end);
+  };
+  addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+  row.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && preMode) { e.stopPropagation(); setPreMode(false); return row.querySelector('.te-man')?.focus(); }
+    const g = e.target.closest('.te-pg'), k = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!g || !k) return;
+    e.preventDefault(); const ps = presets(), i = +g.dataset.pmove, j = i + k; if (j < 0 || j >= ps.length) return;
+    [ps[i], ps[j]] = [ps[j], ps[i]]; savePresets(ps); row.querySelector(`[data-pmove="${j}"]`)?.focus();
+  });
+}
 drawPresets();
 
 // Login / sign up

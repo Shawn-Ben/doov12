@@ -433,6 +433,9 @@ main{flex:1;display:flex;flex-direction:column;background:radial-gradient(var(--
 .pa{flex:none;width:34px;height:80%;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;color:inherit;font-size:clamp(20px,2.2vw,28px)}
 .pa:hover{background:color-mix(in srgb,var(--k-ink) 20%,transparent)}
 .pa:active{box-shadow:none}
+/* Previous / next arrows are drawn, not typed, so they sit in the middle whatever the font */
+svg.arw.arw{display:block;width:.72em;height:.72em;margin:auto;fill:none;flex:none}svg.arw.l{transform:rotate(180deg)}
+:is(.ic,[data-p],.dd-nav) > svg.arw.arw{width:1em;height:1em}
 .pill select{flex:1;min-width:0;height:100%;appearance:none;-webkit-appearance:none;background:transparent;border:0;color:inherit;text-align:left;text-align-last:left;padding-left:clamp(6px,1.2vw,14px)!important;font-size:clamp(17px,2.4vw,32px);padding:0 4px;cursor:pointer;outline:none}
 .pill select:focus-visible{outline:2px solid var(--today);border-radius:10px}
 .pill option{background:var(--field);color:var(--field-ink);font-size:16px}
@@ -1869,11 +1872,6 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 .pre-it{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 4px;border-radius:14px;background:color-mix(in srgb,currentColor 8%,transparent);border:1.5px solid transparent;transition:box-shadow .2s,background .2s}
 .pre-it.on{border-color:color-mix(in srgb,currentColor 45%,transparent)}
 .pre-it.drag{background:color-mix(in srgb,currentColor 16%,transparent);box-shadow:0 10px 24px rgba(0,0,0,.28);position:relative;z-index:2}
-.pre-list.dragging,.pre-list.dragging *{cursor:grabbing;user-select:none;-webkit-user-select:none}
-.pre-grip{flex:none;display:grid;place-items:center;width:32px;height:44px;padding:0;border:0;background:none;color:inherit;opacity:.8;cursor:grab;touch-action:none;border-radius:8px}
-.pre-grip:hover,.pre-grip:focus-visible{opacity:1}
-.pre-grip:focus-visible{outline:2px solid currentColor;outline-offset:1px}
-.pre-grip svg{width:18px;height:18px}
 .pre-tx{flex:1;min-width:0;display:grid;gap:2px}
 .pre-tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pre-tx > small{opacity:.78;font-size:.8em;overflow-wrap:anywhere}
@@ -2615,6 +2613,21 @@ main{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .te-p{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;padding:10px 6px;border-radius:14px;scroll-snap-align:start;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent);border:1.5px solid color-mix(in srgb,var(--ink) 12%,transparent)}
 .te-p span:last-child{font-size:13px;line-height:1.2;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .te-man-i{display:grid;place-items:center;width:54px;height:40px;font-size:18px;border-radius:10px;border:1.5px dashed color-mix(in srgb,var(--ink) 35%,transparent)}
+.te-man-i svg{width:20px;height:20px;fill:currentColor}
+/* Edit or delete: cards rock from the bottom (so the top corners move most), a trash on the left and a pencil on the right */
+.te-pre-row.ed{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));--tpr:112px;max-height:none;overflow:visible;gap:12px}
+.te-ped{position:relative;padding:0;transform-origin:50% 100%;animation:teRock .3s ease-in-out infinite alternate}
+.te-ped:nth-child(even){animation-delay:-.17s;animation-duration:.33s}.te-ped:nth-child(3n){animation-delay:-.24s;animation-duration:.28s}
+.te-ped:is(:hover,:focus-within,.drag){animation-play-state:paused}
+@keyframes teRock{from{rotate:-1.7deg}to{rotate:1.7deg}}
+.te-pg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;width:100%;height:100%;padding:10px 6px;color:inherit;border-radius:inherit;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.te-pg > span:last-child{max-width:calc(100% - 8px)}
+.te-ped .te-pb{position:absolute;z-index:1;top:5px;width:36px;height:36px;padding:0;border-radius:50%}
+.te-pb[data-pdel]{left:5px;color:var(--del)}.te-pb[data-pedit]{right:5px}
+.te-pb svg{width:17px;height:17px}
+.te-ped.drag{z-index:5;animation:none;scale:1.05;box-shadow:0 14px 30px rgba(0,0,0,.35)}.te-ped.drag .te-pg{cursor:grabbing}
+@media (max-width:400px){.te-pre-row.ed{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.te-ped{animation:none}}
 .te-none{margin:0}
 /* tabs */
 .te-tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--ink) 8%,transparent)}

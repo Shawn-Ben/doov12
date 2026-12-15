@@ -75,7 +75,7 @@ export function initFolders(api) {
           + (rows.map(row).join('') || '<p class="pf-none">Nothing here yet.</p>') + '</div>'; }).join('')
         + `<div class="pf-sec pf-nosec" data-sid=""><div class="pf-sh"><b>No section</b><small>${other.length}</small></div>${other.map(row).join('') || '<p class="pf-none">Drag a task here to take it out of its section.</p>'}</div>`;
     } else body = ts.map(row).join('') || '<p class="empty">No tasks here yet. Add one, or move a task here from its editor.</p>';
-    view.innerHTML = `<div class="pf-top"><button class="ic" id="pfBack" aria-label="Back to folders">&lsaquo;</button>
+    view.innerHTML = `<div class="pf-top"><button class="ic" id="pfBack" aria-label="Back to folders"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button>
       <h2 class="pf-name">${esc(f.name)}</h2>${typeB(f)}<button class="ic${pinned ? ' on' : ''}" id="pfPin" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin folder' : 'Pin folder to the top'}" title="${pinned ? 'Unpin' : 'Pin to top'}">📌</button><button class="ic" id="pfEdit" aria-label="Edit folder">✎</button></div>
       <div class="pf-hero" aria-hidden="true"></div>
       <p class="pf-sub">${todo} to do · ${ts.length} task${ts.length === 1 ? '' : 's'}${mem.length ? ' · shared with ' + mem.map(m => esc(fname(m))).join(', ') : ''}${archs().includes(f.id) ? ' · archived' : ''}</p>${sched}

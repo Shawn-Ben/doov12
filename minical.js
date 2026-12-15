@@ -13,9 +13,9 @@ export function miniCal(root, { marks, onPick }) {
   let D = null, names = new Map();
 
   root.innerHTML = `<div class="mc-top">
-      <button type="button" class="plain mc-nav" data-nav="-1" aria-label="Previous month">‹</button>
+      <button type="button" class="plain mc-nav" data-nav="-1" aria-label="Previous month"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button>
       <span class="mc-t"><select class="mc-sel mc-m" aria-label="Month">${MONTHS.map((n, i) => `<option value="${i}">${n}</option>`).join('')}</select><select class="mc-sel mc-y" aria-label="Year"></select></span>
-      <button type="button" class="plain mc-nav" data-nav="1" aria-label="Next month">›</button>
+      <button type="button" class="plain mc-nav" data-nav="1" aria-label="Next month"><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></button>
     </div>
     <div class="mc-g" role="group"></div>
     <p class="mc-say" aria-live="polite"></p>

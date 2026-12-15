@@ -65,7 +65,7 @@ export function initDrag(api) {
   const dock = (() => {
     const el = document.createElement('div');
     el.className = 'ddock'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = '<div class="dd-top"><span class="dd-nav" data-nav="-1">‹</span><b class="dd-t"></b><span class="dd-nav" data-nav="1">›</span></div>'
+    el.innerHTML = '<div class="dd-top"><span class="dd-nav" data-nav="-1"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></span><b class="dd-t"></b><span class="dd-nav" data-nav="1"><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></span></div>'
       + '<div class="dd-g"></div><p class="dd-h">Drop on a day · hold over ‹ › to turn the page · let go anywhere else to cancel</p>';
     document.body.appendChild(el);
     const g = el.querySelector('.dd-g');
