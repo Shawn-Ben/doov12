@@ -322,29 +322,31 @@
         <button type="button" class="plain te-tab" role="tab" id="teTabB" data-tab="b" aria-controls="teB">Background</button>
       </div>
       <div class="te-panel" role="tabpanel" id="teS" aria-labelledby="teTabS"><p class="te-sub">How everything is built: corners, borders, type and depth.</p><div class="te-grid te-sg" id="teSG"></div></div>
-      <div class="te-panel" role="tabpanel" id="teC" aria-labelledby="teTabC" hidden><p class="te-sub">The colors of the top bar, the page, keys and highlights.</p><div id="teCG"></div></div>
-      <div class="te-panel" role="tabpanel" id="teB" aria-labelledby="teTabB" hidden><p class="te-sub">What plays behind your pages. It takes its colors from your color theme.</p>
+      <div class="te-panel" role="tabpanel" id="teC" aria-labelledby="teTabC" hidden><p class="te-sub">The colors of the top bar, the page, keys and highlights.</p><h3 class="te-h">My colors</h3><div class="te-grid te-cg" id="teMine"></div><div id="teCG"></div></div>
+      <div class="te-panel" role="tabpanel" id="teB" aria-labelledby="teTabB" hidden><p class="te-sub">What plays behind your pages. Most take their colors from your color theme.</p>
     <p class="hint left" id="bgMo" hidden><span id="bgMoT"></span> <button type="button" class="plain lnk" id="bgMoBtn"></button></p>
         <div id="teBG"></div></div>
       <div class="te-src" hidden>
   <label class="lbl" for="styleSel">Style</label>
   <select class="f thsel" id="styleSel">
-    <option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="square">Square</option><option value="fancy">Fancy</option><option value="glass">Glass</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option>
+    <option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="square">Square</option><option value="fancy">Fancy</option><option value="glass">Glass</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option><option value="clay">Clay</option><option value="notebook">Paper notebook</option><option value="terminal">Terminal</option><option value="magazine">Magazine</option>
   </select>
   <label class="lbl" for="themeSel">Color theme</label>
   <select class="f thsel" id="themeSel">
     <optgroup label="Classic"><option value="default">Default</option><option value="light">Light</option><option value="dark">Dark</option></optgroup>
     <optgroup label="Colors"><option value="pink">Pink</option><option value="green">Green</option><option value="purple">Purple</option><option value="gray">Gray</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="night">Night</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option></optgroup>
-    <optgroup label="Scenes"><option value="starry">Starry night</option><option value="sakura">Sakura</option><option value="waves">Waves</option><option value="bamboo">Bamboo</option><option value="christmas">Christmas</option><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody</option></optgroup>
+    <optgroup label="Scenes"><option value="starry">Twinkle stars</option><option value="sakura">Sakura</option><option value="waves">Waves</option><option value="bamboo">Bamboo</option><option value="christmas">Christmas</option><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody</option></optgroup>
     <optgroup label="Retro"><option value="retro">Retro arcade</option></optgroup>
   </select>
   <label class="lbl" for="bgSel">Background</label>
   <select class="f thsel" id="bgSel">
     <option value="none">None</option>
+    <optgroup label="My own"><option value="photo">My picture</option></optgroup>
     <optgroup label="Still"><option value="grid">Grid</option><option value="graph">Graph paper</option><option value="dots">Dot grid</option><option value="checker">Checkerboard</option><option value="grain">Paper grain</option></optgroup>
-    <optgroup label="Glow"><option value="rays">Light rays</option><option value="aurora">Aurora</option><option value="dither">Dither</option><option value="lava">Lava lamp</option><option value="fireflies">Fireflies</option><option value="constellations">Constellations</option></optgroup>
-    <optgroup label="Weather and nature"><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody fog</option><option value="clouds">Drifting clouds</option><option value="starry">Starry night</option><option value="waves">Water waves</option><option value="bamboo">Bamboo swaying</option><option value="sakura">Sakura petal falls</option><option value="leaves">Falling leaves</option><option value="christmas">Christmas snow</option></optgroup>
-    <optgroup label="Fun"><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="confetti">Confetti</option></optgroup>
+    <optgroup label="Glow"><option value="rays">Light rays</option><option value="aurora">Aurora</option><option value="dither">Dither</option><option value="lava">Lava lamp</option><option value="fireflies">Fireflies</option><option value="constellations">Constellations</option><option value="binary">Binary</option><option value="jelly">Glowing jellyfish</option><option value="galaxy">Galaxy</option><option value="synth">Synthwave grid</option></optgroup>
+    <optgroup label="Weather and nature"><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody fog</option><option value="clouds">Drifting clouds</option><option value="vangogh">Starry night</option><option value="starry">Twinkle stars</option><option value="waves">Water waves</option><option value="bamboo">Bamboo swaying</option><option value="sakura">Sakura petal falls</option><option value="leaves">Falling leaves</option><option value="christmas">Christmas snow</option><option value="koi">Koi pond</option><option value="rainglass">Rain on window</option></optgroup>
+    <optgroup label="City and celebrations"><option value="city">Night city</option><option value="xmas">Christmas lights</option><option value="lanterns">Sky lanterns</option><option value="fireworks">Fireworks</option></optgroup>
+    <optgroup label="Fun"><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="confetti">Confetti</option><option value="planes">Paper planes</option></optgroup>
   </select>
       </div>
     </div>
@@ -861,6 +863,39 @@
     <p class="err" id="picErr" role="alert"></p>
     <div class="dlg-actions"><button class="btn danger" id="picRemove" type="button">Remove photo</button><button class="btn" id="picSave" type="button">Save</button></div>
   </div>
+</dialog>
+
+<!-- Theme Editor: color picker (custom theme, or Binary's own color) -->
+<dialog class="dlg ccd" id="ccDlg" aria-labelledby="ccT">
+  <form class="dlg-body" id="ccForm" novalidate>
+    <div class="dlg-top"><h2 id="ccT">Your color</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="cc-prev" id="ccPrev" aria-hidden="true"></div>
+    <div class="cc-which" id="ccWhich" role="group" aria-label="Which color to change"></div>
+    <div class="cc-sv" id="ccSV" role="slider" tabindex="0" aria-label="Strength and brightness. Use the arrow keys" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <input type="range" class="cc-hue" id="ccHue" min="0" max="359" step="1" aria-label="Hue">
+    <div class="cc-row"><label class="lbl" for="ccHex">Color code</label><input class="f" id="ccHex" maxlength="7" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="#1F2C5B"></div>
+    <div class="cc-quick" id="ccQuick" role="group" aria-label="Quick colors"></div>
+    <div class="seg" id="ccMode" role="group" aria-label="Light or dark"><button type="button" data-d="0">Light</button><button type="button" data-d="1">Dark</button></div>
+    <p class="hint left" id="ccNote"></p>
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="btn" id="ccAlt" hidden>Match my theme</button><button type="submit" class="btn" id="ccOk">Use this color</button></div>
+  </form>
+</dialog>
+<!-- Theme Editor: my picture -->
+<dialog class="dlg mid" id="bpDlg" aria-labelledby="bpT">
+  <form class="dlg-body" id="bpForm" novalidate>
+    <div class="dlg-top"><h2 id="bpT">My picture</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="bp-stage" id="bpStage"><img id="bpImg" alt="" draggable="false" hidden><div class="bp-box" id="bpBox" tabindex="0" role="group" aria-label="Crop area. Arrow keys move it, Shift and arrow keys resize it" hidden><b></b><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><i data-h="n"></i><i data-h="s"></i><i data-h="w"></i><i data-h="e"></i></div><p id="bpHint">Choose a picture, then crop it to the part you want</p></div>
+    <input type="file" id="bpFile" accept="image/*" hidden>
+    <div id="bpCtl" class="bp-ctl" hidden>
+      <div class="bp-f"><span class="lbl" id="bpShapeL">Crop shape</span><div class="chips" id="bpShape" role="group" aria-labelledby="bpShapeL"></div></div>
+      <div class="bp-f"><span class="lbl" id="bpFitL">Size on screen</span><div class="seg" id="bpFit" role="group" aria-labelledby="bpFitL"><button type="button" data-fit="fill">Fill the screen</button><button type="button" data-fit="whole">Show all of it</button></div></div>
+      <div class="bp-f"><label class="lbl" for="bpDim">Darken <output id="bpDimV"></output></label><input type="range" class="bp-dim" id="bpDim" min="0" max="70" step="5"></div>
+    </div>
+    <p class="hint left" id="bpNote"></p>
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions wrap"><button type="button" class="btn danger" id="bpDel" hidden>Remove</button><button type="button" class="btn" id="bpPick">Choose picture</button><button type="submit" class="btn" id="bpOk">Save</button></div>
+  </form>
 </dialog>
 
 <dialog class="dlg small2" id="pwDlg">

@@ -51,7 +51,7 @@ export function initFolders(api) {
   }
 
   // ---------- Theme of a folder: any app color theme (animated ones animate on the folder) ----------
-  const THEMES = () => [...$$('#themeSel option')].map(o => [o.value, o.textContent, o.parentElement.label]);
+  const THEMES = () => [...$$('#themeSel optgroup:not([data-my]) option')].map(o => [o.value, o.textContent, o.parentElement.label]);
   const thOk = t => THEMES().some(([v]) => v === t);
   const thCls = f => (f?.theme && f.theme !== 'app' && thOk(f.theme) ? ` fth-${f.theme}` : '');
   const typeB = f => (f?.type ? `<span class="pf-type">${esc(f.type)}</span>` : '');

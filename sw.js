@@ -1,8 +1,8 @@
 // Bukas service worker: versioned app shell (page + scripts served together from one cache), push notifications.
 // Bump VERSION on EVERY deploy: that is what ships the new page and scripts to installed apps.
-const VERSION = 'doo-v65';
-const SHELL = ['./', 'styles.css', 'boot.js', 'splash.js', 'app.js', 'store.js', 'auth.js', 'social.js', 'util.js', 'sidebar.js', 'clocks.js', 'plan.js', 'people.js', 'counters.js', 'quick.js', 'ics.js', 'push.js', 'tour.js', 'folders.js', 'love.js', 'finance.js', 'drag.js', 'minical.js', 'types.js', 'trips.js', 'inbox.js', 'search.js',
-  'firebase-config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'doo-v66';
+const SHELL = ['./', 'styles.css', 'boot.js', 'splash.js', 'app.js', 'store.js', 'auth.js', 'social.js', 'util.js', 'sidebar.js', 'clocks.js', 'plan.js', 'people.js', 'counters.js', 'quick.js', 'ics.js', 'push.js', 'tour.js', 'folders.js', 'love.js', 'finance.js', 'drag.js', 'minical.js', 'types.js', 'trips.js', 'inbox.js', 'search.js', 'colors.js', 'scenes.js', 'pic.js', 'look.js',
+  'firebase-config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/starry-night.webp'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

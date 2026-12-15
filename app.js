@@ -21,6 +21,10 @@ import {
  ask, classNow, spanAt, spanList, spanText, occKey, oneSpan } from './util.js';
 import { miniCal } from './minical.js';
 import { initTypes } from './types.js';
+import { themeOf, themeCss, themeName, lum, hexOf } from './colors.js';
+import { SCENES, startScene } from './scenes.js';
+import { pic } from './pic.js';
+import { initLook } from './look.js';
 
 // Constants
 const PLURAL = { Activity: 'activities', Homework: 'homework', Quiz: 'quizzes', Study: 'study sessions', Defence: 'defences', Personal: 'personal tasks' };
@@ -1877,11 +1881,50 @@ $('#unForm').addEventListener('submit', e => {
 const THEMES = [...$$('#themeSel option')].map(o => o.value), STYLES = [...$$('#styleSel option')].map(o => o.value);
 const ANIM = ['starry', 'sakura', 'waves', 'bamboo', 'christmas', 'hearts', 'kisses', 'sunny', 'rainy', 'moody'];
 const BGS = [...$$('#bgSel option')].map(o => o.value);
+// Custom color themes ("c-main-accent-l/d", see colors.js) get their CSS rule the first time they're shown; Binary's own color rides along
+// in its id ("binary-39ff88"). Both stay plain strings, so presets, clocks and the timer store and compare them like any other.
+const custSeen = new Set();
+function needTheme(t) {
+  if (!themeOf(t) || custSeen.has(t)) return; custSeen.add(t);
+  let el = $('#custCss'); if (!el) { el = document.createElement('style'); el.id = 'custCss'; document.head.append(el); }
+  el.append(themeCss(t));
+}
+const isTheme = t => THEMES.includes(t) || !!themeOf(t), bgBase = v => (/^binary-[0-9a-f]{6}$/.test(v || '') ? 'binary' : v), bgAcc = v => (bgBase(v) !== v ? '#' + v.slice(7) : '');
+const thTxt = t => $(`#themeSel option[value="${t}"]`)?.textContent || themeName(t), bgTxt = b => (bgAcc(b) ? 'Binary ' + bgAcc(b).toUpperCase() : optTxt('#bgSel', b));
+// Every custom color in use (on now, last made, in a preset or a clock) is listed in the menus, so a menu can always show it
+function syncOpts() {
+  const c = curLook(), saved = [...presets(), ...(store.prefs.clocks || [])].filter(Boolean), uniq = a => [...new Set(a.filter(Boolean))];
+  const put = (sel, ids, txt) => {
+    const el = $(sel), html = ids.map(v => `<option value="${v}">${esc(txt(v))}</option>`).join(''); let g = el.querySelector('optgroup[data-my]');
+    if ((g?.innerHTML || '') === html) return;
+    const v = el.value; if (!g) { g = document.createElement('optgroup'); g.dataset.my = ''; g.label = 'My colors'; el.prepend(g); }
+    if (html) g.innerHTML = html; else g.remove(); el.value = v;
+  };
+  const my = myThemes(); my.forEach(needTheme); put('#themeSel', my, themeName);
+  put('#bgSel', uniq([c.b, ...saved.map(p => p.b)]).filter(bgAcc), bgTxt);
+}
+function myThemes() { return [...new Set([document.documentElement.dataset.theme, store.prefs.mycol, load('doo.mycol', ''), ...presets().map(p => p.t), ...(store.prefs.clocks || []).map(p => p?.t)].filter(themeOf))]; }
+// The theme's colors as hex, for the canvas scenes
+function sceneColors() {
+  const cs = getComputedStyle(document.documentElement), v = k => hexOf(cssColor(cs.getPropertyValue(k)));
+  const C = { ink: v('--ink'), sheet: v('--sheet'), hdr: v('--hdr'), today: v('--today'), key: v('--k-sel'), pink: v('--ev-b'), green: v('--ev-h') };
+  C.dark = lum(C.ink) > .35; return C;
+}
 // Animated themes draw into a fixed layer behind the sections (seeded, so it looks the same on every open)
 function bgfx(t, host = $('main'), small = false) {
   host._fxStop?.(); host._fxStop = null; // a canvas background (dither, constellations) stops its loop
   const old = host.querySelector(':scope > .bgfx'); if (old) old.outerHTML = '';
+  const acc = bgAcc(t); t = bgBase(t);
   if (!BGS.includes(t) || t === 'none') return;
+  if (SCENES[t] || t === 'photo') { // drawn by scenes.js, or your own picture
+    const tile = small && !!host.closest('button'), q = pic.cur;
+    if (t === 'photo' && !q) return;
+    host.insertAdjacentHTML('afterbegin', `<div class="bgfx bgsc${small ? ' in' : ''} sc-${t}" aria-hidden="true">${t !== 'photo' ? (t === 'vangogh' && tile ? '' : '<canvas class="fxc"></canvas>')
+      : `${q.fit === 'whole' ? `<i class="ph-b" style="background-image:url(${q.url})"></i>` : ''}<i class="ph-p${q.fit === 'whole' ? ' whole' : ''}" style="background-image:url(${q.url})"></i><i class="ph-d" style="opacity:${q.dim}"></i>`}</div>`);
+    const cv = host.querySelector(':scope > .bgfx > canvas');
+    if (cv) { host._fxStop = startScene(t, cv, { ...sceneColors(), acc }, fxLoop, tile); if (!host._fxStop) cv.remove(); } // no WebGL: the still painting underneath shows
+    return;
+  }
   let s = 7; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
   const i = (cls, st, txt = '') => `<i class="${cls}" style="${st}">${txt}</i>`, P = n => (r() * n).toFixed(1);
   let h = '';
@@ -2018,21 +2061,31 @@ function starsFx(cv) {
   return () => { stop(); removeEventListener('resize', size); };
 }
 function setTheme(t) {
-  if (!THEMES.includes(t)) t = 'default';
-  document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('doo.theme', t); } catch {}
+  if (!isTheme(t)) t = 'default';
+  needTheme(t); document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('doo.theme', t); if (themeOf(t)) localStorage.setItem('doo.themecss', themeCss(t)); else localStorage.removeItem('doo.themecss'); } catch {} // boot.js paints with it before this script loads
+  syncOpts();
   $('#themeSel').value = t; drawPresets();
   setBg(document.documentElement.dataset.bg); // the background (and the full-screen timer's) takes the new theme's colors
   $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim();
 }
 // Background: its own menu; "none" leaves just the color theme. Animated color themes used to carry their animation, so that animation is their starting background
 function setBg(v) {
-  if (!BGS.includes(v)) v = 'none';
-  document.documentElement.dataset.bg = v;
+  if (!BGS.includes(bgBase(v))) v = 'none';
+  document.documentElement.dataset.bg = v; setTone(v);
   try { localStorage.setItem('doo.bg', v); } catch {}
+  syncOpts();
   $('#bgSel').value = v; drawPresets();
   bgfx(v);
   for (const fs of [$('#tmFs'), $('#ckFs')]) if (fs && !fs.hidden) bgfx(v, fs); // full-screen timer and clock carry the background too
+}
+// Backgrounds that paint the whole page themselves: data-scene makes see-through surfaces more solid, and data-tone (dark or light) says
+// which text color reads on the picture, for the few words that sit right on it (see "Text on a scene" in styles.css)
+function setTone(v) {
+  const r = document.documentElement.dataset, b = bgBase(v), q = b === 'photo' ? pic.cur : null, sc = SCENES[b]?.dark || b === 'koi' || q;
+  if (sc) r.scene = b; else delete r.scene;
+  if (SCENES[b]?.dark) r.tone = 'dark'; else if (q) r.tone = q.lum * (1 - q.dim) ** 2.2 < .26 ? 'dark' : 'light'; else delete r.tone;
+  if (r.tone && (r.tone === 'dark') !== sceneColors().dark) r.clash = ''; else delete r.clash; // a dark scene under a light theme, or the other way around
 }
 // Reduce motion: the device asks for calm, so backgrounds stay still unless the person chooses to play them anyway
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2069,10 +2122,10 @@ $('#themeSel').addEventListener('change', e => reveal(e.target, () => {
   if (ANIM.includes(t) && document.documentElement.dataset.bg === 'none') setBg(t);
 }));
 $('#bgSel').addEventListener('change', e => reveal(e.target, () => setBg(e.target.value)));
-$('#youTh').innerHTML = '<option value="">Card color: default</option>' + [...$$('#themeSel optgroup')].map(g => `<optgroup label="${esc(g.label)}">${[...g.children].map(o => `<option value="${o.value}">${esc(o.textContent)}</option>`).join('')}</optgroup>`).join('');
+$('#youTh').innerHTML = '<option value="">Card color: default</option>' + [...$$('#themeSel optgroup:not([data-my])')].map(g => `<optgroup label="${esc(g.label)}">${[...g.children].map(o => `<option value="${o.value}">${esc(o.textContent)}</option>`).join('')}</optgroup>`).join('');
 $('#youTh').addEventListener('change', e => api.patchMe({ card: e.target.value }).then(() => toast('Card color saved'), oops));
 // Style: the app's look (Original, Clean, Pixelated), picked separately from the color theme
-const FONTS = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600', brutal: 'Archivo:wght@500;600;700;800', industrial: 'JetBrains+Mono:wght@400;500;700' };
+const FONTS = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600', brutal: 'Archivo:wght@500;600;700;800', industrial: 'JetBrains+Mono:wght@400;500;700', clay: 'Nunito:wght@500;600;700;800', notebook: 'Patrick+Hand', terminal: 'IBM+Plex+Mono:wght@400;500;600', magazine: 'Newsreader:opsz,wght@6..72,400;6..72,500&family=Instrument+Sans:wght@400;500;600' };
 function loadFont(v) { // fonts load only when their style is picked (or its Theme Editor tile is shown)
   if (FONTS[v] && !$('#font-' + v)) document.head.insertAdjacentHTML('beforeend', `<link id="font-${v}" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${FONTS[v]}&display=swap">`);
 }
@@ -2112,18 +2165,19 @@ $('#styleSel').addEventListener('change', e => reveal(e.target, () => setStyle(e
 setStyle(document.documentElement.dataset.style);
 // Look presets: a saved style + color theme + background. They live in your synced prefs (users/{uid}/meta/prefs), so every device shares them.
 // The Preset dropdown (profile menu and the full-screen timer's Edit card) applies one, and ends with New / Edit or delete.
-const PRE_MAX = 12, RAD = { original: 10, clean: 8, pixel: 0, square: 3, fancy: 14, glass: 14, brutal: 8, industrial: 6 };
+const PRE_MAX = 12, RAD = { original: 10, clean: 8, pixel: 0, square: 3, fancy: 14, glass: 14, brutal: 8, industrial: 6, clay: 16, notebook: 5, terminal: 0, magazine: 0 };
 function presets() {
   const ps = store.prefs.looks ?? load('doo.presets', []); // older presets were saved on the device only
   return (Array.isArray(ps) ? ps : []).filter(p => p && p.n).slice(0, 12); // 12 = PRE_MAX (runs before the consts below exist)
 }
 function savePresets(ps) { store.setPrefs({ looks: ps.slice(0, PRE_MAX) }); try { localStorage.removeItem('doo.presets'); } catch {} drawPresets(); }
 function optTxt(sel, v) { return $(`${sel} option[value="${v}"]`)?.textContent || v; }
-function lookTxt(p) { return `${optTxt('#styleSel', p.s)} · ${optTxt('#themeSel', p.t)} · ${optTxt('#bgSel', p.b)}`; }
+function lookTxt(p) { return `${optTxt('#styleSel', p.s)} · ${thTxt(p.t)} · ${bgTxt(p.b)}`; }
 function curLook() { const r = document.documentElement.dataset; return { s: r.style, t: r.theme, b: r.bg }; }
 // A tiny picture of a preset in its own colors: header bar, page, a key and an accent; corners follow its style
-const swatch = (p, big) => `<span class="pre-sw${big ? ' big' : ''} fth-${esc(THEMES.includes(p.t) ? p.t : 'default')}" style="--swr:${RAD[p.s] ?? 10}px" aria-hidden="true"><i class="sw-h"></i><i class="sw-b"><i class="sw-k"></i><i class="sw-a"></i></i></span>`;
+const swatch = (p, big) => (needTheme(p.t), `<span class="pre-sw${big ? ' big' : ''} fth-${esc(isTheme(p.t) ? p.t : 'default')}" style="--swr:${RAD[p.s] ?? 10}px" aria-hidden="true"><i class="sw-h"></i><i class="sw-b"><i class="sw-k"></i><i class="sw-a"></i></i></span>`);
 function drawPresets() {
+  syncOpts();
   const ps = presets(), c = curLook(), on = ps.findIndex(p => p.s === c.s && p.t === c.t && p.b === c.b);
   const html = `<option value="">${on < 0 ? (ps.length ? 'Custom look (not saved)' : 'No presets yet') : 'Choose a preset'}</option>`
     + ps.map((p, i) => `<option value="${i}">${esc(p.n)}</option>`).join('')
@@ -2190,13 +2244,13 @@ $('#preSel').addEventListener('change', e => onPreSel(e.target));
 // Theme Editor: its own page. A card shows the look you have on; Style, Color and Background each get their own tab of
 // picture tiles, and a tap changes the whole app at once. Your Theme Presets sit above, with Save as preset.
 // (var, not let: setStyle and setTheme can reach drawLook while the app boots, before this code has run)
-var teOn = false, teTab = 's', teBuilt = {};
+var teOn = false, teTab = 's', teBuilt = {}, lookUi = null;
 try { teTab = localStorage.getItem('doo.tetab') || 's'; } catch {}
-const ST_D = { original: 'Rounded and friendly', clean: 'Flat and calm, serif titles', pixel: 'Square pixels, retro type', square: 'Crisp, nearly square corners', fancy: 'Soft, frosted and light', glass: 'Clear glass that bends light', brutal: 'Thick borders, hard shadows', industrial: 'Mono type, utility parts' };
+const ST_D = { original: 'Rounded and friendly', clean: 'Flat and calm, serif titles', pixel: 'Square pixels, retro type', square: 'Crisp, nearly square corners', fancy: 'Soft, frosted and light', glass: 'Clear glass that bends light', brutal: 'Thick borders, hard shadows', industrial: 'Mono type, utility parts', clay: 'Puffy, soft and squishy', notebook: 'Handwritten, on ruled paper', terminal: 'Thin lines and [ brackets ]', magazine: 'Big serif titles, fine lines' };
 const BG_ART = ['dither', 'constellations', 'clouds']; // drawn on a canvas the size of the screen: their tiles get a picture instead
 // the stand-in pictures: constellations get a few linked stars; dither and clouds are drawn in CSS from the theme's colors
 const teArt = v => `<div class="bgfx in te-art art-${v}" aria-hidden="true">${v === 'constellations' ? '<svg viewBox="0 0 120 70" preserveAspectRatio="xMidYMid slice"><g class="ln"><path d="M12 52 30 34 52 42 70 18 96 26 108 50M52 42 60 62M70 18 84 8"/></g><g class="st"><circle cx="12" cy="52" r="1.6"/><circle cx="30" cy="34" r="1.8"/><circle cx="52" cy="42" r="1.6"/><circle cx="70" cy="18" r="2"/><circle cx="96" cy="26" r="1.6"/><circle cx="108" cy="50" r="1.8"/><circle cx="60" cy="62" r="1.4"/><circle cx="84" cy="8" r="1.4"/></g></svg>' : v === 'clouds' ? '<i></i><i></i><i></i>' : ''}</div>`;
-const optGroups = sel => [...$$(sel + ' optgroup')].map(g => [g.label, [...g.children].map(o => [o.value, o.textContent])]);
+const optGroups = sel => [...$$(sel + ' optgroup:not([data-my])')].map(g => [g.label, [...g.children].map(o => [o.value, o.textContent])]);
 const teName = (b, d) => `<span class="te-n"><b>${esc(b)}</b>${d ? `<small>${esc(d)}</small>` : ''}</span>`;
 function teBuild(tab) {
   if (teBuilt[tab]) return; teBuilt[tab] = true;
@@ -2212,7 +2266,7 @@ function teBuild(tab) {
     const none = ['', [['none', 'None']]];
     $('#teBG').innerHTML = [none, ...optGroups('#bgSel')].map(([g, os]) => `${g ? `<h3 class="te-h">${esc(g)}</h3>` : ''}<div class="te-grid te-bg">${os.map(([v, n]) =>
       `<button type="button" class="plain te-t te-bt" data-tb="${v}" aria-pressed="false"><span class="te-bs" aria-hidden="true">${BG_ART.includes(v) ? teArt(v) : ''}</span>${teName(n)}</button>`).join('')}</div>`).join('');
-    $$('#teBG [data-tb]').forEach(b => { const v = b.dataset.tb; if (v !== 'none' && !BG_ART.includes(v)) bgfx(v, b.firstElementChild, true); });
+    $$('#teBG [data-tb]').forEach(b => { const v = b.dataset.tb; if (v !== 'none' && !SCENES[v] && v !== 'photo' && !BG_ART.includes(v)) bgfx(v, b.firstElementChild, true); });
   }
 }
 function drawTeCard(c) {
@@ -2221,12 +2275,13 @@ function drawTeCard(c) {
     + '<span class="mk-card"><span class="mk-t"><b>Study for the exam</b><small>Today · 3:00 PM</small></span><span class="mk-k">Done</span></span>'
     + '<span class="mk-card mk-2"><span class="mk-t"><b>Baguio weekend</b><small>Plans · Dec 26</small></span><i class="mk-dot"></i></span></div></div><div class="te-cap"></div>';
   const cv = card.firstChild;
-  if (cv.dataset.bg !== c.b) {
-    cv.dataset.bg = c.b;
+  const key = c.b + (SCENES[bgBase(c.b)] ? '|' + c.t : c.b === 'photo' ? '|' + pic.stamp() : ''); // scenes take the theme's colors when they start
+  if (cv.dataset.bg !== key) {
+    cv.dataset.bg = key;
     if (BG_ART.includes(c.b)) { bgfx('none', cv, true); cv.insertAdjacentHTML('afterbegin', teArt(c.b)); } else bgfx(c.b, cv, true);
   }
   card.lastChild.innerHTML = `<small class="te-k">${p ? 'Theme Preset' : 'Your look'}</small><b class="te-v">${esc(p ? p.n : ps.length ? 'Custom look (not saved)' : 'Custom look')}</b>`
-    + `<span class="te-chips"><span><small>Style</small> ${esc(optTxt('#styleSel', c.s))}</span><span><small>Color</small> ${esc(optTxt('#themeSel', c.t))}</span><span><small>Background</small> ${esc(optTxt('#bgSel', c.b))}</span></span>`;
+    + `<span class="te-chips"><span><small>Style</small> ${esc(optTxt('#styleSel', c.s))}</span><span><small>Color</small> ${esc(thTxt(c.t))}</span><span><small>Background</small> ${esc(bgTxt(c.b))}</span></span>`;
 }
 function drawTePre(c) {
   const ps = presets();
@@ -2253,8 +2308,26 @@ function drawLook() {
   teBuild(teTab);
   $$('#teSG [data-ts]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ts === c.s)));
   $$('#teCG [data-tc]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tc === c.t)));
-  $$('#teBG [data-tb]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tb === c.b)));
+  $$('#teBG [data-tb]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tb === bgBase(c.b) && (b.dataset.tb !== 'photo' || !!pic.cur))));
+  if (teTab === 'c') drawMyCol(c);
+  if (teTab === 'b') drawSceneTiles(c);
   teScale();
+  if (teTab === 'b') lookUi?.options(c);
+}
+// Your own colors: a tile to make one, then every custom color you have
+function drawMyCol(c) {
+  const my = myThemes(), html = `<button type="button" class="plain te-t te-ct" data-tnew><span class="te-new" aria-hidden="true"><i></i></span>${teName('Pick a color', 'Make your own')}</button>`
+    + my.map(v => `<button type="button" class="plain te-t te-ct" data-tc="${v}" aria-pressed="${v === c.t}">${swatch({ s: 'original', t: v }, true)}${teName(themeName(v).replace('Custom ', ''), v === c.t ? 'Tap to edit' : 'Custom')}</button>`).join('');
+  if ($('#teMine').dataset.k !== my + c.t) { $('#teMine').dataset.k = my + c.t; $('#teMine').innerHTML = html; }
+}
+// Scene tiles are one still frame each, in your theme's colors (they play while you point at them); redrawn when the theme changes
+function drawSceneTiles(c) {
+  const bin = bgBase(c.b) === 'binary' ? c.b : load('doo.binc', 'binary');
+  $$('#teBG [data-tb]').forEach(b => {
+    const v = b.dataset.tb, host = b.firstElementChild, k = v === 'binary' ? bin + c.t : v === 'photo' ? 'p' + pic.stamp() : c.t; if (!(SCENES[v] || v === 'photo') || host.dataset.k === k) return;
+    host.dataset.k = k; bgfx(v === 'binary' ? bin : v, host, true);
+    if (v === 'photo') host.classList.toggle('te-add', !pic.cur);
+  });
 }
 function teSetTab(t, focus) {
   teTab = t; try { localStorage.setItem('doo.tetab', t); } catch {}
@@ -2267,10 +2340,13 @@ $('.te-tabs').addEventListener('keydown', e => {
   e.preventDefault(); teSetTab(order[(j + 3) % 3], true);
 });
 $('#look').addEventListener('click', e => {
-  const b = e.target.closest('[data-ts], [data-tc], [data-tb], [data-tp], [data-tman]'); if (!b) return;
+  const b = e.target.closest('[data-ts], [data-tc], [data-tb], [data-tp], [data-tman], [data-tnew]'); if (!b) return;
+  if ('tnew' in b.dataset) return lookUi.color(null);
   if ('tman' in b.dataset) return openPresets();
   if (b.dataset.tp) { const p = presets()[+b.dataset.tp]; if (p && b.getAttribute('aria-pressed') !== 'true') applyPreset(p, b); return; }
-  if (b.getAttribute('aria-pressed') === 'true') return;
+  if (b.getAttribute('aria-pressed') === 'true') { if (themeOf(b.dataset.tc)) lookUi.color(b.dataset.tc); return; }
+  if (b.dataset.tb === 'photo' && !pic.cur) return lookUi.photo();
+  if (b.dataset.tb === 'binary') return reveal(b, () => setBg(load('doo.binc', 'binary')));
   if (b.dataset.ts) reveal(b, () => setStyle(b.dataset.ts));
   else if (b.dataset.tc) reveal(b, () => { const t = b.dataset.tc; setTheme(t); if (ANIM.includes(t) && document.documentElement.dataset.bg === 'none') setBg(t); });
   else reveal(b, () => setBg(b.dataset.tb));
@@ -2472,6 +2548,8 @@ srch = initSearch(api, {
   ],
 });
 api.search = srch;
+lookUi = initLook(api, { reveal, setTheme, setBg, bgBase, bgAcc, curLook });
+pic.onchange(() => { if (document.documentElement.dataset.bg === 'photo') setBg('photo'); drawLook(); }); // it arrived, changed or was removed (maybe on another device)
 
 // Boot
 { let b = null; try { b = localStorage.getItem('doo.bg'); } catch {} document.documentElement.dataset.bg = b ?? (ANIM.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'none'); } // (boot.js gives a first visit the Dither background)
@@ -2485,6 +2563,7 @@ store.subscribe(ts => {
   autoArchive(ts);
   render(); if (S.det && detDlg.open) renderDet();
   drawPresets(); // presets sync with your prefs
+  pic.sync();
 });
 social.subscribe(st => {
   S.soc = st;
