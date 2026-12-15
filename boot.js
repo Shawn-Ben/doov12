@@ -9,8 +9,10 @@ var lx=L.getItem('doo.lux');if(lx!=='dark'&&lx!=='light'){lx=/^(dark|night|starr
 if(t==='dark')t='default';else if(/^c-.*-d$/.test(t))t=t.slice(0,-1)+'l';
 d.dataset.theme=t;d.dataset.style=st;
 var cc=L.getItem('doo.themecss');if(cc){var cs=document.createElement('style');cs.id='custBoot';cs.textContent=cc;document.head.appendChild(cs)} // a custom color, or a color's other version
-var fo={pixel:'Pixelify+Sans:wght@500',fancy:'Outfit:wght@300;400;500;600',brutal:'Archivo:wght@500;600;700;800',industrial:'JetBrains+Mono:wght@400;500;700',clay:'Nunito:wght@500;600;700;800',notebook:'Patrick+Hand',terminal:'IBM+Plex+Mono:wght@400;500;600',magazine:'Newsreader:opsz,wght@6..72,400;6..72,500&family=Instrument+Sans:wght@400;500;600'}[st];
-if(fo&&!document.getElementById('font-'+st)){var k=document.createElement('link');k.id='font-'+st;k.rel='stylesheet';k.href='https://fonts.googleapis.com/css2?family='+fo+'&display=swap';document.head.appendChild(k)}}catch(e){}
+// The style's own font, and the one picked by hand (doo.font) if there is one
+var ft=L.getItem('doo.font')||'';if(ft)d.dataset.font=ft;
+var fo={pixel:'Pixelify+Sans:wght@500',fancy:'Outfit:wght@300;400;500;600',brutal:'Archivo:wght@500;600;700;800',industrial:'JetBrains+Mono:wght@400;500;700',clay:'Nunito:wght@500;600;700;800',notebook:'Patrick+Hand',terminal:'IBM+Plex+Mono:wght@400;500;600',magazine:'Newsreader:opsz,wght@6..72,400;6..72,500&family=Instrument+Sans:wght@400;500;600',robotic:'Chakra+Petch:wght@500;600;700',futuristic:'Michroma&family=Exo+2:wght@400;500;600;700',neon:'Tilt+Neon&family=Quicksand:wght@500;600;700',gothic:'Pirata+One&family=EB+Garamond:wght@500;600;700',manga:'Bangers&family=Comic+Neue:wght@700'};
+[st,ft].forEach(function(f){if(!fo[f]||document.getElementById('font-'+f))return;var k=document.createElement('link');k.id='font-'+f;k.rel='stylesheet';k.href='https://fonts.googleapis.com/css2?family='+fo[f]+'&display=swap';document.head.appendChild(k)})}catch(e){}
 (function () { // Self-heal: right after an update, an old offline copy can mix old scripts with the new page. If the app fails to start, reload once on the new version.
   var failed = false, sw = navigator.serviceWorker;
   addEventListener('error', function (e) { if (e.filename && e.filename.indexOf(location.origin) === 0) failed = true; });

@@ -2,7 +2,7 @@
 import { $, $$, esc, ask } from './util.js';
 import { store } from './store.js';
 import { pic } from './pic.js';
-import { HEX6, toHsv, fromHsv, toHsl, hsl, themeId, themeOf, palette } from './colors.js';
+import { HEX6, toHsv, fromHsv, toHsl, hsl, themeId, themeOf, palette, GOTH, isGoth } from './colors.js';
 
 export function initLook(api, { reveal, setTheme, setBg, bgBase, bgAcc, curLook }) {
   const { show, close, toast, busy } = api, keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -10,23 +10,24 @@ export function initLook(api, { reveal, setTheme, setBg, bgBase, bgAcc, curLook 
 
   // ---------- Color picker ----------
   const dlg = $('#ccDlg'), sv = $('#ccSV'), hue = $('#ccHue'), hex = $('#ccHex'), cerr = $('#ccForm .err');
-  const QUICK = ['#1f2c5b', '#0f766e', '#2f6b3a', '#8a2f4f', '#7a3fb0', '#c2410c', '#e8b931', '#f28db8', '#7cc7f0', '#3a3a44'], BQ = ['#33ff66', '#3bd1ff', '#ff4d6d', '#ffb000', '#c084fc', '#ffffff'];
-  let c = { m: '#1f2c5b', a: '#daa06d', d: false }, on = 'm', bin = false, hsv = [0, 0, 0];
+  const QUICK = ['#1f2c5b', '#0f766e', '#2f6b3a', '#8a2f4f', '#7a3fb0', '#c2410c', '#e8b931', '#f28db8', '#7cc7f0', '#3a3a44'], GQ = ['#c1121f', '#8b1e3f', '#8f5bd6', '#3d5af1', '#1fa37a', '#c9a24a', '#e0e0e6', '#ff4fa3'], BQ = ['#33ff66', '#3bd1ff', '#ff4d6d', '#ffb000', '#c084fc', '#ffffff'];
+  let c = { m: '#1f2c5b', a: '#daa06d', d: false }, on = 'm', bin = false, goth = false, hsv = [0, 0, 0];
   const val = () => (bin ? c.b : c[on]), NAMES = { m: 'Main color', a: 'Accent color' };
   function openColor(id, binary = false) {
     const cs = getComputedStyle(document.documentElement), from = k => cs.getPropertyValue(k).trim();
-    bin = binary; on = 'm'; cerr.textContent = '';
+    bin = binary; goth = !bin && (id === 'gothic' || isGoth(id)); on = goth ? 'a' : 'm'; cerr.textContent = '';
     if (bin) c = { b: bgAcc(id) || (HEX6.test(from('--today')) ? from('--today') : '#33ff66') };
+    else if (goth) c = { ...(themeOf(id) || themeOf(store.prefs.mygoth) || { a: '#c1121f' }), m: GOTH };
     else c = themeOf(id) || themeOf(store.prefs.mycol) || { m: '#1f6f8b', a: '#f2a65a' };
-    $('#ccT').textContent = bin ? 'Binary color' : 'Your color'; $('#ccWhich').hidden = bin; $('#ccAlt').hidden = !bin;
-    $('#ccQuick').innerHTML = (bin ? BQ : QUICK).map(q => `<button type="button" class="plain cc-q" data-q="${q}" style="--q:${q}" aria-label="${q.toUpperCase()}"></button>`).join('');
+    $('#ccT').textContent = bin ? 'Binary color' : goth ? 'Custom Gothic' : 'Your color'; $('#ccWhich').hidden = bin || goth; $('#ccAlt').hidden = !bin;
+    $('#ccQuick').innerHTML = (bin ? BQ : goth ? GQ : QUICK).map(q => `<button type="button" class="plain cc-q" data-q="${q}" style="--q:${q}" aria-label="${q.toUpperCase()}"></button>`).join('');
     hsv = toHsv(val()); draw(); show(dlg); if (!coarse()) sv.focus();
   }
   function draw(typing) {
     const v = val(); sv.style.setProperty('--h', hsv[0]); sv.style.setProperty('--c', v); sv.firstElementChild.style.cssText = `left:${hsv[1] * 100}%;top:${(1 - hsv[2]) * 100}%`;
     sv.setAttribute('aria-valuenow', Math.round(hsv[2] * 100)); sv.setAttribute('aria-valuetext', `${v.toUpperCase()}, strength ${Math.round(hsv[1] * 100)}%, brightness ${Math.round(hsv[2] * 100)}%`);
     hue.value = Math.round(hsv[0]); if (!typing) hex.value = v.toUpperCase();
-    $('#ccNote').textContent = bin ? 'This is the color at the top. It shifts as the text falls.' : 'Text, borders and buttons are worked out from your two colors, and adjusted so they stay easy to read, in light and in dark.';
+    $('#ccNote').textContent = bin ? 'This is the color at the top. It shifts as the text falls.' : goth ? 'Black, white and gray stay. Pick the one color that stands out; it’s adjusted so it stays easy to read, in light and in dark.' : 'Text, borders and buttons are worked out from your two colors, and adjusted so they stay easy to read, in light and in dark.';
     const pv = $('#ccPrev');
     if (bin) {
       const [h, s, l] = toHsl(v), t = i => (s < .08 ? hsl(h, 0, .7 - i * .09) : hsl(h + i * 24, Math.max(.7, s), clamp(l, .56, .74)));
@@ -54,7 +55,7 @@ export function initLook(api, { reveal, setTheme, setBg, bgBase, bgAcc, curLook 
   $('#ccForm').addEventListener('submit', e => {
     e.preventDefault(); const v = hex.value.trim().replace(/^#?/, '#'); if (!HEX6.test(v)) return (cerr.textContent = 'That isn’t a color code. Use 6 letters or numbers, like #1F2C5B.');
     if (bin) return setBin('binary-' + c.b.slice(1));
-    const id = themeId({ ...c, d: false }); keep('doo.mycol', id); if (store.prefs.mycol !== id) store.setPrefs({ mycol: id });
+    const id = themeId({ ...c, d: false }); const k = goth ? 'mygoth' : 'mycol'; keep('doo.' + k, id); if (store.prefs[k] !== id) store.setPrefs({ [k]: id });
     done(() => setTheme(id)); toast('Your color is on. Save it as a preset to keep it.');
   });
 

@@ -115,6 +115,8 @@
   <div class="stbox" id="stBox"></div>
   <label class="lbl" for="preSel">Theme Preset</label>
   <select class="f thsel" id="preSel"></select>
+  <label class="lbl" for="fontSel">Font</label>
+  <select class="f thsel" id="fontSel"><option value="">Match my style</option><option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="fancy">Fancy</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option><option value="clay">Clay</option><option value="notebook">Paper notebook</option><option value="terminal">Terminal</option><option value="magazine">Magazine</option><option value="robotic">Robotic</option><option value="futuristic">Futuristic</option><option value="neon">Neon Lights</option><option value="gothic">Gothic</option><option value="manga">Manga</option></select>
   <button class="mi" data-act="look" role="menuitem"><svg aria-hidden="true"><use href="#i-brush"/></svg>Theme Editor</button>
   <button class="mi" data-act="types" role="menuitem"><svg aria-hidden="true"><use href="#i-list"/></svg>Task types</button>
   <button class="mi" data-act="full" role="menuitem" id="miFull" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
@@ -323,10 +325,12 @@
       </div>
       <div class="te-tabs" role="tablist" aria-label="What to change">
         <button type="button" class="plain te-tab" role="tab" id="teTabS" data-tab="s" aria-controls="teS">Style</button>
+        <button type="button" class="plain te-tab" role="tab" id="teTabF" data-tab="f" aria-controls="teF">Font</button>
         <button type="button" class="plain te-tab" role="tab" id="teTabC" data-tab="c" aria-controls="teC">Color</button>
         <button type="button" class="plain te-tab" role="tab" id="teTabB" data-tab="b" aria-controls="teB">Background</button>
       </div>
       <div class="te-panel" role="tabpanel" id="teS" aria-labelledby="teTabS"><p class="te-sub">How everything is built: corners, borders, type and depth.</p><div class="te-grid te-sg" id="teSG"></div></div>
+      <div class="te-panel" role="tabpanel" id="teF" aria-labelledby="teTabF" hidden><p class="te-sub">The type used in the whole app. Each one is named after the style it comes from, and works with any style. Square and Glass use the Original font.</p><div class="te-grid te-sg" id="teFG"></div></div>
       <div class="te-panel" role="tabpanel" id="teC" aria-labelledby="teTabC" hidden><p class="te-sub">The colors of the top bar, the page, keys and highlights. Each one has a light and a dark version. <button type="button" class="plain lnk" data-luxb="txt"></button></p><h3 class="te-h">My colors</h3><div class="te-grid te-cg" id="teMine"></div><div id="teCG"></div></div>
       <div class="te-panel" role="tabpanel" id="teB" aria-labelledby="teTabB" hidden><p class="te-sub">What plays behind your pages. Most take their colors from your color theme.</p>
     <p class="hint left" id="bgMo" hidden><span id="bgMoT"></span> <button type="button" class="plain lnk" id="bgMoBtn"></button></p>
@@ -334,12 +338,13 @@
       <div class="te-src" hidden>
   <label class="lbl" for="styleSel">Style</label>
   <select class="f thsel" id="styleSel">
-    <option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="square">Square</option><option value="fancy">Fancy</option><option value="glass">Glass</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option><option value="clay">Clay</option><option value="notebook">Paper notebook</option><option value="terminal">Terminal</option><option value="magazine">Magazine</option>
+    <option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="square">Square</option><option value="fancy">Fancy</option><option value="glass">Glass</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option><option value="clay">Clay</option><option value="notebook">Paper notebook</option><option value="terminal">Terminal</option><option value="magazine">Magazine</option><option value="robotic">Robotic</option><option value="futuristic">Futuristic</option><option value="neon">Neon Lights</option><option value="gothic">Gothic</option><option value="manga">Manga</option>
   </select>
   <label class="lbl" for="themeSel">Color theme</label>
   <select class="f thsel" id="themeSel">
     <optgroup label="Classic"><option value="default">Default</option><option value="light">Cream</option></optgroup>
     <optgroup label="Colors"><option value="pink">Pink</option><option value="green">Green</option><option value="purple">Purple</option><option value="gray">Gray</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="night">Night</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option></optgroup>
+    <optgroup label="Gothic and ink"><option value="gothic">Gothic</option><option value="cherry">Cherry Red</option><option value="manga">Manga</option></optgroup>
     <optgroup label="Scenes"><option value="starry">Twinkle stars</option><option value="sakura">Sakura</option><option value="waves">Waves</option><option value="bamboo">Bamboo</option><option value="christmas">Christmas</option><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody</option></optgroup>
     <optgroup label="Retro"><option value="retro">Retro arcade</option></optgroup>
   </select>
@@ -349,8 +354,8 @@
     <optgroup label="My own"><option value="photo">My picture</option></optgroup>
     <optgroup label="Still"><option value="grid">Grid</option><option value="graph">Graph paper</option><option value="dots">Dot grid</option><option value="checker">Checkerboard</option><option value="grain">Paper grain</option></optgroup>
     <optgroup label="Glow"><option value="rays">Light rays</option><option value="aurora">Aurora</option><option value="dither">Dither</option><option value="lava">Lava lamp</option><option value="fireflies">Fireflies</option><option value="constellations">Constellations</option><option value="binary">Binary</option><option value="jelly">Glowing jellyfish</option><option value="galaxy">Galaxy</option><option value="synth">Synthwave grid</option></optgroup>
-    <optgroup label="Weather and nature"><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody fog</option><option value="clouds">Drifting clouds</option><option value="vangogh">Starry night</option><option value="starry">Twinkle stars</option><option value="waves">Water waves</option><option value="bamboo">Bamboo swaying</option><option value="sakura">Sakura petal falls</option><option value="leaves">Falling leaves</option><option value="christmas">Christmas snow</option><option value="koi">Koi pond</option><option value="rainglass">Rain on window</option></optgroup>
-    <optgroup label="City and celebrations"><option value="city">Night city</option><option value="xmas">Christmas lights</option><option value="lanterns">Sky lanterns</option><option value="fireworks">Fireworks</option></optgroup>
+    <optgroup label="Weather and nature"><option value="sunny">Sunny</option><option value="rainy">Rainy</option><option value="moody">Moody fog</option><option value="clouds">Drifting clouds</option><option value="vangogh">Starry night</option><option value="starry">Twinkle stars</option><option value="waves">Water waves</option><option value="bamboo">Bamboo swaying</option><option value="sakura">Sakura petal falls</option><option value="leaves">Falling leaves</option><option value="darkwood">Dark Forest</option><option value="greenwood">Green Forest</option><option value="christmas">Christmas snow</option><option value="koi">Koi pond</option><option value="rainglass">Rain on window</option></optgroup>
+    <optgroup label="City and celebrations"><option value="city">Night city</option><option value="slums">The slums</option><option value="skulls">Gothic skulls</option><option value="xmas">Christmas lights</option><option value="lanterns">Sky lanterns</option><option value="fireworks">Fireworks</option></optgroup>
     <optgroup label="Fun"><option value="hearts">Hearts</option><option value="kisses">Kisses</option><option value="confetti">Confetti</option><option value="planes">Paper planes</option></optgroup>
   </select>
       </div>
@@ -979,6 +984,7 @@
     <label class="lbl" for="preName">Name</label>
     <input class="f" id="preName" name="pname" placeholder="Like Study night" maxlength="24" autocomplete="off">
     <label class="lbl" for="preSt">Style</label><select class="f thsel" id="preSt"></select>
+    <label class="lbl" for="preFt">Font</label><select class="f thsel" id="preFt"></select>
     <label class="lbl" for="preTh">Color theme</label><select class="f thsel" id="preTh"></select>
     <label class="lbl" for="preBg">Background</label><select class="f thsel" id="preBg"></select>
     <p class="err" role="alert"></p>

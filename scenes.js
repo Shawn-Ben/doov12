@@ -5,11 +5,13 @@
 // C holds the theme's colors as hex: ink, sheet, hdr, today, key, pink, green, plus dark (is the theme dark?) and acc (Binary's own color).
 import { mixHex as mix, rgbOf, toHsl, hsl, fit } from './colors.js';
 import { painting } from './starry.js';
+import { wild, prep } from './wilds.js'; // Aurora, The slums, Dark Forest, Green Forest, Gothic skulls
 
 // dark: the scene paints its own night behind the page, whatever the theme is. The rest draw on the theme's own page color.
 export const SCENES = {
   binary: { dark: true, fps: 18 }, jelly: { dark: true, fps: 30 }, galaxy: { dark: true, fps: 24 }, city: { dark: true, fps: 20 },
   lanterns: { dark: true, fps: 30 }, rainglass: { dark: true, fps: 30 }, synth: { dark: true, fps: 30 }, vangogh: { dark: true, fps: 30 },
+  aurora: { dark: true, fps: 24 }, slums: { dark: true, fps: 24 }, darkwood: { dark: true, fps: 24 }, greenwood: { dark: true, fps: 24 }, skulls: { dark: true, fps: 24 },
   xmas: { fps: 20 }, fireworks: { fps: 30 }, koi: { fps: 30 }, planes: { fps: 30 },
 };
 const TAU = Math.PI * 2, { sin, cos, floor, min, max, abs, PI } = Math;
@@ -358,17 +360,19 @@ const make = {
   },
 };
 
+Object.assign(make, wild({ rng, hash, rgba, ease, mod, canvas, glow, stamp, vgrad, dot, line, mix, starfield, twinkle, DPR }));
+
 // Start a scene in a canvas. loop(draw, fps) is the app's shared loop. Tiles pass hover: true: one still frame that plays only while it's pointed at.
 export function startScene(id, cv, C, loop, hover = false) {
   if (id === 'vangogh') return painting(cv, loop, SCENES.vangogh.fps); // its own file: starry.js
-  const g = cv.getContext('2d'), t0 = performance.now() / 1000; let W = 0, H = 0, f = null, t = 40, stop = null, off = false;
+  const g = cv.getContext('2d'), t0 = performance.now() / 1000; let W = 0, H = 0, f = null, t = 40, stop = null, off = false, gone = false;
   const draw = now => { if (off) return; t = 40 + (now ? now / 1000 - t0 : 0); f?.(g, t); };
   const size = () => {
     const w = cv.clientWidth, h = cv.clientHeight; off = !w || !h; if (off || (w === W && h === H)) return; // hidden: wait until there is room
     W = w; H = h; const k = min(hover ? 1 : 1.75, DPR()); cv.width = Math.round(W * k); cv.height = Math.round(H * k); g.setTransform(k, 0, 0, k, 0, 0); f = make[id](W, H, C); f(g, t);
   };
-  size(); const ro = new ResizeObserver(size); ro.observe(cv);
+  const ro = new ResizeObserver(size), go = () => { if (!gone) { size(); ro.observe(cv); } }, wait = prep(id); if (wait) wait.then(go); else go();
   const play = () => { stop ??= loop(draw, SCENES[id].fps); }, rest = () => { stop?.(); stop = null; }, b = hover && cv.closest('button');
   if (hover) { b?.addEventListener('pointerenter', play); b?.addEventListener('pointerleave', rest); } else play();
-  return () => { rest(); ro.disconnect(); b?.removeEventListener?.('pointerenter', play); b?.removeEventListener?.('pointerleave', rest); };
+  return () => { gone = true; rest(); ro.disconnect(); b?.removeEventListener?.('pointerenter', play); b?.removeEventListener?.('pointerleave', rest); };
 }

@@ -31,14 +31,18 @@ const onInk = bg => (ratio('#ffffff', bg) >= 4.5 ? '#ffffff' : '#0a0a0a');
 
 export const themeId = ({ m, a, d }) => `c-${m.slice(1)}-${a.slice(1)}-${d ? 'd' : 'l'}`.toLowerCase();
 export function themeOf(id) { const x = /^c-([0-9a-f]{6})-([0-9a-f]{6})-([dl])$/.exec(id || ''); return x && { m: '#' + x[1], a: '#' + x[2], d: x[3] === 'd' }; }
-export const themeName = id => { const c = themeOf(id); return c ? `Custom ${c.m.toUpperCase()}` : id; };
+export const themeName = id => { const c = themeOf(id); return c ? (c.m === GOTH ? `Gothic ${c.a.toUpperCase()}` : `Custom ${c.m.toUpperCase()}`) : id; };
 // Light and dark are one switch for the whole app (data-lux on the page), so a color theme is only a color. Older saves carry a mode: the theme
 // once called Dark is Default's dark version, and a custom color's id may end in -d. normT() drops that.
 export const normT = t => (t === 'dark' ? 'default' : themeOf(t)?.d ? t.slice(0, -1) + 'l' : t);
 // Every built-in color is drawn by hand for one mode. Its other version is worked out from these two colors (main, accent).
 const DARK = { light: '5c4508 f5c94a', pink: '5d1d38 f490b8', green: '23573d 8fd68a', purple: '3b2259 b48cff', gray: '383c42 a9bdd6', sunset: '8a2f52 ffa25e', ocean: '123f66 5cc8e8', brutal: '191919 ffd21f', industrial: '1d1b1a e86a3c',
-  sakura: '6b2a3c f58fb0', waves: '17505f 5abee2', bamboo: '2f5a2a 8fd07a', christmas: '63171e e8bf5a', hearts: '6b1f3c ff6f95', kisses: '611a26 ff8fa3', sunny: '6b3d08 ffb938', rainy: '2f3c4c 7fc0e8', moody: '2a2e36 8fa6d8' };
-const LIGHT = { night: '5b35b0 8a55f0', starry: '2a3a8c e0a83a', retro: '2b2d7a e0384b' };
+  sakura: '6b2a3c f58fb0', waves: '17505f 5abee2', bamboo: '2f5a2a 8fd07a', christmas: '63171e e8bf5a', hearts: '6b1f3c ff6f95', kisses: '611a26 ff8fa3', sunny: '6b3d08 ffb938', rainy: '2f3c4c 7fc0e8', moody: '2a2e36 8fa6d8', gothic: '222226 c9c9d2', cherry: '5e0a18 ff4d67', manga: '161616 ff4655' };
+const LIGHT = { night: '5b35b0 8a55f0', starry: '2a3a8c e0a83a', retro: '2b2d7a e0384b', gothic: '1a1a1e 5b5b66', cherry: '8a0f24 cf1736', manga: '121212 d0021b' };
+// Custom Gothic: a custom color whose main is this black; only its accent is picked
+export const GOTH = '#17171a', isGoth = id => themeOf(id)?.m === GOTH;
+// Manga on paper: whiter than a worked-out gray
+const TWEAK = { 'manga-light': { sheet: '#fbfaf6', 'sheet-g': '#fbfaf6', 'panel-g': '#ffffff', field: '#efeee9', 'lo-g': 'linear-gradient(160deg,#ffffff 0%,#f1f0eb 100%)', 'lo-edge': '#c9c8c2', 'k-top': '#ffffff', 'k-bg': '#f1f0eb', 'k-text': '#141414' } };
 // The worked-out version a theme uses in this mode, or null when its own hand-made one fits
 export function altOf(t, dark) {
   const c = themeOf(t); if (c) return { ...c, d: dark };
@@ -105,5 +109,5 @@ export function palette({ m, a, d }) {
   v['today-ink'] = onInk(v.today);
   return v;
 }
-const rule = (id, c, lux) => `:root[data-theme="${id}"][data-lux=${lux}],:root[data-lux=${lux}] .fth-${id}{${Object.entries(palette(c)).map(([k, x]) => (k === 'color-scheme' ? `${k}:${x}` : `--${k}:${x}`)).join(';')}}`;
+const rule = (id, c, lux) => `:root[data-theme="${id}"][data-lux=${lux}],:root[data-lux=${lux}] .fth-${id}{${Object.entries({ ...palette(c), ...TWEAK[id + '-' + lux] }).map(([k, x]) => (k === 'color-scheme' ? `${k}:${x}` : `--${k}:${x}`)).join(';')}}`;
 export const themeCss = id => [false, true].map(d => { const c = altOf(id, d); return c ? rule(id, c, d ? 'dark' : 'light') : ''; }).join('');

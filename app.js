@@ -21,7 +21,7 @@ import {
  ask, classNow, spanAt, spanList, spanText, occKey, oneSpan } from './util.js';
 import { miniCal } from './minical.js';
 import { initTypes } from './types.js';
-import { themeOf, themeCss, themeName, normT, altOf, lum, hexOf } from './colors.js';
+import { themeOf, themeCss, themeName, normT, altOf, lum, hexOf, isGoth } from './colors.js';
 import { SCENES, startScene } from './scenes.js';
 import { pic } from './pic.js';
 import { initLook } from './look.js';
@@ -1922,7 +1922,7 @@ function syncOpts() {
   const my = myThemes(); my.forEach(needTheme); put('#themeSel', my, themeName);
   put('#bgSel', uniq([c.b, ...saved.map(p => p.b)]).filter(bgAcc), bgTxt);
 }
-function myThemes() { return [...new Set([document.documentElement.dataset.theme, store.prefs.mycol, load('doo.mycol', ''), ...presets().map(p => p.t), ...(store.prefs.clocks || []).map(p => p?.t)].filter(themeOf).map(normT))]; }
+function myThemes() { return [...new Set([document.documentElement.dataset.theme, store.prefs.mycol, load('doo.mycol', ''), store.prefs.mygoth, load('doo.mygoth', ''), ...presets().map(p => p.t), ...(store.prefs.clocks || []).map(p => p?.t)].filter(themeOf).map(normT))]; }
 // The theme's colors as hex, for the canvas scenes
 function sceneColors() {
   const cs = getComputedStyle(document.documentElement), v = k => hexOf(cssColor(cs.getPropertyValue(k)));
@@ -1967,7 +1967,6 @@ function bgfx(t, host = $('main'), small = false) {
   // Backgrounds added later: colored from the current theme, so they fit any color theme
   const pal = ['--today', '--k-sel', '--ev-b', '--ev-h'];
   if (t === 'rays') for (let k = 0; k < 7; k++) h += i('ray', `left:${(-6 + k * 16 + r() * 6).toFixed(1)}%;--w:${(9 + r() * 14).toFixed(0)}vw;--a:${(-22 + k * 7 + r() * 5).toFixed(1)}deg;--t:${(7 + r() * 6).toFixed(1)}s;--d:-${P(9)}s;--o:${(.35 + r() * .35).toFixed(2)}`);
-  if (t === 'aurora') for (let k = 0; k < 3; k++) h += i('aur', `--c:var(${pal[k]});top:${4 + k * 13}%;--t:${16 + k * 6}s;--d:-${k * 5}s`);
   if (t === 'fireflies') for (let k = 0; k < 22; k++) h += i('ffly', `left:${P(100)}%;top:${P(100)}%;--s:${(3 + r() * 3).toFixed(1)}px;--t:${(7 + r() * 7).toFixed(1)}s;--b:${(2 + r() * 3).toFixed(1)}s;--d:-${P(12)}s;--x:${(r() * 120 - 60).toFixed(0)}px;--y:${(r() * 120 - 60).toFixed(0)}px`);
   if (t === 'clouds') h += '<canvas class="fxc sky"></canvas>'; // a WebGL sky (cloudFx); the drawn clouds below are the fallback
   if (t === 'clouds') for (let k = 0; k < 6; k++) h += i('cloud', `top:${(3 + r() * 62).toFixed(1)}%;--w:${(150 + r() * 200).toFixed(0)}px;--t:${(70 + r() * 60).toFixed(0)}s;--d:-${P(130)}s;--o:${(.45 + r() * .35).toFixed(2)}`);
@@ -2155,10 +2154,19 @@ $('#bgSel').addEventListener('change', e => reveal(e.target, () => setBg(e.targe
 $('#youTh').innerHTML = '<option value="">Card color: default</option>' + [...$$('#themeSel optgroup:not([data-my])')].map(g => `<optgroup label="${esc(g.label)}">${[...g.children].map(o => `<option value="${o.value}">${esc(o.textContent)}</option>`).join('')}</optgroup>`).join('');
 $('#youTh').addEventListener('change', e => api.patchMe({ card: e.target.value }).then(() => toast('Card color saved'), oops));
 // Style: the app's look (Original, Clean, Pixelated), picked separately from the color theme
-const FONTS = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600', brutal: 'Archivo:wght@500;600;700;800', industrial: 'JetBrains+Mono:wght@400;500;700', clay: 'Nunito:wght@500;600;700;800', notebook: 'Patrick+Hand', terminal: 'IBM+Plex+Mono:wght@400;500;600', magazine: 'Newsreader:opsz,wght@6..72,400;6..72,500&family=Instrument+Sans:wght@400;500;600' };
+const FONTS = { pixel: 'Pixelify+Sans:wght@500', fancy: 'Outfit:wght@300;400;500;600', brutal: 'Archivo:wght@500;600;700;800', industrial: 'JetBrains+Mono:wght@400;500;700', clay: 'Nunito:wght@500;600;700;800', notebook: 'Patrick+Hand', terminal: 'IBM+Plex+Mono:wght@400;500;600', magazine: 'Newsreader:opsz,wght@6..72,400;6..72,500&family=Instrument+Sans:wght@400;500;600', robotic: 'Chakra+Petch:wght@500;600;700', futuristic: 'Michroma&family=Exo+2:wght@400;500;600;700', neon: 'Tilt+Neon&family=Quicksand:wght@500;600;700', gothic: 'Pirata+One&family=EB+Garamond:wght@500;600;700', manga: 'Bangers&family=Comic+Neue:wght@700' };
 function loadFont(v) { // fonts load only when their style is picked (or its Theme Editor tile is shown)
   if (FONTS[v] && !$('#font-' + v)) document.head.insertAdjacentHTML('beforeend', `<link id="font-${v}" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${FONTS[v]}&display=swap">`);
 }
+// Font: picked on its own (doo.font). Empty means the style's own font, which is how everyone starts
+const FONT_IDS = [...$$('#fontSel option')].map(o => o.value);
+function setFont(v) {
+  if (!FONT_IDS.includes(v)) v = '';
+  const r = document.documentElement; if (v) { r.dataset.font = v; loadFont(v); } else delete r.dataset.font;
+  try { if (v) localStorage.setItem('doo.font', v); else localStorage.removeItem('doo.font'); } catch {}
+  $('#fontSel').value = v; drawPresets();
+}
+$('#fontSel').addEventListener('change', e => reveal(e.target, () => setFont(e.target.value)));
 function setStyle(v) {
   if (!STYLES.includes(v)) v = 'original';
   document.documentElement.dataset.style = v;
@@ -2192,30 +2200,32 @@ function glassFilters() {
   document.documentElement.classList.add('lgx');
 }
 $('#styleSel').addEventListener('change', e => reveal(e.target, () => setStyle(e.target.value)));
-setStyle(document.documentElement.dataset.style);
+setStyle(document.documentElement.dataset.style); setFont(document.documentElement.dataset.font || '');
 // Look presets: a saved style + color theme + background. They live in your synced prefs (users/{uid}/meta/prefs), so every device shares them.
 // The Preset dropdown (profile menu and the full-screen timer's Edit card) applies one, and ends with New / Edit or delete.
-const PRE_MAX = 12, RAD = { original: 10, clean: 8, pixel: 0, square: 3, fancy: 14, glass: 14, brutal: 8, industrial: 6, clay: 16, notebook: 5, terminal: 0, magazine: 0 };
+const PRE_MAX = 12, RAD = { original: 10, clean: 8, pixel: 0, square: 3, fancy: 14, glass: 14, brutal: 8, industrial: 6, clay: 16, notebook: 5, terminal: 0, magazine: 0, robotic: 4, futuristic: 3, neon: 12, gothic: 2, manga: 6 };
 function presets() {
   const ps = store.prefs.looks ?? load('doo.presets', []); // older presets were saved on the device only
   return (Array.isArray(ps) ? ps : []).filter(p => p && p.n).map(p => ({ ...p, t: normT(p.t) })).slice(0, 12); // 12 = PRE_MAX (runs before the consts below exist)
 }
 function savePresets(ps) { store.setPrefs({ looks: ps.slice(0, PRE_MAX) }); try { localStorage.removeItem('doo.presets'); } catch {} drawPresets(); }
 function optTxt(sel, v) { return $(`${sel} option[value="${v}"]`)?.textContent || v; }
-function lookTxt(p) { return `${optTxt('#styleSel', p.s)} · ${thTxt(p.t)} · ${bgTxt(p.b)}`; }
-function curLook() { const r = document.documentElement.dataset; return { s: r.style, t: r.theme, b: r.bg }; }
+function lookTxt(p) { return `${optTxt('#styleSel', p.s)} · ${thTxt(p.t)} · ${bgTxt(p.b)}${p.f ? ` · ${optTxt('#fontSel', p.f)} font` : ''}`; }
+function curLook() { const r = document.documentElement.dataset; return { s: r.style, t: r.theme, b: r.bg, f: r.font || '' }; }
+// Presets saved before fonts had their own picker carry no font: they fit any, and leave yours alone
+function sameLook(p, c) { return p.s === c.s && p.t === c.t && p.b === c.b && (p.f == null || p.f === c.f); }
 // A tiny picture of a preset in its own colors: header bar, page, a key and an accent; corners follow its style
 const swatch = (p, big) => (needTheme(p.t), `<span class="pre-sw${big ? ' big' : ''} fth-${esc(isTheme(p.t) ? p.t : 'default')}" style="--swr:${RAD[p.s] ?? 10}px" aria-hidden="true"><i class="sw-h"></i><i class="sw-b"><i class="sw-k"></i><i class="sw-a"></i></i></span>`);
 function drawPresets() {
   syncOpts();
-  const ps = presets(), c = curLook(), on = ps.findIndex(p => p.s === c.s && p.t === c.t && p.b === c.b);
+  const ps = presets(), c = curLook(), on = ps.findIndex(p => sameLook(p, c));
   const html = `<option value="">${on < 0 ? (ps.length ? 'Custom look (not saved)' : 'No presets yet') : 'Choose a preset'}</option>`
     + ps.map((p, i) => `<option value="${i}">${esc(p.n)}</option>`).join('')
     + '<option disabled>──────────</option><option value="new">＋ New preset…</option>' + (ps.length ? '<option value="manage">✎ Edit or delete presets…</option>' : '');
   for (const el of [$('#preSel'), $('#tmFsPre')]) if (el) { el.innerHTML = html; el.value = on < 0 ? '' : String(on); }
   if (S.sec === 'look') drawLook();
 }
-function applyPreset(p, el) { reveal(el, () => { setStyle(p.s); setTheme(p.t); setBg(p.b); }); toast(`Preset “${p.n}” on`); }
+function applyPreset(p, el) { reveal(el, () => { setStyle(p.s); if (p.f != null) setFont(p.f); setTheme(p.t); setBg(p.b); }); toast(`Preset “${p.n}” on`); }
 // Edit or delete: the cards in the Theme Editor start rocking, each with a trash and a pencil (from the profile menu or the timer, go there first)
 function openPresets() {
   closeMenu(); for (const x of ['#tmFsX', '#ckFsX']) if (!$(x).closest('.tmfs').hidden) $(x).click();
@@ -2225,22 +2235,22 @@ function setPreMode(on) { if (preMode === on) return; preMode = on && !!presets(
 // Editor: name + its own style, color and background (your current look only changes when you apply it)
 let preEd = -1;
 function drawPrePrev() {
-  const p = { s: $('#preSt').value, t: $('#preTh').value, b: $('#preBg').value };
+  const p = { s: $('#preSt').value, t: $('#preTh').value, b: $('#preBg').value, f: $('#preFt').value };
   $('#prePrev').innerHTML = swatch(p, true) + `<span>${esc($('#preName').value.trim() || 'Untitled')}<small>${esc(lookTxt(p))}</small></span>`;
 }
-function setEd(p) { $('#preSt').value = p.s; $('#preTh').value = p.t; $('#preBg').value = p.b; drawPrePrev(); }
+function setEd(p) { $('#preSt').value = p.s; $('#preTh').value = p.t; $('#preBg').value = p.b; $('#preFt').value = p.f ?? curLook().f; drawPrePrev(); }
 function openPreEd(i) {
   const ps = presets(), p = ps[i];
   if (!p && ps.length >= PRE_MAX) return toast(`You can keep up to ${PRE_MAX} presets. Delete one first.`);
   closeMenu(); preEd = p ? i : -1;
-  $('#preSt').innerHTML = $('#styleSel').innerHTML; $('#preTh').innerHTML = $('#themeSel').innerHTML; $('#preBg').innerHTML = $('#bgSel').innerHTML;
+  $('#preSt').innerHTML = $('#styleSel').innerHTML; $('#preTh').innerHTML = $('#themeSel').innerHTML; $('#preBg').innerHTML = $('#bgSel').innerHTML; $('#preFt').innerHTML = $('#fontSel').innerHTML;
   $('#preForm .err').textContent = '';
   $('#preEdT').textContent = p ? 'Edit preset' : 'New preset'; $('#preOk').textContent = p ? 'Save changes' : 'Save preset';
   $('#preName').value = p ? p.n : '';
   setEd(p || curLook()); show($('#preEdDlg'));
   if (!matchMedia('(pointer: coarse)').matches) $('#preName').focus();
 }
-for (const id of ['#preSt', '#preTh', '#preBg']) $(id).addEventListener('change', drawPrePrev);
+for (const id of ['#preSt', '#preTh', '#preBg', '#preFt']) $(id).addEventListener('change', drawPrePrev);
 $('#preName').addEventListener('input', drawPrePrev);
 $('#preCur').onclick = () => { setEd(curLook()); toast('Filled in with your current look'); };
 $('#preForm').addEventListener('submit', e => {
@@ -2248,7 +2258,7 @@ $('#preForm').addEventListener('submit', e => {
   const err = $('#preForm .err'), n = $('#preName').value.replace(/\s+/g, ' ').trim(), ps = presets();
   if (!n) { err.textContent = 'Give your preset a name.'; return $('#preName').focus(); }
   if (ps.some((p, i) => i !== preEd && p.n.toLowerCase() === n.toLowerCase())) { err.textContent = 'You already have a preset with that name.'; return $('#preName').focus(); }
-  const p = { n, s: $('#preSt').value, t: $('#preTh').value, b: $('#preBg').value };
+  const p = { n, s: $('#preSt').value, t: $('#preTh').value, b: $('#preBg').value, f: $('#preFt').value };
   if (preEd < 0) { if (ps.length >= PRE_MAX) return (err.textContent = `You can keep up to ${PRE_MAX} presets. Delete one first.`); ps.push(p); } else ps[preEd] = p;
   savePresets(ps); close($('#preEdDlg')); toast(preEd < 0 ? `Preset “${n}” saved` : `Preset “${n}” updated`);
 });
@@ -2266,7 +2276,7 @@ $('#preSel').addEventListener('change', e => onPreSel(e.target));
 // (var, not let: setStyle and setTheme can reach drawLook while the app boots, before this code has run)
 var preMode = false, pdrag = null, teOn = false, teTab = 's', teBuilt = {}, lookUi = null;
 try { teTab = localStorage.getItem('doo.tetab') || 's'; } catch {}
-const ST_D = { original: 'Rounded and friendly', clean: 'Flat and calm, serif titles', pixel: 'Square pixels, retro type', square: 'Crisp, nearly square corners', fancy: 'Soft, frosted and light', glass: 'Clear glass that bends light', brutal: 'Thick borders, hard shadows', industrial: 'Mono type, utility parts', clay: 'Puffy, soft and squishy', notebook: 'Handwritten, on ruled paper', terminal: 'Thin lines and [ brackets ]', magazine: 'Big serif titles, fine lines' };
+const ST_D = { original: 'Rounded and friendly', clean: 'Flat and calm, serif titles', pixel: 'Square pixels, retro type', square: 'Crisp, nearly square corners', fancy: 'Soft, frosted and light', glass: 'Clear glass that bends light', brutal: 'Thick borders, hard shadows', industrial: 'Mono type, utility parts', clay: 'Puffy, soft and squishy', notebook: 'Handwritten, on ruled paper', terminal: 'Thin lines and [ brackets ]', magazine: 'Big serif titles, fine lines', robotic: 'Metal plates, bolts and lights', futuristic: 'Thin glowing lines, wide type', neon: 'Glowing tubes, neon sign titles', gothic: 'Blackletter titles, pointed arches', manga: 'Thick ink, dots, speech bubbles' };
 const BG_ART = ['dither', 'constellations', 'clouds']; // drawn on a canvas the size of the screen: their tiles get a picture instead
 // the stand-in pictures: constellations get a few linked stars; dither and clouds are drawn in CSS from the theme's colors
 const teArt = v => `<div class="bgfx in te-art art-${v}" aria-hidden="true">${v === 'constellations' ? '<svg viewBox="0 0 120 70" preserveAspectRatio="xMidYMid slice"><g class="ln"><path d="M12 52 30 34 52 42 70 18 96 26 108 50M52 42 60 62M70 18 84 8"/></g><g class="st"><circle cx="12" cy="52" r="1.6"/><circle cx="30" cy="34" r="1.8"/><circle cx="52" cy="42" r="1.6"/><circle cx="70" cy="18" r="2"/><circle cx="96" cy="26" r="1.6"/><circle cx="108" cy="50" r="1.8"/><circle cx="60" cy="62" r="1.4"/><circle cx="84" cy="8" r="1.4"/></g></svg>' : v === 'clouds' ? '<i></i><i></i><i></i>' : ''}</div>`;
@@ -2279,9 +2289,13 @@ function teBuild(tab) {
     $('#teSG').innerHTML = [...$$('#styleSel option')].map(o => `<button type="button" class="plain te-t te-st" data-ts="${o.value}" aria-pressed="false">`
       + `<span class="te-sm sm-${o.value}" aria-hidden="true"><i class="sm-h"></i><i class="sm-c"><b>Aa</b><i class="sm-l"></i><i class="sm-k"></i></i></span>`
       + teName(o.textContent, ST_D[o.value]) + '</button>').join('');
+  } else if (tab === 'f') {
+    Object.keys(FONTS).forEach(loadFont);
+    $('#teFG').innerHTML = [...$$('#fontSel option')].map(o => `<button type="button" class="plain te-t te-ft" data-tf="${o.value}" aria-pressed="false">`
+      + `<span class="te-fs${o.value ? ' ff-' + o.value : ' ff-own'}" aria-hidden="true"><b>Study for exam</b><i>Today, 3:00 PM</i></span>${teName(o.textContent, o.value ? '' : 'Changes with the style')}</button>`).join('');
   } else if (tab === 'c') {
     $('#teCG').innerHTML = optGroups('#themeSel').map(([g, os]) => `<h3 class="te-h">${esc(g)}</h3><div class="te-grid te-cg">${os.map(([v, n]) =>
-      `<button type="button" class="plain te-t te-ct" data-tc="${v}" aria-pressed="false">${swatch({ s: 'original', t: v }, true)}${teName(n)}</button>`).join('')}</div>`).join('');
+      `<button type="button" class="plain te-t te-ct" data-tc="${v}" aria-pressed="false">${swatch({ s: 'original', t: v }, true)}${teName(n)}</button>`).join('')}${g === 'Gothic and ink' ? `<button type="button" class="plain te-t te-ct" data-tgoth><span class="te-new te-goth" aria-hidden="true"><i></i></span>${teName('Custom Gothic', 'Pick its accent')}</button>` : ''}</div>`).join('');
   } else {
     const none = ['', [['none', 'None']]];
     $('#teBG').innerHTML = [none, ...optGroups('#bgSel')].map(([g, os]) => `${g ? `<h3 class="te-h">${esc(g)}</h3>` : ''}<div class="te-grid te-bg">${os.map(([v, n]) =>
@@ -2290,7 +2304,7 @@ function teBuild(tab) {
   }
 }
 function drawTeCard(c) {
-  const card = $('#teCard'), ps = presets(), p = ps.find(x => x.s === c.s && x.t === c.t && x.b === c.b);
+  const card = $('#teCard'), ps = presets(), p = ps.find(x => sameLook(x, c));
   if (!card.firstChild) card.innerHTML = '<div class="te-cv" aria-hidden="true"><div class="te-mock"><i class="mk-h"><b>Bukas</b><i class="mk-av"></i></i>'
     + '<span class="mk-card"><span class="mk-t"><b>Study for the exam</b><small>Today · 3:00 PM</small></span><span class="mk-k">Done</span></span>'
     + '<span class="mk-card mk-2"><span class="mk-t"><b>Baguio weekend</b><small>Plans · Dec 26</small></span><i class="mk-dot"></i></span></div></div><div class="te-cap"></div>';
@@ -2307,7 +2321,7 @@ function drawTePre(c) {
   const ps = presets();
   $('#teSave').disabled = ps.length >= PRE_MAX; $('#teSave').title = ps.length >= PRE_MAX ? `You can keep up to ${PRE_MAX} presets` : 'Save the look you have on now';
   if (!ps.length) preMode = false;
-  const row = $('#tePre'), on = p => p.s === c.s && p.t === c.t && p.b === c.b, ic = k => `<svg aria-hidden="true"><use href="#i-${k}"/></svg>`;
+  const row = $('#tePre'), on = p => sameLook(p, c), ic = k => `<svg aria-hidden="true"><use href="#i-${k}"/></svg>`;
   const html = !ps.length ? '<p class="hint left te-none">No presets yet. Make a look below, then save it to switch back in one tap (from here or the profile menu).</p>'
     : ps.map((p, i) => (preMode
       ? `<div class="te-p te-ped" role="group" aria-label="${esc(p.n)}" data-i="${i}"><button type="button" class="ic te-pb" data-pdel="${i}" aria-label="Delete ${esc(p.n)}" title="Delete">${ic('trash')}</button>`
@@ -2332,9 +2346,10 @@ function drawLook() {
   const c = curLook();
   drawTeCard(c); drawTePre(c);
   $$('.te-tab').forEach(b => { const on = b.dataset.tab === teTab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
-  for (const [k, id] of [['s', '#teS'], ['c', '#teC'], ['b', '#teB']]) $(id).hidden = teTab !== k;
+  for (const [k, id] of [['s', '#teS'], ['f', '#teF'], ['c', '#teC'], ['b', '#teB']]) $(id).hidden = teTab !== k;
   teBuild(teTab);
   $$('#teSG [data-ts]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ts === c.s)));
+  $$('#teFG [data-tf]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === c.f)));
   $$('#teCG [data-tc]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tc === c.t)));
   $$('#teBG [data-tb]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tb === bgBase(c.b) && (b.dataset.tb !== 'photo' || !!pic.cur))));
   if (teTab === 'c') drawMyCol(c);
@@ -2345,7 +2360,7 @@ function drawLook() {
 // Your own colors: a tile to make one, then every custom color you have
 function drawMyCol(c) {
   const my = myThemes(), html = `<button type="button" class="plain te-t te-ct" data-tnew><span class="te-new" aria-hidden="true"><i></i></span>${teName('Pick a color', 'Make your own')}</button>`
-    + my.map(v => `<button type="button" class="plain te-t te-ct" data-tc="${v}" aria-pressed="${v === c.t}">${swatch({ s: 'original', t: v }, true)}${teName(themeName(v).replace('Custom ', ''), v === c.t ? 'Tap to edit' : 'Custom')}</button>`).join('');
+    + my.map(v => `<button type="button" class="plain te-t te-ct" data-tc="${v}" aria-pressed="${v === c.t}">${swatch({ s: 'original', t: v }, true)}${teName(themeName(v).replace('Custom ', ''), v === c.t ? 'Tap to edit' : isGoth(v) ? 'Custom Gothic' : 'Custom')}</button>`).join('');
   if ($('#teMine').dataset.k !== my + c.t) { $('#teMine').dataset.k = my + c.t; $('#teMine').innerHTML = html; }
 }
 // Scene tiles are one still frame each, in your theme's colors (they play while you point at them); redrawn when the theme changes
@@ -2363,19 +2378,21 @@ function teSetTab(t, focus) {
 }
 $('.te-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) teSetTab(b.dataset.tab); });
 $('.te-tabs').addEventListener('keydown', e => {
-  const order = ['s', 'c', 'b'], i = order.indexOf(teTab);
-  const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: 2 }[e.key]; if (j === undefined) return;
-  e.preventDefault(); teSetTab(order[(j + 3) % 3], true);
+  const order = ['s', 'f', 'c', 'b'], i = order.indexOf(teTab);
+  const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: 3 }[e.key]; if (j === undefined) return;
+  e.preventDefault(); teSetTab(order[(j + 4) % 4], true);
 });
 $('#look').addEventListener('click', e => {
-  const b = e.target.closest('[data-ts], [data-tc], [data-tb], [data-tp], [data-tman], [data-tnew]'); if (!b) return;
+  const b = e.target.closest('[data-ts], [data-tf], [data-tc], [data-tb], [data-tp], [data-tman], [data-tnew], [data-tgoth]'); if (!b) return;
   if ('tnew' in b.dataset) return lookUi.color(null);
+  if ('tgoth' in b.dataset) return lookUi.color('gothic');
   if ('tman' in b.dataset) { setPreMode(!preMode); $('#tePre .te-man')?.focus({ preventScroll: true }); return; }
   if (b.dataset.tp) { const p = presets()[+b.dataset.tp]; if (p && b.getAttribute('aria-pressed') !== 'true') applyPreset(p, b); return; }
   if (b.getAttribute('aria-pressed') === 'true') { if (themeOf(b.dataset.tc)) lookUi.color(b.dataset.tc); return; }
   if (b.dataset.tb === 'photo' && !pic.cur) return lookUi.photo();
   if (b.dataset.tb === 'binary') return reveal(b, () => setBg(load('doo.binc', 'binary')));
   if (b.dataset.ts) reveal(b, () => setStyle(b.dataset.ts));
+  else if ('tf' in b.dataset) reveal(b, () => setFont(b.dataset.tf));
   else if (b.dataset.tc) reveal(b, () => { const t = b.dataset.tc; setTheme(t); if (ANIM.includes(t) && document.documentElement.dataset.bg === 'none') setBg(t); });
   else reveal(b, () => setBg(b.dataset.tb));
 });
@@ -2612,6 +2629,7 @@ srch = initSearch(api, {
     { key: 'set:prof', svg: 'i-gear', t: 'Profile management', sub: 'Settings · name, picture, password, notifications', go: () => $('#setBtn').click() },
     { key: 'set:nav', svg: 'i-menu', t: 'Customize bottom bar', sub: 'Settings · pick and order its buttons', go: () => { navPend = ''; drawNavDlg(); show($('#navDlg')); } },
     { key: 'set:lux', svg: lux() ? 'i-sun' : 'i-moon', t: lux() ? 'Switch to light mode' : 'Switch to dark mode', sub: 'Settings · light or dark mode, whole app', go: () => reveal(null, () => setLux(!lux())) },
+    { key: 'set:font', svg: 'i-brush', t: 'Font', sub: 'Theme Editor · the type used in the whole app', go: () => { setSec('look'); teSetTab('f'); } },
     { key: 'set:types', svg: 'i-list', t: 'Task types', sub: 'Settings · add, rename or remove types', go: () => types.open() },
     { key: 'set:rl', svg: 'i-reload', t: 'Check for updates', sub: 'Reload the app', go: () => $('#rlBtn').click() },
   ],
