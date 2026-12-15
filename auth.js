@@ -17,8 +17,10 @@ const sdk = () => P ||= (async () => {
   const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/`;
   const [app, fs, au] = await Promise.all(['firebase-app.js', 'firebase-firestore.js', 'firebase-auth.js'].map(f => import(base + f)));
   const a = app.initializeApp(firebaseConfig);
+  // Only username + password is used, so the pop-up sign-in parts (an extra script and a hidden frame) stay out
+  const keepIn = [au.indexedDBLocalPersistence, au.browserLocalPersistence, au.browserSessionPersistence];
   const db = fs.initializeFirestore(a, { ignoreUndefinedProperties: true, localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
-  return { fs, au, db, auth: au.getAuth(a) };
+  return { fs, au, db, auth: au.initializeAuth(a, { persistence: keepIn }), drop: () => app.deleteApp(a) };
 })().catch(() => { P = null; fail("Couldn't reach the server. Check your connection."); });
 
 const email = (k, tag = '') => `${k}${tag}@users.doo.app`;
@@ -38,12 +40,34 @@ const clean = p => p && ({ uid: p.uid, name: p.name, photo: p.photo || '', color
   card: /^[a-z]{1,20}$/.test(p.card || '') ? p.card : '', nick: String(p.nick || '').replace(/\s+/g, ' ').trim().slice(0, 30),
   sched: Array.isArray(p.sched) ? p.sched.filter(c => c && Array.isArray(c.d) && /^\d\d:\d\d$/.test(c.f) && /^\d\d:\d\d$/.test(c.t)).slice(0, 20).map(c => ({ n: String(c.n || 'Class').slice(0, 40), d: c.d.filter(d => d >= 0 && d < 7), f: c.f, t: c.t })) : [] });
 
+// Birthday, status and schedule are for friends only: they live in cards/{uid}, not in the public profile.
+// Until the rules with /cards are published that write is refused, and they stay in the profile as before.
+const CARD = ['status', 'statusText', 'statusEmoji', 'bday', 'sched'];
+const part = (o, on) => Object.fromEntries(Object.entries(o).filter(([k]) => CARD.includes(k) === on));
+let noCards = false;
+async function saveProfile(uid, p) {
+  const { fs, db } = await sdk(), pref = fs.doc(db, 'profiles', uid), card = part(p, true), ks = Object.keys(card);
+  if (!ks.length || noCards) return fs.setDoc(pref, p, { merge: true });
+  const b = fs.writeBatch(db);
+  b.set(fs.doc(db, 'cards', uid), card, { merge: true });
+  b.set(pref, { ...part(p, false), ...Object.fromEntries(ks.map(k => [k, fs.deleteField()])) }, { merge: true });
+  try { await b.commit(); }
+  catch (e) { if (e?.code !== 'permission-denied') throw e; await fs.setDoc(pref, p, { merge: true }); noCards = true; }
+}
+async function readProfile(uid) { // mine: both halves (a field still in the profile is the newer one)
+  const { fs, db } = await sdk();
+  const [p, c] = await Promise.all([fs.getDoc(fs.doc(db, 'profiles', uid)), fs.getDoc(fs.doc(db, 'cards', uid)).catch(() => null)]);
+  return p.exists() ? { ...(c?.exists() ? c.data() : {}), ...p.data() } : null;
+}
+
 // Profile + registry for a signed-in account
 async function ensure(user, guess) {
   const { fs, db } = await sdk(), pref = fs.doc(db, 'profiles', user.uid), ps = await fs.getDoc(pref);
   if (ps.exists()) {
-    if ('streak' in ps.data()) fs.updateDoc(pref, { streak: fs.deleteField() }).catch(() => {}); // streaks were removed
-    return clean({ uid: user.uid, ...ps.data() });
+    const d = ps.data(), old = part(d, true), me = clean({ uid: user.uid, ...(await readProfile(user.uid)) });
+    if ('streak' in d) fs.updateDoc(pref, { streak: fs.deleteField() }).catch(() => {}); // streaks were removed
+    if (Object.keys(old).length) saveProfile(user.uid, old).catch(() => {}); // still in the public profile: move it
+    return me;
   }
   const name = user.displayName || guess || user.email.split('@')[0], k = norm(name);
   const prof = { name, lower: k, photo: '', color: pick(name) };
@@ -114,7 +138,11 @@ export const auth = {
     let user;
     try {
       if ((await fs.getDoc(rref)).exists()) fail(TAKEN);
-      ({ user } = await au.createUserWithEmailAndPassword(a, email(k), pw));
+      // Free in the registry but the sign-in name is in use: its first owner renamed. Sign in under a tagged one (the registry keeps it).
+      ({ user } = await au.createUserWithEmailAndPassword(a, email(k), pw).catch(e => {
+        if (e?.code !== 'auth/email-already-in-use') throw e;
+        return au.createUserWithEmailAndPassword(a, email(k, '.' + Math.random().toString(36).slice(2, 8)), pw);
+      }));
     } catch (e) { throw fbErr(e); }
     const prof = { name: nm, lower: k, photo: '', color: pick(nm) };
     try {
@@ -129,7 +157,31 @@ export const auth = {
   },
   async logout() {
     if (!FB) return localStorage.removeItem('doo.session');
-    const { au, auth: a } = await sdk(); await au.signOut(a);
+    const { fs, au, db, auth: a, drop } = await sdk(); await au.signOut(a);
+    // Forget the offline copy of this account's data (another open tab can hold on to it), then start fresh for the next sign-in
+    try { await fs.terminate(db); await fs.clearIndexedDbPersistence(db); } catch (e) { console.warn('[Doo] offline copy', e); }
+    P = null; await drop().catch(() => {});
+  },
+  // Is everything saved on the server? false when offline or still sending after `ms`
+  async synced(ms = 4000) {
+    if (!FB) return true;
+    const { fs, db } = await sdk();
+    return Promise.race([fs.waitForPendingWrites(db).then(() => true, () => false), new Promise(r => setTimeout(r, ms, false))]);
+  },
+  // Delete this account for good (the server does it; a device-only account is just removed from this device)
+  async remove(pw) {
+    if (!FB) {
+      const [k, users] = mine(), u = users[k];
+      if (!u || (await hash(pw, u.salt)) !== u.hash) fail('That password is wrong.');
+      delete users[k]; set('doo.users', users); return;
+    }
+    const { au, auth: a } = await sdk(), me = a.currentUser;
+    try { await au.reauthenticateWithCredential(me, au.EmailAuthProvider.credential(me.email, pw)); }
+    catch (e) { throw new Error(['auth/invalid-credential', 'auth/wrong-password'].includes(e?.code) ? 'That password is wrong.' : fbErr(e).message); }
+    let r;
+    try { r = await fetch('/api/account', { method: 'POST', headers: { Authorization: 'Bearer ' + await me.getIdToken(true) } }); }
+    catch { fail("Couldn't reach the server. Check your connection."); }
+    if (!r.ok) fail((await r.json().catch(() => ({}))).error || "Deleting accounts isn't set up on this server yet.");
   },
   async rename(next) {
     const k = norm(next), nm = next.trim();
@@ -149,7 +201,7 @@ export const auth = {
         tx.set(pref, { name: nm, lower: k }, { merge: true });
       });
       await au.updateProfile(me, { displayName: nm }).catch(() => {});
-      return clean({ uid: me.uid, ...(await fs.getDoc(pref)).data() });
+      return clean({ uid: me.uid, ...(await readProfile(me.uid)) });
     } catch (e) { throw fbErr(e); }
   },
   async changePassword(cur, next) {
@@ -167,8 +219,8 @@ export const auth = {
     if (!FB) {
       const [k, users] = mine(); Object.assign(users[k], p); set('doo.users', users); return pub(users[k]);
     }
-    const { fs, db, auth: a } = await sdk(), pref = fs.doc(db, 'profiles', a.currentUser.uid);
-    try { await fs.setDoc(pref, p, { merge: true }); return clean({ uid: a.currentUser.uid, ...(await fs.getDoc(pref)).data() }); }
+    const { auth: a } = await sdk(), uid = a.currentUser.uid;
+    try { await saveProfile(uid, p); return clean({ uid, ...(await readProfile(uid)) }); }
     catch (e) { throw fbErr(e); }
   },
   async lookup(name) {

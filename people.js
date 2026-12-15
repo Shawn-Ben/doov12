@@ -76,8 +76,15 @@ export function initPeople(api) {
     $('#fBlk').innerHTML = b.map(id => `<div class="frow">${av(prof(id))}<div class="fi"><b>${esc(prof(id).name)}</b><small>Can't send you requests or see your tasks</small></div><div class="fa"><button class="btn sm" data-unblock="${esc(id)}">Unblock</button></div></div>`).join('');
   }
   async function block(fid) {
-    if (!(await ask(`Block ${fname(fid)}? You'll stop being friends, and they can't send you requests or nudges.`))) return;
-    try { await social.block(fid); close($('#frDlg')); toast(`${fname(fid)} is blocked`); } catch { oops(); }
+    const who = fname(fid), ts = social.ties(fid), names = how => {
+      const l = [...new Set(ts.filter(t => t.how === how).map(t => t.what))], m = l.slice(0, 4);
+      return m.length ? m.join(', ') + (l.length > 4 ? ` and ${l.length - 4} more` : '') : '';
+    };
+    const [end, out, go] = ['end', 'out', 'go'].map(names);
+    const more = [end && `• Ends: ${end}`, out && `• Takes them out of: ${out}`, go && `• You leave: ${go}`].filter(Boolean);
+    if (!(await ask(`You stop being friends, and they can't send you requests or nudges.${more.length ? '\n\nIt also undoes what you share:\n' + more.join('\n') : ''}`,
+      { title: `Block ${who}?`, ok: 'Block', danger: true }))) return;
+    try { const left = await social.block(fid); close($('#frDlg')); toast(left ? `${who} is blocked, but ${left} shared thing${left > 1 ? 's' : ''} couldn't be undone` : `${who} is blocked`); } catch { oops(); }
   }
   let repFor = null;
   function report(fid) { repFor = fid; const f = $('#repForm'); f.reset(); f.querySelector('.err').textContent = ''; $('#repSub').textContent = fname(fid); show($('#repDlg')); }

@@ -4,7 +4,7 @@
 //                                item (sec = a custom card's id) | card (a custom card) | folder (sec = its card) | meta (id "meta": since)
 //                          title, date, note, rating, status, url, photo, folder, done, doneOn, emoji, by, at
 import { social } from './social.js';
-import { $, $$, esc, newId, ymd, parse, fmt, LONG, T, avS, safeUrl, hostOf, ask, diff } from './util.js';
+import { $, $$, esc, newId, ymd, parse, fmt, LONG, T, avS, safeUrl, hostOf, ask, diff, IMG } from './util.js';
 
 const HEARTS = '<svg class="lv-logo" viewBox="0 0 64 48" aria-hidden="true"><path d="M22 44C10 34 3 27 3 17A10 10 0 0 1 22 12a10 10 0 0 1 19 5c0 10-7 17-19 27z" fill="#F06292"/><path d="M42 44C30 34 23 27 23 17a10 10 0 0 1 19-5 10 10 0 0 1 19 5c0 10-7 17-19 27z" fill="none" stroke="#E2336B" stroke-width="3.5"/></svg>';
 // Built-in cards. tabs: two lists (like Watched / Want to watch); rate: hearts; check: tick off when done
@@ -101,10 +101,10 @@ export function initLove(api) {
   }
   function row(k, c, x) {
     const when = d => (d ? fmt(parse(d), { month: 'short', day: 'numeric', year: 'numeric' }) : '');
-    if (c.url) return `<li class="lv-link"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.title || hostOf(x.url))}</b><small>${esc(hostOf(x.url))}</small></a><button class="ic" data-it="${esc(x.id)}" aria-label="Edit ${esc(x.title || 'link')}">✎</button></li>`;
+    if (c.url) return `<li class="lv-link"><a href="${esc(safeUrl(x.url) || '#')}" target="_blank" rel="noopener noreferrer"><b>${esc(x.title || hostOf(x.url))}</b><small>${esc(hostOf(x.url))}</small></a><button class="ic" data-it="${esc(x.id)}" aria-label="Edit ${esc(x.title || 'link')}">✎</button></li>`;
     if (c.check) return `<li class="lv-chk${x.done ? ' on' : ''}"><button type="button" class="plain lv-box" data-chk="${esc(x.id)}" aria-pressed="${!!x.done}" aria-label="${x.done ? 'Not done yet' : 'Mark as done'}: ${esc(x.title)}"><i></i></button><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b>${x.done ? `<small>✓ Done ${esc(when(x.doneOn))}</small>` : ''}</button></li>`;
-    if (k === 'date') return `<li><button class="plain lv-it" data-it="${esc(x.id)}">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : '<i></i>'}<span><b>${esc(x.title)}</b><small>${x.date ? fmt(parse(x.date), LONG) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></span></button></li>`;
-    const sub = c.tabs ? (x.status === 'want' ? '' : [x.rating ? '❤️'.repeat(x.rating) : '', when(x.date)].filter(Boolean).join(' · ')) : [when(x.date), x.note ? esc(x.note) : ''].filter(Boolean).join(' · ');
+    if (k === 'date') return `<li><button class="plain lv-it" data-it="${esc(x.id)}">${IMG.test(x.photo || '') ? `<img src="${x.photo}" alt="">` : '<i></i>'}<span><b>${esc(x.title)}</b><small>${x.date ? fmt(parse(x.date), LONG) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></span></button></li>`;
+    const sub = c.tabs ? (x.status === 'want' ? '' : [x.rating ? '❤️'.repeat(Math.min(5, +x.rating || 0)) : '', when(x.date)].filter(Boolean).join(' · ')) : [when(x.date), x.note ? esc(x.note) : ''].filter(Boolean).join(' · ');
     return `<li><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b>${sub ? `<small>${sub}</small>` : ''}</button></li>`;
   }
   // Folders: a vertical list with pages; tapping one opens it (back arrow + name + edit)

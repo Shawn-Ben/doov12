@@ -1,5 +1,6 @@
 // Data layer: localStorage + live Firestore sync
 const listeners = new Set();
+let ready = null, isReady = () => {};
 let tasks = [], prefs = { types: [] }, key = null, remote = null, unsubs = [];
 
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -23,11 +24,16 @@ export const store = {
   get prefs() { return prefs; },
   get uid() { return key ? key.slice('doo.tasks.v1.'.length) : null; },
   get: id => tasks.find(t => t.id === id),
+  // Resolves once the account's settings are known (right away when this device already has a copy)
+  get ready() { return ready; },
   init(user, cloud) {
     store.reset(true);
+    ready = new Promise(r => { isReady = r; });
     key = 'doo.tasks.v1.' + user.uid;
     tasks = get(key) || [];
-    prefs = get(key + '.prefs') || { types: [] };
+    const had = get(key + '.prefs');
+    prefs = had || { types: [] };
+    if (had || !cloud) isReady();
     adopt('doo.tasks.v1');
     if (user.carry) adopt('doo.tasks.v1.' + user.carry);
     emit();
@@ -37,6 +43,8 @@ export const store = {
     unsubs.forEach(u => u()); unsubs = []; remote = key = null; tasks = []; prefs = { types: [] }; store.mode = 'local';
     if (!silent) emit();
   },
+  // Remove this account's copy from this device (after signing out of a synced account)
+  wipe(uid) { ['', '.prefs', '.pending'].forEach(x => save('doo.tasks.v1.' + uid + x, null)); },
   subscribe(f) { listeners.add(f); f(tasks); return () => listeners.delete(f); },
   put(t) {
     if (!key) return;
@@ -53,10 +61,12 @@ export const store = {
   },
   // Synced per-account settings: types [{ name, color }], circles [{ id, name, members }],
   // log [{ id, o, d, due, act }] (completions), focus { 'YYYY-MM-DD': minutes }
-  setPrefs(patch) {
+  // Only the settings in the patch are sent, so a device that was offline can't undo what another one changed meanwhile.
+  // add: for a list or a map of numbers, send just the new entry: { log: entry } or { focus: { day: minutes } }
+  setPrefs(patch, add) {
     if (!key) return;
     prefs = { ...prefs, ...patch }; write(); emit();
-    remote?.prefs(prefs).catch(e => console.warn('[Doo] sync failed', e));
+    remote?.prefs(patch, add).catch(e => console.warn('[Doo] sync failed', e));
   },
   setTypes(types) { store.setPrefs({ types }); },
   // A private document of mine beside the prefs (users/{uid}/meta/{id}); only with sync on
@@ -66,7 +76,13 @@ export const store = {
 function connect(user, { fs, db }) {
   const col = fs.collection(db, 'users', user.uid, 'tasks'), ref = id => fs.doc(col, id), k = key;
   const pref = fs.doc(db, 'users', user.uid, 'meta', 'prefs');
-  remote = { put: t => fs.setDoc(ref(t.id), t), remove: id => fs.deleteDoc(ref(id)), prefs: p => fs.setDoc(pref, p),
+  remote = { put: t => fs.setDoc(ref(t.id), t), remove: id => fs.deleteDoc(ref(id)),
+    prefs: (p, add) => {
+      if (add) return fs.setDoc(pref, Object.fromEntries(Object.entries(add).map(([k, v]) => [k, Array.isArray(p[k]) ? fs.arrayUnion(v)
+        : Object.fromEntries(Object.entries(v).map(([d, n]) => [d, fs.increment(n)]))])), { merge: true });
+      const q = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)), ks = Object.keys(q);
+      return ks.length ? fs.setDoc(pref, q, { mergeFields: ks }) : Promise.resolve();
+    },
     meta: id => fs.getDoc(fs.doc(db, 'users', user.uid, 'meta', id)).then(x => x.data()), setMeta: (id, d) => (d ? fs.setDoc(fs.doc(db, 'users', user.uid, 'meta', id), d) : fs.deleteDoc(fs.doc(db, 'users', user.uid, 'meta', id))) };
   store.mode = 'firebase';
 
@@ -85,6 +101,7 @@ function connect(user, { fs, db }) {
   unsubs.push(fs.onSnapshot(pref, s => {
     if (key !== k) return;
     if (s.exists()) { prefs = { types: [], ...s.data() }; write(); emit(); }
-    else if (prefs.types?.length) remote.prefs(prefs).catch(() => {});
-  }, e => console.warn('[Doo] prefs error', e)));
+    else if (prefs.types?.length && !s.metadata.fromCache) remote.prefs(prefs).catch(() => {});
+    if (!s.metadata.fromCache || (s.exists() && !s.metadata.hasPendingWrites)) isReady();
+  }, e => { console.warn('[Doo] prefs error', e); isReady(); }));
 }

@@ -33,15 +33,24 @@ function vapid() {
 export const send = (res, code, body) => { res.status(code).setHeader('Cache-Control', 'no-store'); res.json(body); };
 
 // Signed-in caller from "Authorization: Bearer <Firebase ID token>"
-export async function caller(req) {
+export async function token(req) {
   const m = String(req.headers.authorization || '').match(/^Bearer (.+)$/);
   if (!m) return null;
-  try { return (await admin().auth.verifyIdToken(m[1])).uid; } catch { return null; }
+  try { return await admin().auth.verifyIdToken(m[1]); } catch { return null; }
 }
+export const caller = async req => (await token(req))?.uid || null;
 
 // Statuses that hold notifications
 export const QUIET = ['dnd', 'sleeping'];
-export async function profile(db, uid) { const s = await db.doc(`profiles/${uid}`).get(); return s.exists ? s.data() : {}; }
+// The public profile plus its friends-only half (status, birthday, schedule)
+export async function profile(db, uid) {
+  const [p, c] = await db.getAll(db.doc(`profiles/${uid}`), db.doc(`cards/${uid}`));
+  return { ...c.data(), ...p.data() };
+}
+
+// Browsers' own push services. Anything else isn't a real subscription, so nothing is sent there.
+const PUSH_HOST = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/;
+const pushHost = ep => { try { const u = new URL(ep); return u.protocol === 'https:' && PUSH_HOST.test(u.hostname); } catch { return false; } };
 
 // Send a push to every device of uid. Expired subscriptions are removed.
 export async function pushTo(db, uid, payload, { force = false } = {}) {
@@ -51,7 +60,8 @@ export async function pushTo(db, uid, payload, { force = false } = {}) {
   const subs = await db.collection(`users/${uid}/push`).get();
   let n = 0;
   await Promise.all(subs.docs.map(async d => {
-    try { await webpush.sendNotification(d.data().sub, JSON.stringify(payload), { TTL: 6 * 3600, urgency: 'normal' }); n++; }
+    if (!pushHost(d.data().sub?.endpoint)) return d.ref.delete().catch(() => {});
+    try { await webpush.sendNotification(d.data().sub, JSON.stringify(payload), { TTL: 6 * 3600, urgency: 'normal', timeout: 8000 }); n++; }
     catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await d.ref.delete().catch(() => {}); else console.warn('push', e.statusCode, e.body); }
   }));
   return n;

@@ -61,7 +61,7 @@ Undated items show in every Tasks view but never on the calendar. Repeating item
 - **Subtasks** (checklist), **links** (one per line) and **attachments** (photos, PDFs, documents up to 650 KB each, 5 per task; needs Firebase) in the add/edit form. **Duration** (15 min – 4 h) sizes the block in the time grid.
 - **Time grid:** in Day or Week, tap **Time grid** to see timed tasks by hour (`‹ ›` moves a day or a week). Untimed tasks sit in the All day row.
 - **Drag to reschedule:** on the Calendar, press and hold a day (or drag with the mouse) and drop it on another day. One task moves straight away (with Undo); several ask which ones. Repeating tasks stay put.
-- **Export & backup** (profile menu): download a `.ics` calendar file, subscribe from Google / Apple Calendar (needs the server), or download / restore a JSON backup.
+- **Export & backup** (profile menu): download a `.ics` calendar file, subscribe from Google / Apple Calendar (needs the server), or download / restore a JSON backup (tasks, presets and settings, countdowns, your own folders, day counters and money log).
 - Tasks section: **Day / Week / Month / Year** tabs (Day has `DATE < >`), and a sort toggle: **High → None** (descending) or **None → High** (ascending).
 - **Share with friends** in the add/edit form turns a task into a Set task with any number of friends (up to 7).
 - Calendar starts on **Sunday**; tap a day for details, then **+ Add task** or **Go to tasks**. The **Week / Month / Year** switch next to the year picker changes the view: Week lists each day's tasks by name, Year shows all 12 months with each day colored by its highest priority (tap a month name to open it).
@@ -99,6 +99,10 @@ Search, today's progress, **This week** (finished, on-time rate, busiest day, fo
 - Usernames are 3–20 characters (letters, numbers, `_ . -`) and unique ignoring case: once `ShawnSabas` exists, `shawnsabas` can't be signed up, and either spelling logs in. Passwords need at least 6 characters.
 - Profile menu (your avatar, top right): theme, photo (upload + crop, or a color), birthday, notifications, invite friends, export & backup, recovery code, change password (needs current password), change username, sign out.
 - **Recovery code:** shown once after sign-up (and from the profile menu, which makes a new one). **Forgot password?** on the login screen takes your username + code and sets a new password. Codes are single-use and stored only as a salted hash. Device-only accounts recover on the device; Firebase accounts need the server (below).
+- **Who sees what:** anyone with an account can look up your username, display name, photo and color. Birthday, status and class schedule are for friends only (`cards/{uid}`).
+- **Signing out** stops notifications on that device and clears the account's data from it. If something hasn't synced yet, Bukas asks first.
+- **Delete account** (Profile Management, needs your password and the server below): private data is deleted; trips, funds, bills, folders and Set tasks with other people in them go to another member.
+- **Blocking** also undoes what you share: they leave your things, you leave theirs, and the Love page ends. In something a third person owns, both stay.
 - Profile photos are stored as a small image in your profile (no Firebase Storage / paid plan needed).
 - Tasks made before accounts existed go to the first account that signs in on that device.
 - Turning Firebase on later: sign up once with the same username; each device's device-only tasks for that username move into the cloud account the first time it signs in there.
@@ -115,7 +119,7 @@ Tasks are stored at `users/{uid}/tasks/{id}`. Existing local tasks upload on fir
 ## Server (optional): push, reminders, password recovery, calendar feed
 The site stays static; the functions in `api/` turn these on when their keys are set. Without them the app hides or explains the feature (reminders still pop up while Bukas is open).
 
-1. **Service account:** Firebase console → Project settings → Service accounts → *Generate new private key*. In Vercel → Project → Settings → Environment Variables add `FIREBASE_SERVICE_ACCOUNT` = the whole JSON (or it base64-encoded). This enables password recovery and the calendar feed.
+1. **Service account:** Firebase console → Project settings → Service accounts → *Generate new private key*. In Vercel → Project → Settings → Environment Variables add `FIREBASE_SERVICE_ACCOUNT` = the whole JSON (or it base64-encoded). This enables password recovery, deleting accounts and the calendar feed.
 2. **Push keys:** run `npx web-push generate-vapid-keys` and add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (optional `VAPID_SUBJECT`, e.g. `mailto:you@example.com`).
 3. **Reminders:** add `CRON_SECRET` (any long random string). `vercel.json` runs `/api/digest` daily at 23:00 UTC (7:00 in UTC+8) for the morning summary. For "due in 1 hour" reminders, have a free scheduler (e.g. cron-job.org) call `https://<your-domain>/api/cron?key=<CRON_SECRET>` every 10–15 minutes; it also sends the digest at 7:00 in each user's own time zone.
 4. Redeploy. Each person turns on **Notifications** in the profile menu. On iPhone, Bukas must be added to the Home Screen first (iOS 16.4+).

@@ -955,6 +955,7 @@ export function initFinance(api) {
     ],
     // my budget entries, for pages that log into it (Plans: a plan's cost)
     money: { all: moneyAll, put: putMoney, del: delMoney, cur: myCur },
+    localBills: { all: localBills, save: saveLocal }, // device-only bills, for backups
     reset() { open = null; bopen = null; },
     // a fund id, or 'b:' + a bill id
     // Search: funds and bills by name (and a bill's kind, "subscription")

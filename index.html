@@ -420,9 +420,10 @@
       <input class="f" name="location" placeholder="Location" maxlength="80">
       <label class="chk" id="mkRow"><input type="checkbox" name="markable" checked><span>Can be marked as done <small>(turn off for birthdays, holidays and other events)</small></span></label>
       <div class="share" id="shareBox" hidden>
-        <p class="lbl">Share with friends or circles <small>(everyone picked can see, edit and check it off for themselves; only you can delete it for everyone)</small></p>
+        <p class="lbl">Share with friends or circles <small>(everyone picked can see, edit and check it off for themselves; only the person who made it can remove people or delete it)</small></p>
         <div class="chips" id="cirPick" hidden></div>
         <div class="chips" id="sharePick"></div>
+        <p class="hint left" id="shareNote" hidden></p>
       </div>
       <div class="subs" id="subEd">
         <p class="lbl">Subtasks</p>
@@ -941,8 +942,23 @@
       <button class="mi" type="button" data-act="export"><svg aria-hidden="true"><use href="#i-down"/></svg>Export &amp; backup</button>
       <button class="mi" type="button" data-act="rec"><svg aria-hidden="true"><use href="#i-key"/></svg>Recovery code</button>
     </div>
-    <button class="mi danger" type="button" data-act="out"><svg aria-hidden="true"><use href="#i-out"/></svg>Log out</button>
+    <div class="set-list">
+      <button class="mi danger" type="button" data-act="out"><svg aria-hidden="true"><use href="#i-out"/></svg>Log out</button>
+      <button class="mi danger" type="button" data-act="del"><svg aria-hidden="true"><use href="#i-trash"/></svg>Delete account</button>
+    </div>
   </div>
+</dialog>
+
+<dialog class="dlg small2" id="delDlg" aria-labelledby="delT">
+  <form class="dlg-body" id="delForm" novalidate>
+    <div class="dlg-top"><h2 id="delT">Delete account</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p>This deletes your account and everything private in it: tasks, notes, money log, pictures and settings. It can't be undone.</p>
+    <p id="delShared">Trips, funds, bills, folders and Set tasks that friends are in go to another member. Your Love page, and day counters you made, are deleted for both of you.</p>
+    <button type="button" class="btn wide" id="delBackup">Download a backup first</button>
+    <input class="f" name="cur" type="password" placeholder="Your password" aria-label="Your password" autocomplete="current-password">
+    <p class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn danger" type="submit">Delete forever</button></div>
+  </form>
 </dialog>
 
 <dialog class="dlg small2" id="nickDlg">
@@ -1059,6 +1075,7 @@
       <div class="dlg-actions wrap"><button class="btn sm" id="feedMake" type="button">Make link</button><button class="btn sm" id="feedCopy" type="button">Copy</button><a class="btn sm" id="feedOpen" href="#">Open in Calendar</a><button class="btn sm danger" id="feedReset" type="button">Reset link</button></div>
     </div>
     <p class="lbl">Backup</p>
+    <p class="hint left">Tasks, presets and settings, countdowns, your own folders, day counters and money log. Not included: trips, funds, bills, files, your background picture and the Love page.</p>
     <button class="btn wide" id="expJson" type="button">Download backup (.json)</button>
     <button class="btn wide" id="impJson" type="button">Restore from backup…</button>
     <input type="file" id="impFile" accept="application/json,.json" hidden>
@@ -1135,7 +1152,7 @@
     <div class="dlg-top"><div><h2>Report</h2><p class="sub" id="repSub"></p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <select class="f" name="reason" aria-label="Reason"><option>Spam</option><option>Harassment or bullying</option><option>Inappropriate photo or name</option><option>Pretending to be someone else</option><option>Something else</option></select>
     <textarea class="f notes" name="text" placeholder="What happened? (optional)" maxlength="500"></textarea>
-    <label class="chk"><input type="checkbox" name="block" checked><span>Also block them</span></label>
+    <label class="chk"><input type="checkbox" name="block" checked><span>Also block them <small>(undoes what you share too)</small></span></label>
     <p class="err" role="alert"></p>
     <div class="dlg-actions"><button class="btn" type="submit">Send report</button></div>
   </form>

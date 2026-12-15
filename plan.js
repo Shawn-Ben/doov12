@@ -243,11 +243,49 @@ export function initPlan(api) {
   $('#feedReset').onclick = async () => { if (!(await ask('Reset the link? Calendars using the old link stop updating.'))) return; busy($('#feedReset'), async () => { const t = tokNew(); try { await social.setFeed(t); showFeed(t); toast('New link made'); } catch { oops(); } }); };
   $('#feedCopy').onclick = () => navigator.clipboard?.writeText($('#feedUrl').value).then(() => toast('Link copied'), () => $('#feedUrl').select());
   $('#expIcs').onclick = () => { dl('bukas-tasks.ics', buildICS(mine(), { name: `Bukas · ${S.user.name}`, host: location.host }), 'text/calendar'); toast('Calendar file downloaded'); };
+  // Settings in a backup: everything except the picture (too big) and which Inbox rows were seen
+  const SKIP = ['pic', 'ibx'], backPrefs = p => Object.fromEntries(Object.entries(p || {}).filter(([k, v]) => /^[a-z]\w{0,20}$/i.test(k) && !SKIP.includes(k) && v != null));
+  // Put a backup's settings back beside what's here: lists are joined, and what you have now wins
+  const idOf = x => (x && typeof x === 'object' ? (x.id ? x.id + '|' + (x.o ?? '') : String(x.name ?? x.n ?? JSON.stringify(x)).toLowerCase()) : String(x));
+  const CAPS = { types: 50, circles: 30, looks: 12, cds: 30, ftypes: 12, log: 400 };
+  function joinPrefs(now, old) {
+    const out = {};
+    for (const [k, v] of Object.entries(backPrefs(old))) {
+      const c = now[k];
+      if (c == null) out[k] = v;
+      else if (Array.isArray(c) && Array.isArray(v)) {
+        const have = new Set(c.map(idOf)), add = v.filter(x => !have.has(idOf(x))); if (!add.length) continue;
+        out[k] = k === 'log' ? [...add, ...c].slice(-CAPS.log) : [...c, ...add].slice(0, CAPS[k] || 500);
+      } else if (typeof c === 'object' && typeof v === 'object' && !Array.isArray(c) && !Array.isArray(v)) {
+        if (Object.keys(v).some(x => !(x in c))) out[k] = { ...v, ...c };
+      }
+    }
+    return out;
+  }
   $('#expJson').onclick = () => {
     const p = store.prefs;
-    dl(`bukas-backup-${ymd(T.today)}.json`, JSON.stringify({ app: 'doo', v: 2, at: new Date().toISOString(), user: S.user.name, tasks: S.tasks, prefs: { types: p.types || [], circles: p.circles || [] } }, null, 1), 'application/json');
+    dl(`bukas-backup-${ymd(T.today)}.json`, JSON.stringify({ app: 'doo', v: 2, at: new Date().toISOString(), user: S.user.name, tasks: S.tasks, prefs: backPrefs(p),
+      folders: social.on ? (social.s.folders || []).filter(f => f.owner === S.user.uid) : [], counters: social.on ? (social.s.counters || []).filter(c => c.owner === S.user.uid) : [],
+      money: api.fin.money.all(), bills: social.on ? [] : api.fin.localBills.all() }, null, 1), 'application/json');
     toast('Backup downloaded');
   };
+  // Folders, day counters and the money log: only the ones that aren't here anymore. They come back private.
+  async function restoreMore(j) {
+    const s = social.s, me = S.user.uid, arr = k => (Array.isArray(j[k]) ? j[k] : []).filter(x => x && typeof x.id === 'string' && /^[\w-]{1,80}$/.test(x.id)).slice(0, 5000);
+    const todo = [], miss = (k, have) => { const h = new Set(have.map(x => x.id)); return arr(k).filter(x => !h.has(x.id)); };
+    if (social.on) {
+      miss('folders', s.folders).forEach(f => todo.push(() => social.putFolder({ ...f, owner: me, members: [me] })));
+      miss('counters', s.counters).filter(c => api.isFriend(c.friend)).forEach(c => todo.push(() => social.putCounter({ ...c, owner: me, members: [me] })));
+    } else if (arr('folders').length) {
+      const have = store.prefs.folders || [], add = miss('folders', have).map(f => ({ ...f, owner: me, members: [me] }));
+      if (add.length) todo.push(async () => store.setPrefs({ folders: [...have, ...add] }));
+    }
+    miss('money', api.fin.money.all()).forEach(x => todo.push(() => api.fin.money.put(x)));
+    if (!social.on) { const b = miss('bills', api.fin.localBills.all()); if (b.length) todo.push(async () => api.fin.localBills.save([...api.fin.localBills.all(), ...b])); }
+    let ok = 0;
+    for (const f of todo) await f().then(() => ok++, e => console.warn('[Bukas] restore', e));
+    return ok;
+  }
   $('#impJson').onclick = () => $('#impFile').click();
   $('#impFile').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -255,7 +293,7 @@ export function initPlan(api) {
     const list = Array.isArray(j) ? j : j?.tasks;
     if (!Array.isArray(list)) return toast("That file isn't a Bukas (or Doo) backup.");
     const ok = list.filter(t => t && typeof t.id === 'string' && typeof t.name === 'string' && t.id.length < 80);
-    if (!(await ask(`Restore ${ok.length} task${ok.length === 1 ? '' : 's'}? Tasks you already have stay; newer copies win.`))) return;
+    if (!(await ask(`Restore ${ok.length} task${ok.length === 1 ? '' : 's'}? Tasks you already have stay; newer copies win. Settings, folders, day counters and money in the file are added beside yours.`, { title: 'Restore backup', ok: 'Restore' }))) return;
     let n = 0;
     for (const t of ok) {
       const cur = store.get(t.id);
@@ -263,9 +301,9 @@ export function initPlan(api) {
       const { members, by, mdone, ...rest } = t;
       store.put({ ...api.newTask({}), ...rest, id: t.id.replace(/[^A-Za-z0-9_-]/g, '') || newId(), cat: catOf(rest) }); n++;
     }
-    if (j.prefs?.types && !store.types.length) store.setPrefs({ types: j.prefs.types.slice(0, 50) });
-    if (j.prefs?.circles && !(store.prefs.circles || []).length) store.setPrefs({ circles: j.prefs.circles.slice(0, 30) });
-    close($('#expDlg')); toast(`Restored ${n} task${n === 1 ? '' : 's'}`);
+    const ps = joinPrefs(store.prefs, j.prefs); if (Object.keys(ps).length) store.setPrefs(ps);
+    const more = await restoreMore(j);
+    close($('#expDlg')); toast(`Restored ${n} task${n === 1 ? '' : 's'}${more ? ` and ${more} other thing${more === 1 ? '' : 's'}` : ''}`);
   };
 
   return { renderGrid, dragging, compare, cmpDays, openExport };

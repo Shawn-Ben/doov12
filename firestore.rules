@@ -24,7 +24,7 @@ service cloud.firestore {
 
     // Username registry
     match /usernames/{name} {
-      allow read: if true;
+      allow get: if true; // sign-in looks one up by name; nobody can list them
       allow create: if signedIn() && request.resource.data.uid == me()
         && request.resource.data.name.lower() == name && name.matches('^[a-z0-9_.-]{3,20}$');
       allow update: if signedIn() && resource.data.uid == me() && request.resource.data.uid == me()
@@ -33,8 +33,9 @@ service cloud.firestore {
     }
 
     // Profiles
+    // What anyone signed in may look up: username, display name, photo, color. Birthday, status and schedule are in /cards.
     match /profiles/{uid} {
-      allow read: if signedIn();
+      allow get: if signedIn();
       allow create, update: if signedIn() && uid == me()
         && (!('photo' in request.resource.data) || request.resource.data.photo.size() < 300000)
         && (!('status' in request.resource.data) || request.resource.data.status in ['', 'free', 'busy', 'away', 'vacation', 'studying',
@@ -43,6 +44,20 @@ service cloud.firestore {
         && (!('statusEmoji' in request.resource.data) || request.resource.data.statusEmoji.size() <= 16)
         && (!('card' in request.resource.data) || (request.resource.data.card is string && request.resource.data.card.size() <= 20))
         && (!('nick' in request.resource.data) || (request.resource.data.nick is string && request.resource.data.nick.size() <= 30))
+        && (!('sched' in request.resource.data) || (request.resource.data.sched is list && request.resource.data.sched.size() <= 20));
+      allow delete: if signedIn() && uid == me();
+    }
+
+    // The friends-only half of a profile
+    match /cards/{uid} {
+      allow get: if signedIn() && (uid == me() || isFriend(uid, me()));
+      allow create, update: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['status', 'statusText', 'statusEmoji', 'bday', 'sched'])
+        && (!('status' in request.resource.data) || request.resource.data.status in ['', 'free', 'busy', 'away', 'vacation', 'studying',
+             'lockedin', 'workout', 'inclass', 'gaming', 'music', 'commute', 'sick', 'dnd', 'sleeping', 'custom'])
+        && (!('statusText' in request.resource.data) || (request.resource.data.statusText is string && request.resource.data.statusText.size() <= 30))
+        && (!('statusEmoji' in request.resource.data) || (request.resource.data.statusEmoji is string && request.resource.data.statusEmoji.size() <= 16))
+        && (!('bday' in request.resource.data) || (request.resource.data.bday is string && request.resource.data.bday.size() <= 5))
         && (!('sched' in request.resource.data) || (request.resource.data.sched is list && request.resource.data.sched.size() <= 20));
       allow delete: if signedIn() && uid == me();
     }
@@ -127,13 +142,19 @@ service cloud.firestore {
     }
 
     // Set tasks: members edit; each member's check-off lives in mdone[uid] and only they change it.
-    // Only the creator (by) deletes; other members can leave.
+    // Any member can add their own friends. Only the creator (by) removes people or deletes; other members can leave.
     match /shared/{id} {
+      function okIn(o, n, i) { return n.size() <= i || n[i] in o || isFriend(me(), n[i]); }
+      function okPeople(o, n, maker) {
+        return n is list && n.size() >= 2 && n.size() <= 8 && me() in n && (maker || n.hasAll(o))
+          && okIn(o, n, 0) && okIn(o, n, 1) && okIn(o, n, 2) && okIn(o, n, 3) && okIn(o, n, 4) && okIn(o, n, 5) && okIn(o, n, 6) && okIn(o, n, 7);
+      }
       allow read: if signedIn() && me() in resource.data.members;
       allow create: if signedIn() && okMembers(request.resource.data.members) && request.resource.data.get('by', me()) == me();
       allow update: if signedIn() && me() in resource.data.members && (
         // edit
-        ((request.resource.data.members == resource.data.members || okMembers(request.resource.data.members))
+        ((request.resource.data.members == resource.data.members
+            || okPeople(resource.data.members, request.resource.data.members, resource.data.get('by', me()) == me()))
           && (!('by' in resource.data) || request.resource.data.get('by', '') == resource.data.by)
           && (!('mdone' in resource.data) || request.resource.data.get('mdone', {}).diff(resource.data.mdone).affectedKeys().hasOnly([me()])))
         // leave
@@ -378,9 +399,10 @@ service cloud.firestore {
         || (me() in resource.data.invited
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invited', 'updated'])
           && request.resource.data.invited == resource.data.invited.removeAll([me()]))
-        // leave (not the owner or the payer)
-        || (me() in resource.data.members && me() != resource.data.owner && me() != resource.data.payer
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updated'])
+        // leave (not the owner; a payer who leaves hands the paying back to the owner)
+        || (me() in resource.data.members && me() != resource.data.owner
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'payer', 'updated'])
+          && request.resource.data.payer == (resource.data.payer == me() ? resource.data.owner : resource.data.payer)
           && request.resource.data.members == resource.data.members.removeAll([me()]))
         // tick or untick a due date: your own, or (one-payer bills) anyone's when you're the payer
         || (me() in resource.data.members

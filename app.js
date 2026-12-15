@@ -466,12 +466,13 @@ const repLabel = t => {
     if (l.length === 1) return l[0].e > l[0].f ? `${spanText(l[0])} (${days(l[0])} days)` : 'Once, ' + spanText(l[0]);
     return `${l.length} picked dates: ` + l.slice(0, 4).map(spanText).join(', ') + (l.length > 4 ? '…' : '');
   }
-  let s = r === 'custom' ? `Every ${t.every || 1} day${(t.every || 1) > 1 ? 's' : ''}`
+  const ev = Math.max(1, +t.every || 1); // a number, whatever a shared task holds: this goes into the page
+  let s = r === 'custom' ? `Every ${ev} day${ev > 1 ? 's' : ''}`
     : r === 'days' ? 'Every ' + ([...(t.days || [])].sort().map(i => DOW[i]).join(', ') || 'week') : RLBL[r] || 'Never';
   if (r !== 'never' && t.until) s += ' · stops ' + fmt(parse(t.until), SHORT);
   return s;
 };
-const mins = m => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim() : m + ' min');
+const mins = n => { const m = Math.max(0, Math.round(+n || 0)); return (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim() : m + ' min'); };
 const fsize = n => (n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
 function dcard({ o, d, done }) {
   if (o.src === 'fin') return fin.dcard(o); // a fund payment day or goal date: read only
@@ -500,7 +501,7 @@ function dcard({ o, d, done }) {
     const claim = o.src === 'sh' ? `<button class="plain claim" data-claim="${esc(k)}" data-sid="${esc(s.id)}">${s.who === me ? 'Unclaim' : s.who ? '' : 'Claim'}</button>` : '';
     return `<li class="subi${s.done ? ' on' : ''}"><button class="plain sbx" ${mine ? `data-sub="${esc(k)}" data-sid="${esc(s.id)}"` : 'disabled'} aria-pressed="${!!s.done}"><i></i><span>${esc(s.text)}</span></button>${who ? `<span class="sw-who" title="${esc(who.name)}">${av(who, 'mini')}</span>` : ''}${claim}</li>`;
   }).join('');
-  const links = (t.links || []).map(u => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><svg><use href="#i-link"/></svg>${esc(hostOf(u))}</a></li>`).join('');
+  const links = (t.links || []).map(safeUrl).filter(Boolean).map(u => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><svg><use href="#i-link"/></svg>${esc(hostOf(u))}</a></li>`).join('');
   const files = (t.files || []).map(f => `<button class="chip fchip" data-file="${esc(k)}" data-fid="${esc(f.id)}"><svg><use href="#i-clip"/></svg>${esc(f.name)} <small>${fsize(f.size)}</small></button>`).join('');
   const isBy = o.src === 'sh' && (!t.by || t.by === me), mk = markable(t);
   const acts = mine
@@ -514,7 +515,7 @@ function dcard({ o, d, done }) {
 <h3>${esc(t.name)}${done ? ' <span class="tag ok in"><svg><use href="#i-check"/></svg>Done</span>' : ''}</h3>${folders?.badge(t) || ''}${prog}<p>Type: ${chip}</p><p>Location: ${esc(t.location) || '—'}</p>
 <p>Deadline: ${d ? fmt(d, LONG) : 'None'}${t.time ? ' · ' + timeSpan(t) : ''}</p><p>Repeat: ${repLabel(t)}</p>
 <p>Priority: ${PNAME[prio(t, d)]}${t.priority ? '' : ' (auto)'}${t.escalate && PRI[t.priority] > 1 ? ' · turns High 1 day before the deadline' : ''}</p>${mk ? '' : '<p class="ev-note">📅 Event · nothing to mark as done</p>'}
-${t.focus ? `<p>Focused: ${mins(t.focus)} ⏱</p>` : ''}
+${+t.focus > 0 ? `<p>Focused: ${mins(t.focus)} ⏱</p>` : ''}
 ${subs ? `<p>Subtasks: ${(t.subs || []).filter(s => s.done).length}/${t.subs.length}</p><ul class="subl">${subs}</ul>` : ''}
 <p>Notes:${notes.length ? '' : ' —'}</p>${notes.length ? `<ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
 ${links ? `<p>Links:</p><ul class="linkl">${links}</ul>` : ''}${files ? `<div class="chips fl">${files}</div>` : ''}${acts}</article>`;
@@ -575,7 +576,9 @@ async function logDone(o, occ, val) {
   }
   const e = { id: o.t.id, o: o2, d: ymd(T.today), due: occ || o.t.due || '', ty: o.t.type || '' };
   if (social.on) e.act = await social.post({ kind: 'done', name: o.t.name, type: label(o.t), cat: o.t.cat || catOf(o.t) }).catch(() => '');
-  store.setPrefs({ log: [...log.filter(x => !(x.id === e.id && x.o === e.o)), e].slice(-400) });
+  const kept = log.filter(x => !(x.id === e.id && x.o === e.o)), next = [...kept, e];
+  // A plain new entry is sent on its own; replacing one or trimming the list sends the list
+  store.setPrefs({ log: next.slice(-400) }, kept.length === log.length && next.length <= 400 ? { log: e } : undefined);
 }
 function setArchived(o, on) {
   if (o.src === 'sh') return social.setMyDone(o.t.id, { ...doneState(o.t), archived: on }).then(() => toast(on ? 'Archived' : 'Restored'), oops);
@@ -712,12 +715,17 @@ function cirRow(pool, isOn) {
 const cirPool = (id, pool) => (circles().find(c => c.id === id)?.members || []).filter(m => pool.includes(m));
 const cirName = id => circles().find(c => c.id === id)?.name || 'the circle';
 document.addEventListener('click', e => { if (e.target.closest('[data-cir-new]')) people.openCircle(); });
+// In a Set task someone else made, the people already in it stay: you can add your friends, only its maker removes
+const inAlready = () => (S.edit?.src === 'sh' && S.edit.t.by && S.edit.t.by !== S.user?.uid ? new Set(others(S.edit.t)) : new Set());
 function renderShare(t) {
+  const lock = inAlready(), maker = lock.size ? fname(S.edit.t.by) : '';
+  $('#shareNote').hidden = !lock.size; $('#shareNote').textContent = lock.size ? `You can add your friends. Only ${maker} can remove people.` : '';
   const s = S.soc, box = $('#shareBox');
   const fr = s ? [...s.friends].filter(([, f]) => f.status === 'friends').map(([fid]) => fid) : [];
   const ids = [...new Set([...fr, ...(t ? others(t) : []), ...shareSel])];
   box.hidden = !social.on || !ids.length;
-  $('#sharePick').innerHTML = ids.map(id => `<button type="button" class="chip pchip" data-u="${esc(id)}" aria-pressed="${shareSel.has(id)}">${av(s?.profiles.get(id), 'mini')}${esc(fname(id))}</button>`).join('');
+  $('#sharePick').innerHTML = ids.map(id => lock.has(id) ? `<button type="button" class="chip pchip in" aria-pressed="true" disabled title="Already in this task">${av(s?.profiles.get(id), 'mini')}${esc(fname(id))} ✓</button>`
+    : `<button type="button" class="chip pchip" data-u="${esc(id)}" aria-pressed="${shareSel.has(id)}">${av(s?.profiles.get(id), 'mini')}${esc(fname(id))}</button>`).join('');
   const cs = circles(); $('#cirPick').hidden = !social.on;
   $('#cirPick').innerHTML = !cs.length ? cirRow(ids, () => false) : cs.map(c => `<button type="button" class="chip cchip" data-cir="${esc(c.id)}" aria-pressed="${c.members.every(m => shareSel.has(m))}">◎ ${esc(c.name)} <small>${c.members.length}</small></button>`).join('');
 }
@@ -729,7 +737,8 @@ $('#sharePick').addEventListener('click', e => {
 $('#cirPick').addEventListener('click', e => {
   const b = e.target.closest('[data-cir]'); if (!b) return;
   const c = circles().find(x => x.id === b.dataset.cir); if (!c) return;
-  if (c.members.every(m => shareSel.has(m))) c.members.forEach(m => shareSel.delete(m));
+  const lock = inAlready();
+  if (c.members.every(m => shareSel.has(m))) c.members.forEach(m => lock.has(m) || shareSel.delete(m));
   else { c.members.forEach(m => shareSel.add(m)); if (shareSel.size > MAXF) { shareSel = new Set([...shareSel].slice(0, MAXF)); toast(`A Set task can have up to ${MAXF} friends`); } }
   renderShare(S.edit?.t);
 });
@@ -951,7 +960,11 @@ async function openFile(k, fid) {
   toast('Opening…');
   const d = await social.getFile(owner(o), fid).catch(() => null);
   if (!d?.data) return toast("Couldn't open that file.");
-  const blob = await (await fetch(d.data)).blob(), url = URL.createObjectURL(blob);
+  if (!/^data:/.test(d.data)) return toast("Couldn't open that file.");
+  let blob = await (await fetch(d.data)).blob();
+  // Web pages and scripts are only ever saved, never opened inside Bukas
+  if (!/^image\//.test(d.type) && /html|xml|svg|script/i.test(blob.type)) blob = new Blob([blob], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
   if (/^image\//.test(d.type)) { $('#imgName').textContent = f.name; $('#imgView').src = url; $('#imgSave').href = url; $('#imgSave').download = f.name; show($('#imgDlg')); return; }
   const a = document.createElement('a'); a.href = url; a.download = f.name; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60e3);
@@ -1721,6 +1734,9 @@ function doAct(a, b) {
   else if (a === 'invite') people.openInvite();
   else if (a === 'export') plan.openExport();
   else if (a === 'rec') newRecovery(true);
+  else if (a === 'del') {
+    $('#delForm').reset(); $('#delForm .err').textContent = ''; $('#delShared').hidden = !social.on; show($('#delDlg'));
+  }
   else if (a === 'full') toggleFull();
   else if (a === 'prof') setTimeout(() => $('#setBtn').click(), 120); // phones: the gear lives here
   else if (a === 'reload') $('#rlBtn').click();
@@ -2435,16 +2451,44 @@ async function enter(user) {
   S.user = user; S.det = null;
   const cloud = await auth.cloud();
   store.init(user, cloud); social.start(user, cloud);
+  await Promise.race([store.ready, new Promise(r => setTimeout(r, 4000))]); // a new device waits for your settings, so nothing is saved over them
+  if (S.user !== user && S.user?.uid !== user.uid) return; // signed out meanwhile
   greet(); renderMe(); setAuth('in'); render();
   refreshPush(); remind(); handleOpen();
   setTimeout(() => tour.maybe(), 2500); // after the splash and the first sync, so existing users with tasks never see it
 }
+let leaving = false;
 async function signOut() {
+  if (leaving) return; leaving = true;
+  try {
+    if (!(await auth.synced(navigator.onLine ? 4000 : 800)) && !(await ask('Some of your latest changes are still only on this device. Signing out now loses them. Connect to the internet first to keep them.', { title: 'Not saved yet', ok: 'Sign out anyway', no: 'Stay signed in', danger: true }))) return;
+    await leave('Signed out');
+  } finally { leaving = false; }
+}
+// Leave this account: its notifications stop here and, for a synced account, its data is cleared from this device
+async function leave(msg, wipe = auth.mode === 'firebase') {
+  const uid = S.user?.uid;
+  await disablePush().catch(e => console.warn('[Doo] push', e));
   for (const d of $$('dialog[open]')) d.close();
   sb.close(); plan.compare(null); store.reset(); social.stop(); love.stop(); folders.reset(); ibx?.reset();
   try { await auth.logout(); } catch (e) { console.warn(e); }
-  S.user = null; inNow = null; authForm.reset(); setMode('login'); setAuth('out'); toast('Signed out');
+  if (wipe && uid) {
+    store.wipe(uid); await pic.forget(uid);
+    ['doo.money.' + uid, 'doo.bills.' + uid, 'doo.timer', 'doo.rem', 'doo.finrem', 'doo.flt', 'doo.trp.sel', 'doo.presets'].forEach(k => { try { localStorage.removeItem(k); } catch {} });
+    setFilters?.({ ...F0 });
+  }
+  S.user = null; inNow = null; authForm.reset(); setMode('login'); setAuth('out'); toast(msg);
 }
+// Delete account
+$('#delForm').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target, err = f.querySelector('.err'), pw = f.cur.value; err.textContent = '';
+  if (!pw) { err.textContent = 'Enter your password to delete your account.'; return f.cur.focus(); }
+  busy(f.querySelector('[type=submit]'), async () => {
+    try { await auth.remove(pw); } catch (x) { err.textContent = x.message; return; }
+    await leave('Your account is deleted', true);
+  });
+});
+$('#delBackup').onclick = () => $('#expJson').click();
 $$('[data-mode]').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); AF.user.focus(); }));
 authForm.addEventListener('submit', async e => {
   e.preventDefault();
@@ -2501,9 +2545,11 @@ function remind() {
   const now = new Date(), today = T.today, m0 = now.getHours() * 60 + now.getMinutes(), sent = new Set(load('doo.rem', []));
   for (const o of pool()) {
     const t = o.t;
-    if (o.src === 'fr' || !/^\d{2}:\d{2}$/.test(t.time || '') || !occs(t, today, today, 1).length || doneAt(t, today)) continue;
-    const [h, m] = t.time.split(':').map(Number), at = h * 60 + m, k = `${t.id}:${ymd(today)}`;
-    if (at >= m0 && at - m0 <= 15 && !sent.has(k)) {
+    if (o.src === 'fr' || !/^\d{2}:\d{2}$/.test(t.time || '')) continue;
+    const [h, m] = t.time.split(':').map(Number);
+    for (const n of [0, 1]) { // tomorrow too: at 11:50 PM a 12:05 AM task is 15 minutes away
+      const d = addD(today, n), at = n * 1440 + h * 60 + m, k = `${t.id}:${ymd(d)}`;
+      if (at < m0 || at - m0 > 15 || sent.has(k) || !occs(t, d, d, 1).length || doneAt(t, d)) continue;
       sent.add(k);
       localNote(`Due at ${fmtTime(t.time)}`, t.name, 'due-' + t.id, '/?open=task&id=' + t.id).then(ok => ok || toast(`⏰ ${t.name} is due at ${fmtTime(t.time)}`));
     }
@@ -2526,8 +2572,8 @@ function autoArchive(ts) {
 function logFocus(min, id) {
   if (min < 1) return;
   const f = { ...(store.prefs.focus || {}) }, k = ymd(T.today), cut = ymd(addD(T.today, -90));
-  f[k] = (f[k] || 0) + min; for (const d in f) if (d < cut) delete f[d];
-  store.setPrefs({ focus: f });
+  f[k] = (f[k] || 0) + min; const old = Object.keys(f).filter(d => d < cut); old.forEach(d => delete f[d]);
+  store.setPrefs({ focus: f }, old.length ? undefined : { focus: { [k]: min } });
   const t = id && store.get(id); if (t) store.put({ ...t, focus: (t.focus || 0) + min, updated: Date.now() });
 }
 

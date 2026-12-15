@@ -35,7 +35,8 @@ export async function enablePush() {
 export async function disablePush() {
   const sub = await (await reg())?.pushManager.getSubscription().catch(() => null);
   if (!sub) return;
-  if (social.on) await social.dropPush(await idOf(sub.endpoint)).catch(() => {});
+  // Offline this would wait forever; switching the subscription off below is what stops the notifications
+  if (social.on) await Promise.race([social.dropPush(await idOf(sub.endpoint)).catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
   await sub.unsubscribe().catch(() => {});
 }
 

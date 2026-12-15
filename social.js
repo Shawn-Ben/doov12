@@ -4,6 +4,7 @@
 //   users/{uid}/friends/{fid}.nick   the nickname again, only when nickShare is on (the friend can read this doc)
 //   users/{uid}/nudges/{id}     from, text, at
 //   users/{uid}/activity/{id}   kind, name, cat, at, reacts{uid: emoji}  (newest-first ids)
+//   cards/{uid}                 status, statusText, statusEmoji, bday, sched  (friends only; profiles/{uid} is what anyone can look up)
 //   users/{uid}/blocked/{bid}   at
 //   users/{uid}/push/{id}       sub, tz, at
 //   users/{uid}/files/{fid}     name, type, size, data, cat
@@ -26,7 +27,8 @@
 //   trips/{id}                  name, dest, start, end, arrive, notes, pack[{id, t, done}], cur, owner, members[], invited[], rt, at, updated
 //   trips/{id}/plans/{pid}      day, time, dur, name, kind, place, to, url, cost, booked, note, by, at, updated
 import { cleanProfile } from './auth.js';
-import { descId } from './util.js';
+import { descId, asMine, catOf } from './util.js';
+import { store } from './store.js';
 
 const subs = new Set(), L = new Map();
 let F, db, me, st = null, queued = false;
@@ -49,6 +51,7 @@ const drop = key => { L.get(key)?.(); L.delete(key); };
 const onDrop = key => {
   const fid = key.split(':')[1];
   if (key.startsWith('t:')) { st?.ftasks.delete(fid); emit(); }
+  if (key.startsWith('c:')) { CARD.delete(fid); build(fid); emit(); }
   if (key.startsWith('a:') && fid !== me) { st?.acts.delete(fid); emit(); }
   if (key.startsWith('fc:')) { st?.fcon.delete(fid); emit(); }
   if (key.startsWith('tp:')) { st?.tplans.delete(fid); emit(); }
@@ -58,13 +61,21 @@ const cats = c => (Array.isArray(c) ? c : ['*']);
 const RAW = new Map();
 const shown = p => { RAW.set(p.uid, p); const real = p.nick || p.name, nk = st?.notes.get(p.uid)?.nick; return { ...p, user: p.name, real, name: nk || real, nicked: !!nk }; };
 const reshow = () => { for (const [uid, p] of RAW) if (st?.profiles.has(uid)) st.profiles.set(uid, shown(p)); };
-const prof = uid => listen('p:' + uid, ref('profiles', uid), s => { st.profiles.set(uid, shown(cleanProfile(s.exists() ? { uid, ...s.data() } : { uid, name: 'Unknown' }))); emit(); });
+// A profile has two halves: the public one and, for friends, the card. A field still in the public half is the newer one.
+const PUB = new Map(), CARD = new Map();
+const build = uid => { const p = PUB.get(uid); if (st && p) st.profiles.set(uid, shown(cleanProfile({ uid, ...CARD.get(uid), ...p }))); };
+const prof = uid => listen('p:' + uid, ref('profiles', uid), s => { PUB.set(uid, s.exists() ? s.data() : { name: 'Unknown' }); build(uid); emit(); });
+let noCards = false; // the published rules don't know /cards yet
+const card = uid => { if (!noCards) listen('c:' + uid, ref('cards', uid), s => { CARD.set(uid, s.exists() ? s.data() : {}); build(uid); emit(); }); };
+let pubMe = null, cardMe = null, rawSes = [];
+const buildMe = () => { if (st && pubMe && cardMe) { st.me = cleanProfile({ uid: me, ...cardMe, ...pubMe }); emit(); } };
+const buildSes = () => { st.sessions = rawSes.filter(x => !st.blocked.has(x.by)); };
 const byCat = (c, q) => (c.includes('*') ? q : F.query(q, F.where('cat', 'in', c.slice(0, 30))));
 
 // Keep listeners in step with friends, sharing, Set-task and session members
 function sync() {
   if (!st) return;
-  const keep = new Set(['f', 'n', 's', 'me', 'z', 'ss', 'b', 'ct', 'fd', 'lv', 'fn', 'fi', 'my', 'bl', 'bi', 'tr', 'ti', 'a:' + me]);
+  const keep = new Set(['f', 'n', 's', 'me', 'mc', 'z', 'ss', 'b', 'ct', 'fd', 'lv', 'fn', 'fi', 'my', 'bl', 'bi', 'tr', 'ti', 'a:' + me]);
   const people = new Set();
   st.shared.forEach(t => (t.members || []).forEach(m => people.add(m)));
   st.sessions.forEach(x => (x.members || []).forEach(m => people.add(m)));
@@ -89,7 +100,7 @@ function sync() {
   for (const [fid, f] of st.friends) {
     keep.add('p:' + fid); prof(fid);
     if (f.status !== 'friends') continue;
-    keep.add('i:' + fid);
+    keep.add('i:' + fid); keep.add('c:' + fid); card(fid);
     listen('i:' + fid, ref('users', fid, 'friends', me), s => { st.inbound.set(fid, s.exists() ? s.data() : {}); sync(); emit(); });
     const inb = st.inbound.get(fid), note = st.notes.get(fid) || {};
     const c = inb?.share ? cats(inb.shareCats) : [];
@@ -119,10 +130,11 @@ export const social = {
     listen('f', col('users', me, 'friends'), s => { st.friends = new Map(s.docs.map(d => [d.id, d.data()])); sync(); });
     listen('n', col('users', me, 'notes'), s => { st.notes = new Map(s.docs.map(d => [d.id, d.data()])); reshow(); sync(); });
     listen('s', F.query(col('shared'), F.where('members', 'array-contains', me)), s => { st.shared = s.docs.map(d => d.data()); sync(); });
-    listen('ss', F.query(col('sessions'), F.where('members', 'array-contains', me)), s => { st.sessions = s.docs.map(d => ({ id: d.id, ...d.data() })); sync(); });
-    listen('me', ref('profiles', me), s => { if (s.exists()) { st.me = cleanProfile({ uid: me, ...s.data() }); emit(); } });
+    listen('ss', F.query(col('sessions'), F.where('members', 'array-contains', me)), s => { rawSes = s.docs.map(d => ({ id: d.id, ...d.data() })); buildSes(); sync(); });
+    listen('me', ref('profiles', me), s => { if (s.exists()) { pubMe = s.data(); buildMe(); } });
+    L.set('mc', F.onSnapshot(ref('cards', me), s => { cardMe = s.exists() ? s.data() : {}; buildMe(); }, () => { noCards = true; cardMe = {}; buildMe(); }));
     listen('z', col('users', me, 'nudges'), s => { st.nudges = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at); emit(); });
-    listen('b', col('users', me, 'blocked'), s => { st.blocked = new Set(s.docs.map(d => d.id)); emit(); });
+    listen('b', col('users', me, 'blocked'), s => { st.blocked = new Set(s.docs.map(d => d.id)); buildSes(); sync(); });
     listen('ct', F.query(col('counters'), F.where('members', 'array-contains', me)), s => { st.counters = s.docs.map(d => ({ ...d.data(), id: d.id })); st.ctrReady = true; sync(); });
     listen('fd', F.query(col('folders'), F.where('members', 'array-contains', me)), s => { st.folders = s.docs.map(d => ({ ...d.data(), id: d.id })); sync(); });
     listen('lv', F.query(col('love'), F.where('members', 'array-contains', me)), s => { st.love = s.docs.map(d => ({ ...d.data(), id: d.id })); sync(); });
@@ -135,7 +147,7 @@ export const social = {
     listen('ti', F.query(col('trips'), F.where('invited', 'array-contains', me)), s => { st.tinv = s.docs.map(d => ({ ...d.data(), id: d.id })); sync(); });
     listen('my', col('users', me, 'money'), s => { st.money = s.docs.map(d => ({ ...d.data(), id: d.id })); st.moneyReady = true; emit(); });
   },
-  stop(silent) { L.forEach(u => u()); L.clear(); st = null; watched.clear(); if (!silent) emit(); },
+  stop(silent) { L.forEach(u => u()); L.clear(); st = null; watched.clear(); PUB.clear(); CARD.clear(); RAW.clear(); pubMe = cardMe = null; rawSes = []; noCards = false; if (!silent) emit(); },
   subscribe(f) { subs.add(f); return () => subs.delete(f); },
   // Load a friend's shared tasks without showing them in Tasks (calendar compare)
   watch(fid, on) { on ? watched.add(fid) : watched.delete(fid); sync(); },
@@ -163,12 +175,60 @@ export const social = {
     const b = F.writeBatch(db);
     b.delete(ref('users', me, 'friends', fid)); b.delete(ref('users', fid, 'friends', me)); b.delete(ref('users', me, 'notes', fid));
     b.set(ref('users', me, 'blocked', fid), { at: Date.now() });
+    const cut = social.ties(fid); // before the listeners catch up
     await b.commit();
-    // Stop sharing day counters with them
-    for (const c of st.counters) {
-      if (c.owner === me && c.friend === fid && c.members.length > 1) await social.putCounter({ ...c, members: [me] }).catch(() => {});
-      else if (c.owner === fid) await social.leaveCounter(c).catch(() => {});
+    let left = 0;
+    for (const t of cut) await t.run().catch(e => { left++; warn(e); });
+    return left; // how many couldn't be undone
+  },
+  // Everything I share with someone and how blocking them undoes it: [{ how: 'end' | 'out' (they go) | 'go' (I go), what, run }].
+  // In something a third person owns, we both stay.
+  ties(fid) {
+    const out = [], add = (how, what, run) => out.push({ how, what, run }), has = l => (l || []).includes(fid);
+    for (const p of st.love) if (has(p.members)) add('end', p.ok?.[me] && p.ok?.[fid] ? 'your Love page' : 'the partner request', async () => {
+      const s = await F.getDocs(col('love', p.id, 'items'));
+      for (const d of s.docs) await F.deleteDoc(d.ref);
+      await social.endLove(p.id);
+    });
+    for (const t of st.shared) if (has(t.members)) {
+      if (t.by === me && t.members.length > 2) add('out', t.name, () => social.patchShared(t.id, { members: F.arrayRemove(fid), updated: Date.now() }));
+      else if (t.by === me) add('out', t.name, () => social.toOwn(t));
+      else if (t.by === fid || (!t.by && t.members.length < 3)) add('go', t.name, () => social.leaveShared(t.id));
     }
+    const own = (list, inv, kick, uninv, leave, decline) => {
+      for (const x of list) {
+        if (x.owner === me && has(x.members)) add('out', x.name, () => kick(x));
+        else if (x.owner === me && has(x.invited)) add('out', x.name, () => uninv(x));
+        else if (x.owner === fid) add('go', x.name, () => leave(x));
+      }
+      for (const x of inv) if (x.owner === fid) add('go', x.name, () => decline(x));
+    };
+    own(st.trips, st.tinv, x => social.kickTrip(x.id, fid), x => social.inviteTrip(x.id, fid, false), x => social.leaveTrip(x.id), x => social.declineTrip(x.id));
+    own(st.bills, st.binv, async x => { if (x.payer === fid) await social.planBill(x.id, { payer: me }); await social.kickBill(x.id, fid); },
+      x => social.inviteBill(x.id, fid, false), x => social.leaveBill(x.id, x.payer === me ? x.owner : ''), x => social.declineBill(x.id));
+    const fo = x => ({ ...x, owner: Object.entries(x.roles || {}).find(([, r]) => r === 'Owner')?.[0] });
+    own(st.funds.map(fo), st.finv.map(fo), x => social.kickFund(x.id, fid), x => social.inviteFund(x.id, fid, false), x => social.leaveFund(x.id), x => social.declineFund(x.id));
+    own(st.folders, [], x => F.updateDoc(ref('folders', x.id), { members: x.members.filter(m => m !== fid), updated: Date.now() }), null, x => social.leaveFolder(x), null);
+    for (const x of st.sessions) if (has(x.members) && x.endAt > Date.now()) {
+      if (x.by === me) add('end', 'your focus session', () => social.endSession(x.id));
+      else if (x.by === fid && x.joined?.[me]) add('go', 'their focus session', () => social.joinSession(x.id, false));
+    }
+    for (const c of st.counters) {
+      if (c.owner === me && c.friend === fid && c.members.length > 1) add('', '', () => social.putCounter({ ...c, members: [me] }));
+      else if (c.owner === fid) add('', '', () => social.leaveCounter(c));
+    }
+    return out;
+  },
+  // A Set task that becomes only mine: my copy (with my check-offs and the files), then the shared one goes
+  async toOwn(raw) {
+    const { members, by, mdone, ...t } = asMine(raw, me), cat = t.cat || catOf(t);
+    for (const f of t.files || []) {
+      const d = await social.getFile({ sh: raw.id }, f.id).catch(() => null); if (!d) continue;
+      await social.putFile({ uid: me }, f.id, { ...d, cat });
+      await social.delFile({ sh: raw.id }, f.id).catch(() => {});
+    }
+    store.put({ ...t, cat, updated: Date.now() });
+    await social.removeShared(raw.id);
   },
   unblock: fid => F.deleteDoc(ref('users', me, 'blocked', fid)),
   report: (about, reason, text) => F.setDoc(ref('reports', descId()), { from: me, about, reason, text: String(text || '').slice(0, 500), at: Date.now() }),
@@ -265,7 +325,7 @@ export const social = {
   joinBill: id => F.updateDoc(ref('bills', id), { members: F.arrayUnion(me), invited: F.arrayRemove(me), updated: Date.now() }),
   declineBill: id => F.updateDoc(ref('bills', id), { invited: F.arrayRemove(me), updated: Date.now() }),
   kickBill: (id, uid) => F.updateDoc(ref('bills', id), { members: F.arrayRemove(uid), rt: uid, updated: Date.now() }),
-  leaveBill: id => F.updateDoc(ref('bills', id), { members: F.arrayRemove(me), updated: Date.now() }),
+  leaveBill: (id, payer) => F.updateDoc(ref('bills', id), { members: F.arrayRemove(me), ...(payer ? { payer } : {}), updated: Date.now() }),
   // key: 'YYYY-MM-DD_uid'
   tickBill: (id, key, on) => F.updateDoc(ref('bills', id), { ['paid.' + key]: on ? true : F.deleteField(), pk: key, updated: Date.now() }),
   delBill: id => F.deleteDoc(ref('bills', id)),

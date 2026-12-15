@@ -276,7 +276,7 @@ export function ask(text, { ok, no = 'Cancel', danger, title = '', alt = '' } = 
   const bad = danger ?? /^(Delete|Remove|Block|Leave|End|Reset|Stop)$/.test(verb || '');
   if (d.open) d.close();
   d.querySelector('#askTitle').textContent = title; d.querySelector('#askTitle').hidden = !title;
-  d.querySelector('#askText').textContent = text;
+  d.querySelector('#askText').textContent = text; d.querySelector('#askText').classList.toggle('long', /\n/.test(text)); // a list reads better from the left
   y.textContent = ok || (verb === 'Ask' ? 'Send' : verb === 'Make' ? 'Make new' : verb) || 'OK'; y.classList.toggle('danger', bad); n.textContent = no;
   z.hidden = !alt; z.textContent = alt; y.parentElement.classList.toggle('stack', !!alt);
   return new Promise(res => {

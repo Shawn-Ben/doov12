@@ -38,5 +38,7 @@ export const pic = {
     store.setMeta('bgpic', { at, data })?.catch(e => { console.warn('[Doo] picture sync failed', e); pic.onfail?.(); }); store.setPrefs({ pic: m });
   },
   source: async () => { const r = store.uid && await read(store.uid); return r && cur && r.at === cur.at ? r : null; },
+  // This device's copy only (signing out of a synced account)
+  forget: uid => write(uid, null).catch(() => {}),
   async remove() { const uid = store.uid; if (!uid) return; await write(uid, null).catch(() => {}); store.setMeta('bgpic', null)?.catch(() => {}); store.setPrefs({ pic: null }); },
 };

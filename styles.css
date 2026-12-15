@@ -1324,7 +1324,8 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 /* ---------- Folder cards shaped like folders ---------- */
 /* In-app confirm card */
 .askd .dlg-body{text-align:center}
-.askd #askText{font-size:1.05em;line-height:1.4;margin:4px 0 8px}
+.askd #askText.long{text-align:left}
+.askd #askText{white-space:pre-line;overflow-wrap:anywhere;font-size:1.05em;line-height:1.4;margin:4px 0 8px}
 .askd .dlg-actions{justify-content:center;gap:12px}
 .askd .dlg-actions.stack{flex-direction:column-reverse;align-items:stretch;gap:10px}
 .askd .dlg-actions.stack .btn{white-space:normal;height:auto;min-height:44px;padding-block:8px}

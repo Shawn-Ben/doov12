@@ -25,6 +25,9 @@ export default async function handler(req, res) {
 
   const me = (await profile(db, from)).name || 'A friend';
   const friendOf = async (a, b) => (await db.doc(`users/${a}/friends/${b}`).get()).data()?.status;
+  const blocked = async (a, b) => (await db.doc(`users/${a}/blocked/${b}`).get()).exists; // a blocked b
+  // Everyone else in it, without the people who blocked the sender
+  const rest = async ms => { const l = ms.filter(m => m !== from), no = await Promise.all(l.map(m => blocked(m, from))); return l.filter((_, i) => !no[i]); };
   const muted = async (a, b) => !!(await db.doc(`users/${a}/notes/${b}`).get()).data()?.mute;
   let sent = 0;
 
@@ -41,15 +44,15 @@ export default async function handler(req, res) {
   } else if (kind === 'shared' && str(id)) {
     const t = (await db.doc(`shared/${id}`).get()).data();
     if (!t?.members?.includes(from)) return send(res, 403, { error: 'Not allowed.' });
-    for (const m of t.members) if (m !== from) sent += await pushTo(db, m, { title: `${me} set a task with you`, body: t.name, tag: 'sh-' + id, url: '/?open=task&id=' + id });
+    for (const m of await rest(t.members)) sent += await pushTo(db, m, { title: `${me} set a task with you`, body: t.name, tag: 'sh-' + id, url: '/?open=task&id=' + id });
   } else if (kind === 'comment' && str(id) && str(cid)) {
     const [t, c] = await Promise.all([db.doc(`shared/${id}`).get(), db.doc(`shared/${id}/comments/${cid}`).get()]);
     if (!t.data()?.members?.includes(from) || c.data()?.from !== from) return send(res, 403, { error: 'Not allowed.' });
-    for (const m of t.data().members) if (m !== from) sent += await pushTo(db, m, { title: `${me} on "${t.data().name}"`, body: c.data().text, tag: 'cm-' + id, url: '/?open=comments&id=' + id });
+    for (const m of await rest(t.data().members)) sent += await pushTo(db, m, { title: `${me} on "${t.data().name}"`, body: c.data().text, tag: 'cm-' + id, url: '/?open=comments&id=' + id });
   } else if (kind === 'session' && str(id)) {
     const x = (await db.doc(`sessions/${id}`).get()).data();
     if (x?.by !== from) return send(res, 403, { error: 'Not allowed.' });
-    for (const m of x.members) if (m !== from) sent += await pushTo(db, m, { title: `${me} started a focus session 📚`, body: `${x.min} minutes${x.name ? ' · ' + x.name : ''}. Tap to join.`, tag: 'ses-' + id, url: '/?open=session&id=' + id });
+    for (const m of await rest(x.members)) sent += await pushTo(db, m, { title: `${me} started a focus session 📚`, body: `${x.min} minutes${x.name ? ' · ' + x.name : ''}. Tap to join.`, tag: 'ses-' + id, url: '/?open=session&id=' + id });
   } else return send(res, 400, { error: 'Unknown notification.' });
 
   send(res, 200, { sent });
