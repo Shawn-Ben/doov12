@@ -4,6 +4,7 @@
 // (reduced motion, the Theme Editor's tiles) is simply one draw, and any size works, from the whole screen to a tile.
 // C holds the theme's colors as hex: ink, sheet, hdr, today, key, pink, green, plus dark (is the theme dark?) and acc (Binary's own color).
 import { mixHex as mix, rgbOf, toHsl, hsl, fit } from './colors.js';
+import { painting } from './starry.js';
 
 // dark: the scene paints its own night behind the page, whatever the theme is. The rest draw on the theme's own page color.
 export const SCENES = {
@@ -357,49 +358,13 @@ const make = {
   },
 };
 
-// The painting: Van Gogh's "The Starry Night", flowing along its own brush strokes. A small flow map (the big swirls, a turn around every star,
-// wind for the rest) moves the paint a little in two overlapping steps, so it never tears or jumps; the dark cypress and hills stay put.
-export const PAINTING = 'icons/starry-night.webp';
-const STARS = [[102, 38, 48], [208, 25, 26], [307, 28, 36], [372, 47, 24], [515, 55, 46], [205, 120, 38], [714, 96, 72], [610, 150, 36], [295, 222, 22], [312, 310, 54], [108, 330, 30], [18, 315, 22]]; // x, y, size in the picture
-function painting(cv, loop) {
-  const gl = cv.getContext('webgl', { antialias: false, alpha: false, depth: false, powerPreference: 'low-power' }); if (!gl) return null;
-  const n = STARS.length, VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}', FS = `precision highp float;uniform vec2 R;uniform float T;uniform sampler2D I;uniform vec3 S[${n}];const vec2 P=vec2(764.,401.);
-vec3 tx(vec2 p){return texture2D(I,p/P).rgb;}
-vec2 sw(vec2 p,vec2 c,float r,float k){vec2 d=p-c;float q=length(d)/r;return vec2(-d.y,d.x)/r*k*exp(-q*q*1.6)*2.2;}
-vec2 fl(vec2 p){vec2 v=vec2(.9,.28*sin(p.x*.013+p.y*.01));v+=sw(p,vec2(432.,232.),95.,1.5)+sw(p,vec2(576.,288.),52.,1.3);
-for(int i=0;i<${n};i++)v=mix(v,vec2(-(p.y-S[i].y),p.x-S[i].x)/S[i].z*1.15,exp(-pow(length(p-S[i].xy)/S[i].z,4.)*.55));return v;}
-void main(){vec2 u=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R;float a=R.x/R.y,b=P.x/P.y;vec2 s=a>b?vec2(1.,b/a):vec2(a/b,1.);
-vec2 m=vec2(a>b?.5:clamp(.62,s.x*.5,1.-s.x*.5),a>b?.45*s.y+.05+.5*(1.-s.y):.5);vec2 p=clamp(((u-.5)*s+m)*P,vec2(3.),P-3.);
-vec3 c0=tx(p);float l=dot(c0,vec3(.3,.59,.11)),still=smoothstep(.1,.3,l+c0.b*.35),edge=smoothstep(0.,14.,min(min(p.x,P.x-p.x),min(p.y,P.y-p.y)));vec2 v=fl(p)*still*edge*9.;
-float t=T*.085,f1=fract(t),f2=fract(t+.5);vec3 A=tx(clamp(p-v*(f1-.5),vec2(1.),P-1.)),B=tx(clamp(p-v*(f2-.5),vec2(1.),P-1.)),c=mix(A,B,abs(f1*2.-1.));
-vec3 blur=(tx(p+vec2(1.6,0.))+tx(p-vec2(1.6,0.))+tx(p+vec2(0.,1.6))+tx(p-vec2(0.,1.6)))*.25;c+=(c0-blur)*.45;
-for(int i=0;i<${n};i++){float q=length(p-S[i].xy)/S[i].z;c+=vec3(.16,.13,.03)*exp(-q*q*2.)*(.5+.5*sin(T*.7+S[i].x));}
-gl_FragColor=vec4(c*.86,1.);}`;
-  const sh = (k, s) => { const x = gl.createShader(k); gl.shaderSource(x, s); gl.compileShader(x); return gl.getShaderParameter(x, gl.COMPILE_STATUS) ? x : null; }, a = sh(gl.VERTEX_SHADER, VS), b = sh(gl.FRAGMENT_SHADER, FS); if (!a || !b) return null;
-  const pr = gl.createProgram(); gl.attachShader(pr, a); gl.attachShader(pr, b); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null; gl.useProgram(pr);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const at = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-  const U = k => gl.getUniformLocation(pr, k); gl.uniform3fv(U('S[0]'), STARS.flat());
-  let stop = null, dead = false, T = 0; const t0 = performance.now();
-  const paint = () => { gl.uniform1f(U('T'), T); gl.drawArrays(gl.TRIANGLES, 0, 3); }, draw = now => { T = now ? (now - t0) / 1000 : 0; paint(); };
-  const size = () => { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const k = min(1.5, DPR(), 1600 / w); cv.width = max(2, Math.round(w * k)); cv.height = max(2, Math.round(h * k)); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U('R'), cv.width, cv.height); paint(); };
-  const img = new Image(), ro = new ResizeObserver(() => stop && size()); ro.observe(cv);
-  img.onload = () => { // the still picture sits underneath (CSS) until the moving one is ready
-    if (dead) return; gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
-    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    size(); stop = loop(draw, SCENES.vangogh.fps); cv.style.opacity = 1;
-  };
-  cv.style.opacity = 0; img.src = PAINTING;
-  return () => { dead = true; stop?.(); ro.disconnect(); gl.getExtension('WEBGL_lose_context')?.loseContext(); };
-}
-
 // Start a scene in a canvas. loop(draw, fps) is the app's shared loop. Tiles pass hover: true: one still frame that plays only while it's pointed at.
 export function startScene(id, cv, C, loop, hover = false) {
-  if (id === 'vangogh') return painting(cv, loop);
-  const g = cv.getContext('2d'), t0 = performance.now() / 1000; let W = 0, H = 0, f = null, t = 40, stop = null;
-  const draw = now => { t = 40 + (now ? now / 1000 - t0 : 0); f?.(g, t); };
+  if (id === 'vangogh') return painting(cv, loop, SCENES.vangogh.fps); // its own file: starry.js
+  const g = cv.getContext('2d'), t0 = performance.now() / 1000; let W = 0, H = 0, f = null, t = 40, stop = null, off = false;
+  const draw = now => { if (off) return; t = 40 + (now ? now / 1000 - t0 : 0); f?.(g, t); };
   const size = () => {
-    const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || (w === W && h === H)) return; // hidden: wait until there is room
+    const w = cv.clientWidth, h = cv.clientHeight; off = !w || !h; if (off || (w === W && h === H)) return; // hidden: wait until there is room
     W = w; H = h; const k = min(hover ? 1 : 1.75, DPR()); cv.width = Math.round(W * k); cv.height = Math.round(H * k); g.setTransform(k, 0, 0, k, 0, 0); f = make[id](W, H, C); f(g, t);
   };
   size(); const ro = new ResizeObserver(size); ro.observe(cv);
