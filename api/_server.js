@@ -11,12 +11,21 @@ export const hasAdmin = () => !!env.FIREBASE_SERVICE_ACCOUNT;
 export const hasPush = () => hasAdmin() && !!env.VAPID_PUBLIC_KEY && !!env.VAPID_PRIVATE_KEY;
 export { FieldValue };
 
+// The service account key. A key whose last lines were damaged when it was pasted still works: only these three values are needed.
+export function readKey(json) {
+  try { return JSON.parse(json); } catch {}
+  const get = k => { const m = json.match(new RegExp(`"${k}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`)); try { return m ? JSON.parse(`"${m[1]}"`) : ''; } catch { return ''; } };
+  const sa = { project_id: get('project_id'), client_email: get('client_email'), private_key: get('private_key') };
+  if (!sa.project_id || !sa.client_email || !sa.private_key) throw new Error('FIREBASE_SERVICE_ACCOUNT is not a valid key. Paste the whole JSON file again.');
+  return sa;
+}
+
 let app;
 export function admin() {
   if (!hasAdmin()) return null;
   if (!app) {
     const raw = env.FIREBASE_SERVICE_ACCOUNT.trim();
-    const sa = JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
+    const sa = readKey(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
     app = getApps()[0] || initializeApp({ credential: cert(sa) });
   }
   return { db: getFirestore(app), auth: getAuth(app) };
