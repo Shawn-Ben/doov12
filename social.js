@@ -45,7 +45,13 @@ const col = (...p) => F.collection(db, ...p);
 const warn = e => console.warn('[Doo] friends', e);
 const listen = (key, target, next) => {
   if (L.has(key)) return;
-  L.set(key, F.onSnapshot(target, next, e => { warn(e); drop(key); onDrop(key); }));
+  L.set(key, F.onSnapshot(target, next, e => { warn(e); drop(key); onDrop(key); again(key); }));
+};
+// A trip or fund I just made shows up here before the server has it, so its plans / contributions can be refused at first: try again
+const tries = new Map();
+const again = key => {
+  const n = tries.get(key) || 0, on = st; if (!/^(tp|fc):/.test(key) || n >= 4) return;
+  tries.set(key, n + 1); setTimeout(() => { if (st === on) sync(); }, 400 * 2 ** n);
 };
 const drop = key => { L.get(key)?.(); L.delete(key); };
 const onDrop = key => {

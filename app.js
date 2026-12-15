@@ -2619,6 +2619,7 @@ love = initLove(api);
 fin = initFinance(api);
 api.fin = fin;
 trips = initTrips(api);
+api.trips = trips;
 ibx = initInbox(api);
 // Search everything: pages and a few settings come from here, the rest from each page's own find()
 srch = initSearch(api, {

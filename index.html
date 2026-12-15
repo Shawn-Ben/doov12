@@ -527,6 +527,14 @@
   </form>
 </dialog>
 
+<dialog class="dlg small2" id="tpToDlg" aria-labelledby="tpToT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="tpToT">Add to Plans</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="fin-dsub" id="tpToSub"></p>
+    <div class="tp-to" id="tpToList"></div>
+  </div>
+</dialog>
+
 <dialog class="dlg small2" id="tpPlanDlg" aria-labelledby="tpPlanT">
   <form class="dlg-body" id="tpPlanForm" autocomplete="off" novalidate>
     <div class="dlg-top"><h2 id="tpPlanT">New plan</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
@@ -750,6 +758,11 @@
     <div class="dlg-top"><h2 id="lvTitle">Add</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <input class="f" id="lvName" maxlength="120" aria-label="Name">
     <input class="f" id="lvEmoji" placeholder="Emoji (optional), e.g. 🍜" maxlength="8" aria-label="Emoji" hidden>
+    <div id="lvType" class="lv-type" hidden>
+      <span class="lbl">Type of date (optional)</span>
+      <div class="chips sm" id="lvTypes" role="group" aria-label="Type of date"></div>
+      <input class="f" id="lvTypeOwn" maxlength="30" placeholder="Or type your own" aria-label="Your own type of date">
+    </div>
     <input class="f" id="lvUrl" type="url" placeholder="https://docs.google.com/…" maxlength="500" aria-label="Link" hidden>
     <div id="lvMv" hidden>
       <div class="seg" id="lvStatus"><button type="button" data-v="seen">Watched</button><button type="button" data-v="want">Want to watch</button></div>

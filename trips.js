@@ -243,13 +243,14 @@ export function initTrips(api) {
 
   // ---------- Trip window ----------
   const tdlg = $('#tpTripDlg');
-  let TE = null;
-  function openTrip(t) {
-    TE = t || null;
+  let TE = null, TS = null; // the trip being changed; a place from the Love page waiting for its new trip
+  function openTrip(t, seed) {
+    TE = t || null; TS = seed || null;
     $('#tpTripT').textContent = t ? 'Edit trip' : 'New trip';
     $('#tpTOk').textContent = t ? 'Save' : 'Create trip';
     $('#tpTName').value = t?.name || ''; $('#tpTDest').value = t?.dest || ''; $('#tpTArr').value = t?.arrive || '';
     $('#tpTStart').value = t?.start || ymd(addD(T.today, 7)); $('#tpTEnd').value = t?.end || ymd(addD(T.today, 9));
+    if (TS) { $('#tpTName').value = TS.place.slice(0, 60); $('#tpTDest').value = TS.place.slice(0, 80); $('#tpTStart').value = $('#tpTEnd').value = TS.day >= today() ? TS.day : ymd(addD(T.today, 7)); }
     $('#tpTErr').textContent = ''; prevTrip();
     show(tdlg); if (!t) setTimeout(() => $('#tpTName').focus(), 60);
   }
@@ -293,8 +294,10 @@ export function initTrips(api) {
           toast('Trip saved');
         } else {
           const id = newId().replace(/-/g, '').slice(0, 20);
-          await ops.create({ id, ...fields, notes: '', pack: [], cur: fin()?.cur() || 'PHP' });
+          const nt = { id, ...fields, notes: '', pack: [], cur: fin()?.cur() || 'PHP' }, seed = TS;
+          await ops.create(nt);
           pick(id);
+          if (seed) { close(tdlg); api.render(); return openPlan(nt, null, seed); }
           toast(`${v.name} is ready 🧳 Add your first plan.`);
         }
         close(tdlg); api.render();
@@ -304,7 +307,7 @@ export function initTrips(api) {
 
   // ---------- Plan window ----------
   const pdlg = $('#tpPlanDlg');
-  let PE = null, PT = null, pKind = 'act', pFin = false, pBook = false;
+  let PE = null, PT = null, PS = null, pKind = 'act', pFin = false, pBook = false;
   const setStart = api.picker($('#tpPTime'), 'time'), setEnd = api.picker($('#tpPEnd'), 'time');
   const HM = /^\d{2}:\d{2}$/;
   function drawKinds() {
@@ -332,21 +335,21 @@ export function initTrips(api) {
   }
   // t: the trip; p: a plan to change (null: a new one); at: { day, time } for a new plan
   function openPlan(t, p, at) {
-    PT = t; PE = p || null;
+    PT = t; PE = p || null; PS = !p && at?.place ? at : null; // PS: a place from the Love page, filled in below
     const ds = daysOf(t);
     $('#tpPlanT').textContent = p ? 'Edit plan' : 'New plan';
     $('#tpPSub').textContent = t.name;
     $('#tpPOk').textContent = p ? 'Save' : 'Add plan';
-    $('#tpPName').value = p?.name || '';
-    pKind = p?.kind || 'act'; drawKinds();
+    $('#tpPName').value = p?.name || PS?.name || '';
+    pKind = p?.kind || PS?.kind || 'act'; drawKinds();
     const day = p?.day && inTrip(t, p.day) ? p.day : at?.day && inTrip(t, at.day) ? at.day : inTrip(t, today()) ? today() : t.start;
     $('#tpPDay').innerHTML = ds.map((d, i) => `<option value="${ymd(d)}">Day ${i + 1} · ${esc(fmt(d, { weekday: 'short', ...SHORT }))}</option>`).join('');
     $('#tpPDay').value = day;
     const tm = p ? p.time || '' : at?.time || '';
     setStart(tm); setEnd(tm && (p ? +p.dur > 0 : true) ? endTime(tm, p ? p.dur : 60) : ''); syncEnd();
-    $('#tpPPlace').value = p?.place || ''; $('#tpPTo').value = p?.to || ''; $('#tpPUrl').value = p?.url || '';
+    $('#tpPPlace').value = (p || PS)?.place || ''; $('#tpPTo').value = p?.to || ''; $('#tpPUrl').value = (p || PS)?.url || '';
     $('#tpPCost').value = +p?.cost > 0 ? p.cost : ''; $('#tpCur').textContent = sym(t.cur || fin()?.cur());
-    $('#tpPNote').value = p?.note || '';
+    $('#tpPNote').value = (p || PS)?.note || '';
     pBook = !!p?.booked; sw($('#tpBookSw'), pBook);
     pFin = p ? logged(p.id) : false; syncFin(); mapsHint();
     $('#tpPDel').hidden = !p; $('#tpPErr').textContent = '';
@@ -380,6 +383,7 @@ export function initTrips(api) {
         await ops.put(t.id, p);
         await syncMoney(t, p, pFin && !$('#tpFinSw').hidden);
         close(pdlg);
+        if (PS) { PS.done(`${t.id}/${p.id}`); return toast(`Added to ${t.name}, Day ${dayNo(t, day)} 🧳`, { label: 'See it', fn: () => seePlan(`${t.id}/${p.id}`, false) }); }
         toast(PE ? 'Plan saved' : `Added to Day ${dayNo(t, day)}${tm ? ' · ' + fmtTime(tm) : ''}`);
       } catch (err2) { console.warn('[Bukas] plan', err2); $('#tpPErr').textContent = "Couldn't save. Check your connection."; }
     });
@@ -393,6 +397,28 @@ export function initTrips(api) {
       toast(`“${p.name}” deleted`, { label: 'Undo', fn: async () => { try { await ops.put(t.id, p); if (m) await fin().put(m); toast('Put back'); } catch { oops(); } } });
     } catch (err) { console.warn('[Bukas] plan', err); oops(); }
   };
+
+  // ---------- From the Love page (To go!) ----------
+  const byRef = ref => { const [tid, pid] = String(ref || '').split('/'), t = tid && tripById(tid), p = t && pid && plansOf(tid).find(x => x.id === pid); return p ? { t, p } : null; };
+  function seePlan(ref, edit = true) {
+    const r = byRef(ref); if (!r) return;
+    pick(r.t.id); api.setSec('plans'); render(); if (edit) openPlan(r.t, r.p);
+  }
+  let TO = null;
+  // seed: { name, place, kind, day, url, note }; fid: the partner; done(ref) once it's in a trip
+  function addFrom(seed, fid, done) {
+    TO = { ...seed, done };
+    const fits = t => !!seed.day && inTrip(t, seed.day), l = sorted().filter(t => t.end >= today()).sort((a, b) => fits(b) - fits(a)), who2 = fname(fid);
+    $('#tpToSub').textContent = seed.place + (seed.day ? ` · ${fmt(parse(seed.day), { weekday: 'short', ...SHORT })}` : '');
+    $('#tpToList').innerHTML = (l.length ? '<p class="lbl">Pick a trip</p>' : '') + l.map(t => `<button type="button" class="lv-ctr" data-to="${esc(t.id)}"><span aria-hidden="true">🧳</span><b>${esc(t.name)}</b><small>${esc(span(t))} · ${(t.members || []).includes(fid) ? `with ${esc(who2)}` : `${esc(who2)} isn't on it`}${fits(t) ? ' · your day fits' : ''}</small></button>`).join('')
+      + `<button type="button" class="lv-ctr" data-to=""><span aria-hidden="true">＋</span><b>New trip</b><small>Can be one day. Invite ${esc(who2)} to it from Plans.</small></button>`;
+    show($('#tpToDlg'));
+  }
+  $('#tpToList').addEventListener('click', e => {
+    const b = e.target.closest('[data-to]'); if (!b || !TO) return;
+    const t = b.dataset.to && tripById(b.dataset.to); if (b.dataset.to && !t) return close($('#tpToDlg'));
+    close($('#tpToDlg')); if (t) openPlan(t, null, TO); else openTrip(null, TO);
+  });
 
   // ---------- Invite friends ----------
   const idlg = $('#tpInvDlg');
@@ -544,7 +570,7 @@ export function initTrips(api) {
   });
 
   return {
-    render, calItems, dcard, widget, byKey, byId, savePlan,
+    render, calItems, dcard, widget, byKey, byId, savePlan, addFrom, seePlan, hasPlan: ref => !!byRef(ref),
     badge: () => invites().length,
     // trips you and this friend are both on (Friend card)
     together: fid => sorted().filter(t => (t.members || []).includes(fid) && (t.members || []).includes(me())).map(t => ({ ic: '🧳', t: t.name,

@@ -2,7 +2,8 @@
 //   love/{pairId}          members[2], by, ok{uid: true}, at      pairId = both uids sorted, so a pair has one page
 //   love/{pairId}/items/x  kind: movie | game | date | idea | bucket | link   the built-in cards
 //                                item (sec = a custom card's id) | card (a custom card) | folder (sec = its card) | meta (id "meta": since)
-//                          title, date, note, rating, status, url, photo, folder, done, doneOn, emoji, by, at
+//                          title, date, note, rating, status, url, photo, folder, done, doneOn, emoji, type, pl, by, at
+//                          To go! places are saved as kind item with sec "togo"; type: Dinner, Beach or your own; pl: "tripId/planId" once added to Plans
 import { social } from './social.js';
 import { $, $$, esc, newId, ymd, parse, fmt, LONG, T, avS, safeUrl, hostOf, ask, diff, IMG } from './util.js';
 
@@ -12,11 +13,16 @@ const BUILT = {
   movie: { t: 'Movies watched', i: '🎬', one: 'Movie or show', ph: 'Title', tabs: ['Watched', 'Want to watch'], rate: true, date: true, empty: ['Nothing logged yet. Movie night? 🍿', 'Add movies you both want to see.'] },
   game: { t: 'Games', i: '🎮', one: 'Game', ph: 'Game title', tabs: ['Played', 'Want to play'], rate: true, date: true, empty: ['No games yet. Co-op night? 🕹️', 'Add games you want to play together.'] },
   date: { t: 'Our dates', i: '💑', one: 'Date', ph: 'Where did you go?', date: true, note: true, photo: true, empty: ['Log your dates here: where you went and a photo.'] },
+  togo: { t: 'To go!', i: '📍', one: 'Place', ph: 'Where to? e.g. Ramen place in BGC', as: 'item', date: true, soon: true, note: true, link: true, type: true, empty: ['Places you two want to go: dinner, the beach, anywhere.'] },
   idea: { t: 'Date ideas jar', i: '🫙', one: 'Idea', ph: 'e.g. Picnic at the park', empty: ['Drop date ideas in the jar, then let it pick one.'] },
   bucket: { t: 'Bucket list', i: '🪣', one: 'Bucket list item', ph: 'e.g. Watch the sunrise in Batanes', check: true, empty: ['Things to do together someday. Tick them off as you go.'] },
   link: { t: 'Docs & links', i: '🔗', one: 'Link', ph: 'Name (e.g. Our trip plan)', url: true, empty: ['Keep your shared Google Docs, playlists and lists here.'] },
 };
-const FOLDER_PH = { movie: 'e.g. Horror, Anime, Rom-coms', game: 'e.g. Co-op, Horror, Switch', date: 'e.g. 2025, 2026, Anniversaries', idea: 'e.g. Rainy day, Cheap dates', bucket: 'e.g. Travel, Food', link: 'e.g. Trips, School' };
+// Types of date for To go! (a typed one works too). food: goes to Plans as a meal
+const TYPES = { Dinner: '🍽️', Lunch: '🥪', Coffee: '☕', Movie: '🎬', Beach: '🏖️', 'Out of town': '🚗', 'Stay in': '🏠' };
+const PLAN_KIND = { Dinner: 'food', Lunch: 'food', Coffee: 'food', Beach: 'sight', 'Out of town': 'sight' };
+const tagOf = x => (x.type ? `<span class="lv-tag"><span aria-hidden="true">${TYPES[x.type] || '💕'}</span> ${esc(x.type)}</span>` : '');
+const FOLDER_PH = { togo: 'e.g. Dinner, Baguio, Anniversary', movie: 'e.g. Horror, Anime, Rom-coms', game: 'e.g. Co-op, Horror, Switch', date: 'e.g. 2025, 2026, Anniversaries', idea: 'e.g. Rainy day, Cheap dates', bucket: 'e.g. Travel, Food', link: 'e.g. Trips, School' };
 const FPER = 4; // folders per page
 
 export function initLove(api) {
@@ -85,7 +91,7 @@ export function initLove(api) {
     tab[k] ||= 0; fpage[k] ||= 0;
     let list = entries(k).filter(x => inF(k, x));
     if (c.tabs) list = list.filter(x => (x.status === 'want' ? 1 : 0) === tab[k]);
-    list.sort(c.check ? (a, b) => !!a.done - !!b.done || a.at - b.at : c.date ? (a, b) => (b.date || '').localeCompare(a.date || '') || b.at - a.at : (a, b) => a.at - b.at);
+    list.sort(c.soon ? (a, b) => (a.date || '9').localeCompare(b.date || '9') || a.at - b.at : c.check ? (a, b) => !!a.done - !!b.done || a.at - b.at : c.date ? (a, b) => (b.date || '').localeCompare(a.date || '') || b.at - a.at : (a, b) => a.at - b.at);
     const empty = fsel[k] ? 'This folder is empty.' : folders(k).length ? '' : c.empty[c.tabs ? tab[k] : 0];
     const tabs = c.tabs ? `<div class="chips sm lv-tabs">${c.tabs.map((l, i) => `<button type="button" class="chip" data-tab="${esc(k)}" data-i="${i}" aria-pressed="${tab[k] === i}">${l}</button>`).join('')}</div>` : '';
     let body = '';
@@ -102,8 +108,14 @@ export function initLove(api) {
   function row(k, c, x) {
     const when = d => (d ? fmt(parse(d), { month: 'short', day: 'numeric', year: 'numeric' }) : '');
     if (c.url) return `<li class="lv-link"><a href="${esc(safeUrl(x.url) || '#')}" target="_blank" rel="noopener noreferrer"><b>${esc(x.title || hostOf(x.url))}</b><small>${esc(hostOf(x.url))}</small></a><button class="ic" data-it="${esc(x.id)}" aria-label="Edit ${esc(x.title || 'link')}">✎</button></li>`;
+    if (k === 'togo') {
+      const day = x.date && (x.date === ymd(T.today) ? 'Today' : when(x.date)), sub = [day, x.note && esc(x.note)].filter(Boolean).join(' · '), url = safeUrl(x.url), inP = api.trips?.hasPlan(x.pl);
+      return `<li class="lv-go"><div class="lv-got"><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b>${tagOf(x)}${sub ? `<small>${sub}</small>` : ''}</button>`
+        + (url ? `<a class="lv-gol" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the link for ${esc(x.title)}">${esc(hostOf(url))}</a>` : '')
+        + `</div><div class="lv-goa"><button type="button" class="btn sm" data-plan="${esc(x.id)}" aria-label="${inP ? 'See' : 'Add'} ${esc(x.title)} in Plans">${inP ? '✓ In Plans' : 'Add to Plans'}</button><button type="button" class="btn sm" data-went="${esc(x.id)}" aria-label="We went to ${esc(x.title)}">💕 We went!</button></div></li>`;
+    }
     if (c.check) return `<li class="lv-chk${x.done ? ' on' : ''}"><button type="button" class="plain lv-box" data-chk="${esc(x.id)}" aria-pressed="${!!x.done}" aria-label="${x.done ? 'Not done yet' : 'Mark as done'}: ${esc(x.title)}"><i></i></button><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b>${x.done ? `<small>✓ Done ${esc(when(x.doneOn))}</small>` : ''}</button></li>`;
-    if (k === 'date') return `<li><button class="plain lv-it" data-it="${esc(x.id)}">${IMG.test(x.photo || '') ? `<img src="${x.photo}" alt="">` : '<i></i>'}<span><b>${esc(x.title)}</b><small>${x.date ? fmt(parse(x.date), LONG) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></span></button></li>`;
+    if (k === 'date') return `<li><button class="plain lv-it" data-it="${esc(x.id)}">${IMG.test(x.photo || '') ? `<img src="${x.photo}" alt="">` : '<i></i>'}<span><b>${esc(x.title)}</b>${tagOf(x)}<small>${x.date ? fmt(parse(x.date), LONG) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></span></button></li>`;
     const sub = c.tabs ? (x.status === 'want' ? '' : [x.rating ? '❤️'.repeat(Math.min(5, +x.rating || 0)) : '', when(x.date)].filter(Boolean).join(' · ')) : [when(x.date), x.note ? esc(x.note) : ''].filter(Boolean).join(' · ');
     return `<li><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b>${sub ? `<small>${sub}</small>` : ''}</button></li>`;
   }
@@ -125,7 +137,7 @@ export function initLove(api) {
     view.innerHTML = `<div class="lv-head">${HEARTS}<h2>Love</h2></div>
       ${inc.map(p => `<div class="lv-card lv-inv">${avS(social.s.profiles.get(p.by), 'lg')}<p><b>${esc(fname(p.by))}</b> wants to set you as their partner 💞</p><div><button class="btn sm ok" data-acc="${esc(p.id)}">Accept</button><button class="btn sm" data-dec="${esc(p.id)}">Decline</button></div></div>`).join('')}
       ${out ? `<div class="lv-card lv-inv"><p>Waiting for <b>${esc(fname(partner(out)))}</b> to accept… 💌</p><button class="btn sm" data-dec="${esc(out.id)}">Cancel</button></div>`
-        : `<div class="lv-card"><p class="lv-intro">A little shared space for the two of you: movies, games, dates, date ideas, a bucket list and your docs. Pick your partner from your friends; they'll need to accept.</p>
+        : `<div class="lv-card"><p class="lv-intro">A little shared space for the two of you: movies, games, dates, places to go, date ideas, a bucket list and your docs. Pick your partner from your friends; they'll need to accept.</p>
           ${fr.length ? `<div class="lv-pickfr">${fr.map(fid => `<button type="button" class="chip pchip" data-ask="${esc(fid)}">${avS(social.s.profiles.get(fid), 'mini')}${esc(fname(fid))}</button>`).join('')}</div>` : '<p class="hint">Add a friend first.</p>'}</div>`}`;
   }
 
@@ -161,6 +173,17 @@ export function initLove(api) {
     const fn = t.closest('[data-fnew]'); if (fn) return edit('folder', null, fn.dataset.fnew);
     const ck = t.closest('[data-chk]');
     if (ck) { const x = items.find(i => i.id === ck.dataset.chk); if (x) { const done = !x.done; if (await save({ ...x, done, doneOn: done ? ymd(T.today) : '' }) && done) toast('Ticked off together 💕'); } return; }
+    const pl = t.closest('[data-plan]'); if (pl) return toPlans(items.find(x => x.id === pl.dataset.plan));
+    const wt = t.closest('[data-went]');
+    if (wt) { // the place becomes a date
+      const p = active(), x = items.find(i => i.id === wt.dataset.went); if (!p || !x) return;
+      const d = { id: lid(), kind: 'date', title: x.title, date: ymd(T.today), note: x.note || '', ...(x.type ? { type: x.type } : {}), by: me(), at: Date.now() };
+      try {
+        await Promise.all([social.putLoveItem(p.id, d), social.delLoveItem(p.id, x.id)]);
+        toast('Moved to Our dates 💕', { label: 'Undo', fn: () => Promise.all([social.putLoveItem(p.id, x), social.delLoveItem(p.id, d.id)]).catch(oops) });
+      } catch (y) { console.warn(y); oops(); }
+      return;
+    }
     const add = t.closest('[data-add]'); if (add) return edit('new', null, add.dataset.add);
     const it = t.closest('[data-it]'); if (it) return edit('item', items.find(x => x.id === it.dataset.it));
     if (t.closest('#lvPickX')) { pick = null; return render(); }
@@ -174,14 +197,32 @@ export function initLove(api) {
     }
   });
 
+  // To go! → Plans: pick a trip (or start one), then the usual plan window opens, filled in
+  function toPlans(x) {
+    const p = active(); if (!p || !x || !api.trips) return;
+    if (api.trips.hasPlan(x.pl)) return api.trips.seePlan(x.pl);
+    const kind = PLAN_KIND[x.type] || 'act';
+    api.trips.addFrom({ name: (kind === 'food' ? `${x.type} at ${x.title}` : x.title).slice(0, 80), place: x.title, kind, day: x.date || '', url: safeUrl(x.url), note: x.note || '' }, partner(p), ref => {
+      const now = active()?.id === p.id && items.find(i => i.id === x.id); // it may have been changed or removed meanwhile
+      if (now) save({ ...now, pl: ref });
+    });
+  }
+
   // ---------- One dialog for everything: items, folders, custom cards, the day you got together ----------
   const lid = () => newId().replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
-  const showOnly = ids => ['#lvName', '#lvEmoji', '#lvUrl', '#lvMv', '#lvFolder', '#lvDateRow', '#lvNote', '#lvPhotoRow', '#lvCtrs'].forEach(s => ($(s).hidden = !ids.includes(s)));
+  const showOnly = ids => ['#lvName', '#lvEmoji', '#lvType', '#lvUrl', '#lvMv', '#lvFolder', '#lvDateRow', '#lvNote', '#lvPhotoRow', '#lvCtrs'].forEach(s => ($(s).hidden = !ids.includes(s)));
   $('#lvCtrs').addEventListener('click', e => {
     const b = e.target.closest('[data-since]'); if (!b) return;
     $('#lvDate').value = b.dataset.since; $$('#lvCtrs [data-since]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   });
   $('#lvDate').addEventListener('input', () => $$('#lvCtrs [data-since]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.since === $('#lvDate').value))));
+  // Type of date: tap one (again to clear it) or type your own
+  let type = '';
+  const drawType = () => { $('#lvTypes').innerHTML = Object.entries(TYPES).map(([n, i]) => `<button type="button" class="chip" data-ty="${n}" aria-pressed="${n === type}"><span aria-hidden="true">${i}</span> ${n}</button>`).join(''); };
+  const setType = (v, typed) => { type = Object.keys(TYPES).find(n => n.toLowerCase() === v.toLowerCase()) || v; if (!typed) $('#lvTypeOwn').value = TYPES[type] ? '' : type; $$('#lvTypes [data-ty]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ty === type))); };
+  drawType();
+  $('#lvTypes').addEventListener('click', e => { const b = e.target.closest('[data-ty]'); if (b) setType(b.dataset.ty === type ? '' : b.dataset.ty); });
+  $('#lvTypeOwn').addEventListener('input', e => setType(e.target.value.trim(), true));
   function edit(mode, x = null, sec = '') {
     $('#lvErr').textContent = ''; $('#lvDel').hidden = !x; $('#lvDateLbl').textContent = 'Date';
     if (mode === 'meta') {
@@ -213,14 +254,15 @@ export function initLove(api) {
       $('#lvDel').textContent = 'Delete folder'; show(dlg); return setTimeout(() => $('#lvName').focus(), 50);
     }
     const k = x ? secOf(x) : sec, c = cfg(k); if (!c) return;
-    ed = x ? { ...x } : { id: lid(), kind: BUILT[k] ? k : 'item', ...(BUILT[k] ? {} : { sec: k }), title: '', date: c.date && !c.custom ? ymd(T.today) : '', note: '', rating: 0, status: c.tabs && tab[k] ? 'want' : '', url: '', photo: '', folder: fsel[k] || '', by: me(), at: Date.now() };
+    ed = x ? { ...x } : { id: lid(), kind: BUILT[k] && !c.as ? k : 'item', ...(BUILT[k] && !c.as ? {} : { sec: k }), title: '', date: c.date && !c.custom && !c.soon ? ymd(T.today) : '', note: '', rating: 0, status: c.tabs && tab[k] ? 'want' : '', url: '', photo: '', folder: fsel[k] || '', by: me(), at: Date.now() };
     $('#lvTitle').textContent = (x ? 'Edit · ' : '') + c.one;
-    showOnly(['#lvName', c.url && '#lvUrl', c.tabs && '#lvMv', folders(k).length && '#lvFolder', c.date && '#lvDateRow', c.note && '#lvNote', c.photo && '#lvPhotoRow'].filter(Boolean));
+    const ty = !!(c.type || ed.type); setType(ed.type || ''); // a date that came from To go! keeps its type
+    showOnly(['#lvName', ty && '#lvType', (c.url || c.link) && '#lvUrl', c.tabs && '#lvMv', folders(k).length && '#lvFolder', c.date && '#lvDateRow', c.note && '#lvNote', c.photo && '#lvPhotoRow'].filter(Boolean));
     $('#lvName').value = ed.title || ''; $('#lvName').placeholder = c.ph;
     $('#lvFolder').innerHTML = '<option value="">Folder: None</option>' + folders(k).map(f => `<option value="${esc(f.id)}">📁 ${esc(f.title)}</option>`).join('');
     $('#lvFolder').value = folders(k).some(f => f.id === ed.folder) ? ed.folder : '';
-    $('#lvDate').value = ed.date || ''; if (c.custom) $('#lvDateLbl').textContent = 'Date (optional)';
-    $('#lvNote').value = ed.note || ''; $('#lvUrl').value = ed.url || '';
+    $('#lvDate').value = ed.date || ''; if (c.custom) $('#lvDateLbl').textContent = 'Date (optional)'; if (c.soon) $('#lvDateLbl').textContent = 'Planned date (optional)';
+    $('#lvNote').value = ed.note || ''; $('#lvUrl').value = ed.url || ''; $('#lvUrl').placeholder = c.link ? 'Map or menu link (optional)' : 'https://docs.google.com/…';
     if (c.tabs) $$('#lvStatus [data-v]').forEach((b, i) => { b.textContent = c.tabs[i]; b.setAttribute('aria-pressed', String(b.dataset.v === (ed.status === 'want' ? 'want' : 'seen'))); });
     $$('#lvRate [data-v]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v <= (ed.rating || 0))));
     $('#lvPhotoX').hidden = !ed.photo; $('#lvPhotoPrev').innerHTML = ed.photo ? `<img src="${esc(ed.photo)}" alt="">` : '';
@@ -261,11 +303,11 @@ export function initLove(api) {
       const f = { kind: 'folder', id: ed.id, sec: ed.sec, title: name.slice(0, 40), by: ed.by || me(), at: ed.at || Date.now() };
       return put(f, () => { fsel[f.sec] = f.id; render(); });
     }
-    const k = secOf(ed), c = cfg(k), url = c?.url ? safeUrl($('#lvUrl').value.trim()) : '';
-    if (!name && !c?.url) return err('Add a name first.', $('#lvName'));
-    if (c?.url && !url) return err('Links must start with http:// or https://', $('#lvUrl'));
+    const k = secOf(ed), c = cfg(k), raw = $('#lvUrl').value.trim(), url = c?.url ? safeUrl(raw) : c?.link && raw ? safeUrl(/^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : 'https://' + raw) : '';
+    if (!name && !c?.url) return err(k === 'togo' ? 'Where do you want to go?' : 'Add a name first.', $('#lvName'));
+    if ((c?.url || (c?.link && raw)) && !url) return err('Links must start with http:// or https://', $('#lvUrl'));
     const d = /^\d{4}-\d{2}-\d{2}$/.test($('#lvDate').value) ? $('#lvDate').value : '';
-    put({ ...ed, title: name.slice(0, 120), url, date: c?.date ? d : '', note: c?.note ? $('#lvNote').value.trim().slice(0, 200) : '', status: c?.tabs ? ed.status || 'seen' : '',
+    put({ ...ed, title: name.slice(0, 120), url, date: c?.date ? d : '', note: c?.note ? $('#lvNote').value.trim().slice(0, 200) : '', status: c?.tabs ? ed.status || 'seen' : '', ...(c?.type || ed.type ? { type: type.slice(0, 30) } : {}),
       folder: folders(k).some(f => f.id === $('#lvFolder').value) ? $('#lvFolder').value : '' });
   });
   $('#lvDel').onclick = async () => {
