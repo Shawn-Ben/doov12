@@ -5,9 +5,11 @@
 //                 h, m, s (numbers for analog hands), wd: weekday Mon=0, dow, dd, mon, say: spoken text }
 //   act(a) is called by the Industrial face's keys: 'ok' (start / pause), 'up' / 'dn' (one minute more / less). No act: no keys.
 
+import { mixHex } from './colors.js';
+
 export const CLOCKS = [
   ['original', 'Original ring'], ['hourglass', 'Hourglass'], ['industrial', 'Industrial'], ['flip', 'Flip clock'], ['digital', 'Digital'],
-  ['analog', 'Analog dial'], ['nixie', 'Nixie tubes'], ['dots', 'Dot matrix'],
+  ['analog', 'Analog sky'], ['nixie', 'Nixie tubes'], ['dots', 'Dot matrix'],
 ];
 // Faces that make sense for telling the time (the hourglass only counts down)
 export const WALL = CLOCKS.filter(([k]) => k !== 'hourglass');
@@ -71,6 +73,11 @@ const SUN_DOTS = (() => {
 })();
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// The sky through the day (Analog sky): hour, color at the top, color at the horizon
+const SKY = [[0, '#0B1440', '#24306E'], [4.5, '#1A1F5C', '#4A3F86'], [6, '#4A4E9C', '#F0A07C'], [8, '#5FA8DC', '#FBE0B4'], [12, '#57AEE6', '#CBEBF6'], [16, '#5BA6DD', '#FBE3AE'], [18, '#5A4C9A', '#F58F66'], [19.5, '#241F5E', '#7A4A8C'], [24, '#0B1440', '#24306E']];
+const SKY_HILLS = [['#8CC9A6', '#5FAE8B', '#3F8F78'], ['#7B5C93', '#4E4580', '#2F3167'], ['#2C3A78', '#1A2558', '#101940']]; // day, dawn and dusk, night
+const SKY_STARS = [[52, 48, 1.4], [78, 32, 1], [128, 40, 1.5], [150, 66, 1], [38, 84, 1.1], [108, 58, .9], [160, 94, 1.3], [66, 74, .9]];
 
 const FACES = {
   // The ring the timer always had
@@ -150,34 +157,33 @@ const FACES = {
     };
   },
 
-  // A countdown dial: the colored wedge is the time left and shrinks toward 12 o'clock
+  // A little landscape under the real sky of that hour: the sun crosses by day, the moon and stars by night. As a timer, the sun sets as time runs out
   analog(h) {
-    let ticks = '';
-    for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 86 : 80; ticks += `<line x1="${100 + r1 * Math.sin(a)}" y1="${100 - r1 * Math.cos(a)}" x2="${100 + 91 * Math.sin(a)}" y2="${100 - 91 * Math.cos(a)}" class="${i % 5 ? 'tk' : 'tk5'}"/>`; }
-    h.innerHTML = `<div class="cf-an"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="an-face" cx="100" cy="100" r="96"/><path class="an-w"/>${ticks}<g class="an-n"></g><line class="an-h" x1="100" y1="100" x2="100" y2="34"/><line class="an-mh" x1="100" y1="100" x2="100" y2="26"/><line class="an-sh" x1="100" y1="112" x2="100" y2="20"/><circle class="an-c" cx="100" cy="100" r="7"/></svg><b></b><small></small></div>`;
-    const w = h.querySelector('.an-w'), hand = h.querySelector('.an-h'), mh = h.querySelector('.an-mh'), sh = h.querySelector('.an-sh'), nums = h.querySelector('.an-n'), b = h.querySelector('b'), s = h.querySelector('small');
-    let scale = 0;
-    const turn = (el, deg, len, tail = 0) => { const r = deg * Math.PI / 180; el.setAttribute('x1', 100 - tail * Math.sin(r)); el.setAttribute('y1', 100 + tail * Math.cos(r)); el.setAttribute('x2', 100 + len * Math.sin(r)); el.setAttribute('y2', 100 - len * Math.cos(r)); };
+    const id = 'sk' + uid(), at = (a, r) => [100 + r * Math.sin(a * Math.PI / 180), 100 - r * Math.cos(a * Math.PI / 180)].map(v => v.toFixed(2));
+    const hand = (c, y, w) => `<g class="${c}"><path class="sk-e" d="M100 108V${y}" stroke-width="${w + 3}"/><path class="sk-f" d="M100 108V${y}" stroke-width="${w}"/></g>`;
+    h.innerHTML = `<div class="cf-an"><svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="${id}g" x2="0" y2="1"><stop/><stop offset=".78"/></linearGradient><clipPath id="${id}c"><circle cx="100" cy="100" r="86"/></clipPath></defs>`
+      + `<circle cx="100" cy="103.5" r="96" fill="rgba(8,14,40,.2)"/><circle class="sk-rim" cx="100" cy="100" r="97"/><g clip-path="url(#${id}c)"><rect width="200" height="200" fill="url(#${id}g)"/><g class="sk-st">${SKY_STARS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`
+      + '<g class="sk-sun"><circle r="22" opacity=".4" fill="#FFE9A8"/><circle r="14" fill="#FFC94D"/></g><g class="sk-moon"><circle r="12" fill="#FFF3CF"/><circle cx="-4" cy="-3" r="2.4" fill="#EBD9A6"/><circle cx="4" cy="4" r="1.7" fill="#EBD9A6"/></g>'
+      + ['M0 142Q40 112 82 136T160 126T210 138V200H0Z', 'M0 156Q52 136 100 154T200 146V200H0Z', 'M0 174Q60 154 120 170T200 166V200H0Z'].map(d => `<path class="sk-hill" d="${d}"/>`).join('') + '</g>'
+      + Array.from({ length: 12 }, (_, i) => { const [x, y] = at(i * 30, 91.5); return `<circle class="sk-dot" cx="${x}" cy="${y}" r="${i % 3 ? 1.8 : 3}"/>`; }).join('')
+      + `<circle class="sk-arc" cx="100" cy="100" r="91.5" transform="rotate(-90 100 100)"/><text class="sk-t" x="100" y="92"></text>${hand('sk-h', 58, 7.5)}${hand('sk-m', 34, 5)}<circle class="sk-s" cx="100" cy="8.5" r="4.8"/><circle class="sk-c" cx="100" cy="100" r="4"/></svg><small></small></div>`;
+    const q = c => h.querySelector(c), box = h.firstChild, stops = h.querySelectorAll('stop'), hills = h.querySelectorAll('.sk-hill'), [sun, moon, hh, mh, sh, arc, txt, cap] = ['.sk-sun', '.sk-moon', '.sk-h', '.sk-m', '.sk-s', '.sk-arc', '.sk-t', 'small'].map(q);
+    const turn = (el, deg) => el.setAttribute('transform', `rotate(${deg.toFixed(2)} 100 100)`), set = (el, v) => { if (el.textContent !== v) el.textContent = v; }, LEN = 2 * Math.PI * 91.5;
+    let last = -1;
+    const paint = H => { // H: hour of the day, 0 to 24
+      H = Math.round(H * 60) / 60; if (H === last) return; last = H;
+      const i = Math.max(1, SKY.findIndex(k => k[0] >= H)), [A, B] = [SKY[i - 1], SKY[i]], f = (H - A[0]) / (B[0] - A[0]), day = H >= 6 && H < 18.5, dim = H < 6.6 || H >= 17.4;
+      stops.forEach((s, k) => s.setAttribute('stop-color', mixHex(A[k + 1], B[k + 1], f)));
+      const u = day ? (H - 5.6) / 13 : ((H + 5.5) % 24) / 11.5, pos = `translate(${(100 - 74 * Math.cos(Math.PI * u)).toFixed(1)} ${(136 - 92 * Math.sin(Math.PI * u)).toFixed(1)})`;
+      (day ? sun : moon).setAttribute('transform', pos); box.classList.toggle('night', !day); box.classList.toggle('dim', dim);
+      hills.forEach((p, k) => p.setAttribute('fill', SKY_HILLS[day ? (dim ? 1 : 0) : 2][k]));
+    };
     return st => {
-      h.firstChild.classList.toggle('wall', !!st.wall);
-      if (st.wall) { // a real clock: 12 at the top, hour, minute and (if on) second hands
-        if (scale !== 'wall') { scale = 'wall'; nums.innerHTML = Array.from({ length: 12 }, (_, i) => { const a = i * 30 * Math.PI / 180; return `<text x="${100 + 67 * Math.sin(a)}" y="${100 - 67 * Math.cos(a) + 4}">${i || 12}</text>`; }).join(''); }
-        w.setAttribute('d', '');
-        turn(hand, (st.h % 12) * 30 + st.m * .5, 46); turn(mh, st.m * 6 + st.s * .1, 70); turn(sh, st.s * 6, 80, 12);
-        sh.style.display = st.sec ? '' : 'none';
-        b.textContent = ''; s.textContent = st.lbl;
-        return;
-      }
-      const M = st.T <= 3600e3 ? 60 : Math.ceil(st.T / 3600e3) * 60; // dial span in minutes
-      if (M !== scale) {
-        scale = M;
-        nums.innerHTML = Array.from({ length: 12 }, (_, i) => { const a = i * 30 * Math.PI / 180; return `<text x="${100 + 67 * Math.sin(a)}" y="${100 - 67 * Math.cos(a) + 4}">${i * M / 12}</text>`; }).join('');
-        turn(hand, 0, 66);
-      }
-      const a = Math.min(359.99, 360 * st.l / (M * 60e3)), r = a * Math.PI / 180, x = 100 + 78 * Math.sin(r), y = 100 - 78 * Math.cos(r);
-      w.setAttribute('d', st.l > 0 ? `M100 100 L100 22 A78 78 0 ${a > 180 ? 1 : 0} 1 ${x} ${y}Z` : '');
-      hand.setAttribute('x1', 100); hand.setAttribute('y1', 100); hand.setAttribute('x2', 100 + 70 * Math.sin(r)); hand.setAttribute('y2', 100 - 70 * Math.cos(r));
-      b.textContent = split(st.l).join(':'); s.textContent = st.lbl;
+      box.classList.toggle('wall', !!st.wall); set(cap, st.lbl);
+      if (st.wall) { paint(st.h + st.m / 60); turn(hh, (st.h % 12) * 30 + st.m * .5); turn(mh, st.m * 6 + st.s * .1); turn(sh, st.s * 6); sh.style.display = st.sec ? '' : 'none'; return; }
+      const p = frac(st), t = split(st.l).join(':'); paint(19.2 - 11.2 * p); // from a fresh morning to just after sunset
+      arc.style.strokeDasharray = `${(LEN * p).toFixed(1)} ${LEN.toFixed(1)}`; arc.style.opacity = p > 0 ? 1 : 0;
+      set(txt, t); txt.setAttribute('font-size', t.length > 5 ? 33 : 40);
     };
   },
 

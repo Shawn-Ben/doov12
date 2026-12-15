@@ -1634,7 +1634,7 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 .clk.fs.ck-industrial{--cw:min(94vw,76vh,640px)}
 .clk.fs.ck-flip{--cw:min(94vw,96vh,780px)}
 .clk.fs.ck-digital{--cw:min(94vw,110vh,760px)}
-.clk.fs.ck-analog{--cw:min(80vw,44vh,460px)}
+.clk.fs.ck-analog{--cw:min(80vw,52vh,520px)}
 .clk.fs.ck-nixie{--cw:min(94vw,96vh,700px)}
 .clk.fs.ck-dots{--cw:min(94vw,100vh,720px)}
 .clk:not(.fs).ck-original{width:160px}
@@ -1725,18 +1725,21 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 .dg-num .off{fill:color-mix(in srgb,var(--ca) 9%,transparent)}
 .dg-days{display:flex;justify-content:space-between;font-size:3.8cqw;letter-spacing:.06em}
 .dg-days span{opacity:.18}.dg-days span.on{opacity:1;text-shadow:0 0 1cqw color-mix(in srgb,var(--ca) 60%,transparent)}
-/* Analog dial */
-.cf-an{width:100%;display:flex;flex-direction:column;align-items:center;gap:2cqw}
-.cf-an svg{width:100%;height:auto}
-.an-face{fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:color-mix(in srgb,var(--ink) 70%,transparent);stroke-width:2.5}
-.an-w{fill:var(--ca);opacity:.85}
-.cf-an .tk{stroke:color-mix(in srgb,var(--ink) 45%,transparent);stroke-width:1}
-.cf-an .tk5{stroke:var(--ink);stroke-width:2.4}
-.an-n text{fill:var(--ink);font-size:11px;text-anchor:middle;font-weight:600}
-.an-h{stroke:var(--ink);stroke-width:3.5;stroke-linecap:round}
-.an-c{fill:var(--ink)}
-.cf-an b{font-size:14cqw;line-height:1}
+/* Analog sky */
+.cf-an{width:100%;display:flex;flex-direction:column;align-items:center;gap:3cqw}
+.cf-an svg{width:100%;height:auto;overflow:visible}
 .cf-an small{font-size:max(12px,5.4cqw)}
+.cf-an{--hf:#1B2757;--he:rgba(255,255,255,.85)}
+.cf-an.dim{--hf:#FFF6DF;--he:rgba(16,20,60,.6)}
+.sk-rim{fill:var(--sheet)}.sk-dot{fill:var(--ink)}
+.sk-e,.sk-f{fill:none;stroke-linecap:round;stroke:var(--he)}.sk-f{stroke:var(--hf)}
+.sk-s{fill:var(--k-sel);stroke:var(--sheet);stroke-width:1.6}
+.sk-c{fill:#FFC94D}.cf-an.dim .sk-c{fill:#1B2757}
+.sk-st{fill:#fff;opacity:0;transition:opacity 1s}.cf-an.night .sk-st{opacity:.85}
+.cf-an.night .sk-sun,.cf-an:not(.night) .sk-moon{display:none}
+.sk-arc{fill:none;stroke:var(--k-sel);stroke-width:7;stroke-linecap:round}
+.sk-t{fill:var(--hf);stroke:var(--he);stroke-width:5;paint-order:stroke;stroke-linejoin:round;text-anchor:middle;dominant-baseline:central;font-weight:400}
+.cf-an.wall :is(.sk-arc,.sk-t),.cf-an:not(.wall) :is(.sk-h,.sk-m,.sk-s,.sk-c){display:none}
 /* Nixie tubes */
 .cf-nx{width:100%;display:flex;flex-direction:column;align-items:center;gap:3cqw}
 .nx-row{display:flex;justify-content:center;align-items:flex-end;gap:1.8cqw}
@@ -1908,11 +1911,6 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 .cf-flip[data-n="3"] .fl-card{width:29cqw;font-size:24cqw}
 .nx-row:is([data-n="5"],[data-n="6"]){gap:1.2cqw}
 .nx-row:is([data-n="5"],[data-n="6"]) .nx-t{width:11.4cqw;font-size:14cqw;border-radius:6cqw 6cqw 1.5cqw 1.5cqw}
-.cf-an:not(.wall) :is(.an-mh,.an-sh){display:none}
-.cf-an.wall b{display:none}
-.an-mh{stroke:var(--ink);stroke-width:2.4;stroke-linecap:round}
-.an-sh{stroke:var(--k-sel);stroke-width:1.3;stroke-linecap:round}
-.cf-an.wall .an-h{stroke-width:4.2}
 .cf-ind:not(:has(.ind-side)){grid-template-columns:1fr;aspect-ratio:1.5}
 .clk.fs.ck-industrial:has(.cf-ind:not(:has(.ind-side))){--cw:min(90vw,90vh,600px)}
 /* Clock presets list and editor (text inherits the card's ink; tints use currentColor, so every theme stays readable) */
