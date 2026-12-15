@@ -5,6 +5,7 @@
 // Pinned and archived folders are personal, so they live in my prefs (fpin, farch), not on the shared folder.
 import { social } from './social.js';
 import { store } from './store.js';
+import { normT } from './colors.js';
 import { $, $$, esc, newId, fmtTime, addD, ymd, T, pick, prio, markable, PNAME, tone, label, dueText, diff, avS, ask, DOW } from './util.js';
 
 const TYPES = ['Project', 'Course', 'Thesis'];
@@ -53,7 +54,7 @@ export function initFolders(api) {
   // ---------- Theme of a folder: any app color theme (animated ones animate on the folder) ----------
   const THEMES = () => [...$$('#themeSel optgroup:not([data-my]) option')].map(o => [o.value, o.textContent, o.parentElement.label]);
   const thOk = t => THEMES().some(([v]) => v === t);
-  const thCls = f => (f?.theme && f.theme !== 'app' && thOk(f.theme) ? ` fth-${f.theme}` : '');
+  const thCls = f => (f?.theme && f.theme !== 'app' && thOk(normT(f.theme)) ? ` fth-${normT(f.theme)}` : '');
   const typeB = f => (f?.type ? `<span class="pf-type">${esc(f.type)}</span>` : '');
 
   // ---------- Render ----------
@@ -292,7 +293,7 @@ export function initFolders(api) {
     D = f ? { ...f, members: [...(f.members || [me()])] } : { id: newId().replace(/[^A-Za-z0-9]/g, '').slice(0, 20), owner: me(), members: [me()], name: '', theme: 'app', type: '', sched: [], prof: false, cal: false, sections: [], at: Date.now() };
     const mine = D.owner === me();
     $('#fdTitle').textContent = f ? 'Edit folder' : 'New folder';
-    $('#fdName').value = D.name; $('#fdTheme').value = thOk(D.theme) ? D.theme : 'app';
+    $('#fdName').value = D.name; $('#fdTheme').value = thOk(normT(D.theme)) ? normT(D.theme) : 'app';
     typeOpts(D.type || ''); $('#fdTypeC').value = '';
     $('#fdSlots').innerHTML = ''; (D.sched || []).forEach(addSlot);
     $('#fdProf').setAttribute('aria-checked', String(!!D.prof)); $('#fdCal').setAttribute('aria-checked', String(!!D.cal));

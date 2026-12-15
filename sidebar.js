@@ -2,6 +2,7 @@
 import { social } from './social.js';
 import { makeClock, CLOCKS, WALL } from './clocks.js';
 import { store } from './store.js';
+import { normT } from './colors.js';
 import { $, $$, MONTHS, PNAME, esc, low, ymd, parse, addD, diff, fmt, fmtTime, T, repeats, occs, doneAt, pick, prio, tone, evColor, label, catsFrom, avS, weekOf, DOW, markable , ask} from './util.js';
 
 export function initSidebar(api) {
@@ -545,7 +546,7 @@ export function initSidebar(api) {
   const look = (sel, v) => { if (v && $(sel).value !== v) { $(sel).value = v; $(sel).dispatchEvent(new Event('change')); } };
   function useCk(id, quiet) {
     const p = cps().find(x => x.id === id); if (!p) return;
-    keep('doo.ckSel', id); look('#styleSel', p.s); look('#themeSel', p.t); look('#bgSel', p.b);
+    keep('doo.ckSel', id); look('#styleSel', p.s); look('#themeSel', normT(p.t)); look('#bgSel', p.b);
     drawCkSel(); tickClock(); syncCkLooks();
     if (!quiet) api.toast(p.id === 'sys' ? 'Clock: this device’s time' : `Clock: ${p.n}`);
   }
@@ -661,7 +662,7 @@ export function initSidebar(api) {
     $('#ckpFmt').value = d.h24 ? '1' : '0'; $('#ckpSec').value = d.sec ? '1' : '0';
     $('#ckpFace').innerHTML = WALL.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join(''); $('#ckpFace').value = d.face;
     $('#ckpSt').innerHTML = keepOpt('#styleSel', 'Keep my current style'); $('#ckpSt').value = d.s || '';
-    $('#ckpTh').innerHTML = keepOpt('#themeSel', 'Keep my current color theme'); $('#ckpTh').value = d.t || '';
+    $('#ckpTh').innerHTML = keepOpt('#themeSel', 'Keep my current color theme'); $('#ckpTh').value = normT(d.t) || '';
     $('#ckpBg').innerHTML = keepOpt('#bgSel', 'Keep my current background'); $('#ckpBg').value = d.b || '';
     $('#ckpForm .err').textContent = ''; drawCkPrev();
     api.show($('#ckpEdDlg'));

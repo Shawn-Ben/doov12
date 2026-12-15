@@ -2,7 +2,7 @@
 import { $, $$, esc, ask } from './util.js';
 import { store } from './store.js';
 import { pic } from './pic.js';
-import { HEX6, toHsv, fromHsv, toHsl, hsl, themeId, themeOf, palette, lum } from './colors.js';
+import { HEX6, toHsv, fromHsv, toHsl, hsl, themeId, themeOf, palette } from './colors.js';
 
 export function initLook(api, { reveal, setTheme, setBg, bgBase, bgAcc, curLook }) {
   const { show, close, toast, busy } = api, keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -17,8 +17,8 @@ export function initLook(api, { reveal, setTheme, setBg, bgBase, bgAcc, curLook 
     const cs = getComputedStyle(document.documentElement), from = k => cs.getPropertyValue(k).trim();
     bin = binary; on = 'm'; cerr.textContent = '';
     if (bin) c = { b: bgAcc(id) || (HEX6.test(from('--today')) ? from('--today') : '#33ff66') };
-    else c = themeOf(id) || themeOf(store.prefs.mycol) || { m: '#1f6f8b', a: '#f2a65a', d: lum(HEX6.test(from('--ink')) ? from('--ink') : '#1f2c5b') > .35 };
-    $('#ccT').textContent = bin ? 'Binary color' : 'Your color'; $('#ccWhich').hidden = $('#ccMode').hidden = bin; $('#ccAlt').hidden = !bin;
+    else c = themeOf(id) || themeOf(store.prefs.mycol) || { m: '#1f6f8b', a: '#f2a65a' };
+    $('#ccT').textContent = bin ? 'Binary color' : 'Your color'; $('#ccWhich').hidden = bin; $('#ccAlt').hidden = !bin;
     $('#ccQuick').innerHTML = (bin ? BQ : QUICK).map(q => `<button type="button" class="plain cc-q" data-q="${q}" style="--q:${q}" aria-label="${q.toUpperCase()}"></button>`).join('');
     hsv = toHsv(val()); draw(); show(dlg); if (!coarse()) sv.focus();
   }
@@ -26,15 +26,14 @@ export function initLook(api, { reveal, setTheme, setBg, bgBase, bgAcc, curLook 
     const v = val(); sv.style.setProperty('--h', hsv[0]); sv.style.setProperty('--c', v); sv.firstElementChild.style.cssText = `left:${hsv[1] * 100}%;top:${(1 - hsv[2]) * 100}%`;
     sv.setAttribute('aria-valuenow', Math.round(hsv[2] * 100)); sv.setAttribute('aria-valuetext', `${v.toUpperCase()}, strength ${Math.round(hsv[1] * 100)}%, brightness ${Math.round(hsv[2] * 100)}%`);
     hue.value = Math.round(hsv[0]); if (!typing) hex.value = v.toUpperCase();
-    $('#ccNote').textContent = bin ? 'This is the color at the top. It shifts as the text falls.' : 'Text, borders and buttons are worked out from your two colors, and adjusted so they stay easy to read.';
+    $('#ccNote').textContent = bin ? 'This is the color at the top. It shifts as the text falls.' : 'Text, borders and buttons are worked out from your two colors, and adjusted so they stay easy to read, in light and in dark.';
     const pv = $('#ccPrev');
     if (bin) {
       const [h, s, l] = toHsl(v), t = i => (s < .08 ? hsl(h, 0, .7 - i * .09) : hsl(h + i * 24, Math.max(.7, s), clamp(l, .56, .74)));
       pv.className = 'cc-prev bin'; pv.style.cssText = ''; pv.innerHTML = [0, 1, 2, 3, 4].map(i => `<span style="color:${t(i)};opacity:${1 - i * .08}">${['0110100101001011010010', '1001011010110100101101', '0010110100101101001011', '1101001011010010110100', '0100101101001011010010'][i]}</span>`).join(''); return;
     }
     $('#ccWhich').innerHTML = ['m', 'a'].map(k => `<button type="button" class="plain cc-w" data-w="${k}" aria-pressed="${k === on}"><i style="background:${c[k]}"></i><span><b>${NAMES[k]}</b><small>${c[k].toUpperCase()}</small></span></button>`).join('');
-    $$('#ccMode button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.d === '1') === c.d)));
-    pv.className = 'cc-prev'; pv.style.cssText = Object.entries(palette(c)).map(([k, x]) => (k === 'color-scheme' ? '' : `--${k}:${x}`)).join(';');
+    pv.className = 'cc-prev'; pv.style.cssText = Object.entries(palette({ ...c, d: document.documentElement.dataset.lux === 'dark' })).map(([k, x]) => (k === 'color-scheme' ? '' : `--${k}:${x}`)).join(';');
     pv.innerHTML = '<span class="cp-h"><b>Bukas</b><i></i></span><span class="cp-b"><span class="cp-c"><b>Study for the exam</b><small>Today, 3:00 PM</small></span><span class="cp-k">Edit</span><span class="cp-k on">Done</span></span><span class="cp-b"><span class="cp-t hi">High</span><span class="cp-t mid">Medium</span><span class="cp-t lo">Low</span></span>';
   }
   const put = (v, typing) => { if (bin) c.b = v; else c[on] = v; cerr.textContent = ''; draw(typing); };
@@ -49,14 +48,13 @@ export function initLook(api, { reveal, setTheme, setBg, bgBase, bgAcc, curLook 
   hex.addEventListener('change', () => { const v = hex.value.trim().replace(/^#?/, '#'), x = /^#[0-9a-f]{3}$/i.test(v) ? '#' + [...v.slice(1)].map(q => q + q).join('') : v; if (HEX6.test(x)) { hsv = toHsv(x.toLowerCase()); put(x.toLowerCase()); } else { draw(); cerr.textContent = 'That isn’t a color code. Use 6 letters or numbers, like #1F2C5B.'; } });
   $('#ccWhich').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) { on = b.dataset.w; hsv = toHsv(c[on]); draw(); $(`#ccWhich [data-w=${on}]`).focus(); } });
   $('#ccQuick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) { hsv = toHsv(b.dataset.q); put(b.dataset.q); } });
-  $('#ccMode').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { c.d = b.dataset.d === '1'; draw(); } });
   const done = fn => { close(dlg); setTimeout(() => reveal(null, fn), 180); }; // after the window has closed, so it isn't in the picture
   const setBin = v => { keep('doo.binc', v); done(() => setBg(v)); };
   $('#ccAlt').onclick = () => setBin('binary');
   $('#ccForm').addEventListener('submit', e => {
     e.preventDefault(); const v = hex.value.trim().replace(/^#?/, '#'); if (!HEX6.test(v)) return (cerr.textContent = 'That isn’t a color code. Use 6 letters or numbers, like #1F2C5B.');
     if (bin) return setBin('binary-' + c.b.slice(1));
-    const id = themeId(c); keep('doo.mycol', id); if (store.prefs.mycol !== id) store.setPrefs({ mycol: id });
+    const id = themeId({ ...c, d: false }); keep('doo.mycol', id); if (store.prefs.mycol !== id) store.setPrefs({ mycol: id });
     done(() => setTheme(id)); toast('Your color is on. Save it as a preset to keep it.');
   });
 

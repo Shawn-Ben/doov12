@@ -102,7 +102,7 @@ Search, today's progress, **This week** (finished, on-time rate, busiest day, fo
 - Profile photos are stored as a small image in your profile (no Firebase Storage / paid plan needed).
 - Tasks made before accounts existed go to the first account that signs in on that device.
 - Turning Firebase on later: sign up once with the same username; each device's device-only tasks for that username move into the cloud account the first time it signs in there.
-- Themes: Default (navy + warm yellow), Light (white + faint yellow), Dark (black + blue).
+- Light or dark: the sun/moon in the top bar (computers) or at the top of the profile menu (phones). Kept per device; every color theme has both versions.
 
 ## Firebase
 1. Create a project at console.firebase.google.com and add a **Web app**.

@@ -21,7 +21,7 @@ import {
  ask, classNow, spanAt, spanList, spanText, occKey, oneSpan } from './util.js';
 import { miniCal } from './minical.js';
 import { initTypes } from './types.js';
-import { themeOf, themeCss, themeName, lum, hexOf } from './colors.js';
+import { themeOf, themeCss, themeName, normT, altOf, lum, hexOf } from './colors.js';
 import { SCENES, startScene } from './scenes.js';
 import { pic } from './pic.js';
 import { initLook } from './look.js';
@@ -990,7 +990,7 @@ function renderYou() {
   const bd = bdayIn(u.bday);
   $('#youAv').innerHTML = avS(u, 'lg');
   // Card color: any app color theme (animated ones animate here); friends see the color on your row
-  const th = THEMES.includes(u.card) ? u.card : '';
+  const th = cardTh(u.card);
   $('#fYou').className = 'frow you' + (th ? ' fth-' + th : '');
   if ($('#youTh').value !== th) $('#youTh').value = th;
   if ($('#fYou').dataset.fx !== th) { $('#fYou').dataset.fx = th; bgfx(th, $('#fYou'), true); }
@@ -1074,7 +1074,7 @@ function renderFriends() {
   if (S.fc && fcDlg.open) renderCard();
 }
 const frow = (p, sub, btns, raw, fid) => { const who = `${avS(p)}<div class="fi"><b>${esc(p.name)}</b><small>${raw ? sub : esc(sub)}</small></div>`;
-  return `<div class="frow${THEMES.includes(p.card) ? ' fth-' + p.card : ''}">${fid ? `<button class="plain frow-open" type="button" data-card="${esc(fid)}" aria-label="Open ${esc(p.name)}'s card">${who}</button>` : who}<div class="fa">${btns}</div></div>`; };
+  return `<div class="frow${cardTh(p.card) && ' fth-' + cardTh(p.card)}">${fid ? `<button class="plain frow-open" type="button" data-card="${esc(fid)}" aria-label="Open ${esc(p.name)}'s card">${who}</button>` : who}<div class="fa">${btns}</div></div>`; };
 
 let qT, qN = 0;
 async function search(q) {
@@ -1117,7 +1117,7 @@ function openCard(fid) { S.fc = fid; renderCard(); show(fcDlg); }
 function renderCard() {
   const fid = S.fc, s = S.soc, f = s?.friends.get(fid);
   if (!f || f.status !== 'friends') return close(fcDlg);
-  const p = s.profiles.get(fid) || { name: 'Friend' }, th = THEMES.includes(p.card) ? p.card : '', card = $('#fcCard');
+  const p = s.profiles.get(fid) || { name: 'Friend' }, th = cardTh(p.card), card = $('#fcCard');
   card.className = 'frow frcard' + (th ? ' fth-' + th : '');
   if (card.dataset.fx !== th) { card.dataset.fx = th; bgfx(th, card, true); }
   $('#fcAv').innerHTML = avS(p, 'xl');
@@ -1883,12 +1883,14 @@ const ANIM = ['starry', 'sakura', 'waves', 'bamboo', 'christmas', 'hearts', 'kis
 const BGS = [...$$('#bgSel option')].map(o => o.value);
 // Custom color themes ("c-main-accent-l/d", see colors.js) get their CSS rule the first time they're shown; Binary's own color rides along
 // in its id ("binary-39ff88"). Both stay plain strings, so presets, clocks and the timer store and compare them like any other.
-const custSeen = new Set();
+const custSeen = new Set(), cardTh = t => ((t = normT(t)), THEMES.includes(t) ? t : '');
 function needTheme(t) {
-  if (!themeOf(t) || custSeen.has(t)) return; custSeen.add(t);
+  if (custSeen.has(t)) return; custSeen.add(t);
   let el = $('#custCss'); if (!el) { el = document.createElement('style'); el.id = 'custCss'; document.head.append(el); }
   el.append(themeCss(t));
 }
+THEMES.forEach(needTheme); // the worked-out light or dark versions of the built-in colors
+const lux = () => document.documentElement.dataset.lux === 'dark';
 const isTheme = t => THEMES.includes(t) || !!themeOf(t), bgBase = v => (/^binary-[0-9a-f]{6}$/.test(v || '') ? 'binary' : v), bgAcc = v => (bgBase(v) !== v ? '#' + v.slice(7) : '');
 const thTxt = t => $(`#themeSel option[value="${t}"]`)?.textContent || themeName(t), bgTxt = b => (bgAcc(b) ? 'Binary ' + bgAcc(b).toUpperCase() : optTxt('#bgSel', b));
 // Every custom color in use (on now, last made, in a preset or a clock) is listed in the menus, so a menu can always show it
@@ -1903,7 +1905,7 @@ function syncOpts() {
   const my = myThemes(); my.forEach(needTheme); put('#themeSel', my, themeName);
   put('#bgSel', uniq([c.b, ...saved.map(p => p.b)]).filter(bgAcc), bgTxt);
 }
-function myThemes() { return [...new Set([document.documentElement.dataset.theme, store.prefs.mycol, load('doo.mycol', ''), ...presets().map(p => p.t), ...(store.prefs.clocks || []).map(p => p?.t)].filter(themeOf))]; }
+function myThemes() { return [...new Set([document.documentElement.dataset.theme, store.prefs.mycol, load('doo.mycol', ''), ...presets().map(p => p.t), ...(store.prefs.clocks || []).map(p => p?.t)].filter(themeOf).map(normT))]; }
 // The theme's colors as hex, for the canvas scenes
 function sceneColors() {
   const cs = getComputedStyle(document.documentElement), v = k => hexOf(cssColor(cs.getPropertyValue(k)));
@@ -2061,14 +2063,25 @@ function starsFx(cv) {
   return () => { stop(); removeEventListener('resize', size); };
 }
 function setTheme(t) {
-  if (!isTheme(t)) t = 'default';
-  needTheme(t); document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('doo.theme', t); if (themeOf(t)) localStorage.setItem('doo.themecss', themeCss(t)); else localStorage.removeItem('doo.themecss'); } catch {} // boot.js paints with it before this script loads
+  t = normT(t); if (!isTheme(t)) t = 'default';
+  const r = document.documentElement; needTheme(t); r.dataset.theme = t;
+  if (altOf(t, lux())) r.dataset.gen = ''; else delete r.dataset.gen; // a worked-out version is on
+  try { localStorage.setItem('doo.theme', t); const c = themeCss(t); if (c) localStorage.setItem('doo.themecss', c); else localStorage.removeItem('doo.themecss'); } catch {} // boot.js paints with it before this script loads
   syncOpts();
   $('#themeSel').value = t; drawPresets();
   setBg(document.documentElement.dataset.bg); // the background (and the full-screen timer's) takes the new theme's colors
   $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim();
 }
+// Light or dark for the whole app, kept on this device. Colors, styles, backgrounds and presets never change it
+function drawLux() {
+  const t = lux() ? 'Switch to light mode' : 'Switch to dark mode';
+  $$('[data-luxb]').forEach(b => { if (b.dataset.luxb === 'txt') b.textContent = t; else { b.title = t; b.setAttribute('aria-label', t); } });
+}
+function setLux(dark) {
+  document.documentElement.dataset.lux = dark ? 'dark' : 'light'; try { localStorage.setItem('doo.lux', dark ? 'dark' : 'light'); } catch {}
+  drawLux(); setTheme(document.documentElement.dataset.theme);
+}
+$$('[data-luxb]').forEach(b => b.addEventListener('click', () => reveal(b, () => setLux(!lux())))); drawLux();
 // Background: its own menu; "none" leaves just the color theme. Animated color themes used to carry their animation, so that animation is their starting background
 function setBg(v) {
   if (!BGS.includes(bgBase(v))) v = 'none';
@@ -2168,7 +2181,7 @@ setStyle(document.documentElement.dataset.style);
 const PRE_MAX = 12, RAD = { original: 10, clean: 8, pixel: 0, square: 3, fancy: 14, glass: 14, brutal: 8, industrial: 6, clay: 16, notebook: 5, terminal: 0, magazine: 0 };
 function presets() {
   const ps = store.prefs.looks ?? load('doo.presets', []); // older presets were saved on the device only
-  return (Array.isArray(ps) ? ps : []).filter(p => p && p.n).slice(0, 12); // 12 = PRE_MAX (runs before the consts below exist)
+  return (Array.isArray(ps) ? ps : []).filter(p => p && p.n).map(p => ({ ...p, t: normT(p.t) })).slice(0, 12); // 12 = PRE_MAX (runs before the consts below exist)
 }
 function savePresets(ps) { store.setPrefs({ looks: ps.slice(0, PRE_MAX) }); try { localStorage.removeItem('doo.presets'); } catch {} drawPresets(); }
 function optTxt(sel, v) { return $(`${sel} option[value="${v}"]`)?.textContent || v; }
@@ -2275,13 +2288,13 @@ function drawTeCard(c) {
     + '<span class="mk-card"><span class="mk-t"><b>Study for the exam</b><small>Today · 3:00 PM</small></span><span class="mk-k">Done</span></span>'
     + '<span class="mk-card mk-2"><span class="mk-t"><b>Baguio weekend</b><small>Plans · Dec 26</small></span><i class="mk-dot"></i></span></div></div><div class="te-cap"></div>';
   const cv = card.firstChild;
-  const key = c.b + (SCENES[bgBase(c.b)] ? '|' + c.t : c.b === 'photo' ? '|' + pic.stamp() : ''); // scenes take the theme's colors when they start
+  const key = c.b + (SCENES[bgBase(c.b)] ? '|' + c.t + lux() : c.b === 'photo' ? '|' + pic.stamp() : ''); // scenes take the theme's colors when they start
   if (cv.dataset.bg !== key) {
     cv.dataset.bg = key;
     if (BG_ART.includes(c.b)) { bgfx('none', cv, true); cv.insertAdjacentHTML('afterbegin', teArt(c.b)); } else bgfx(c.b, cv, true);
   }
   card.lastChild.innerHTML = `<small class="te-k">${p ? 'Theme Preset' : 'Your look'}</small><b class="te-v">${esc(p ? p.n : ps.length ? 'Custom look (not saved)' : 'Custom look')}</b>`
-    + `<span class="te-chips"><span><small>Style</small> ${esc(optTxt('#styleSel', c.s))}</span><span><small>Color</small> ${esc(thTxt(c.t))}</span><span><small>Background</small> ${esc(bgTxt(c.b))}</span></span>`;
+    + `<span class="te-chips"><span><small>Style</small> ${esc(optTxt('#styleSel', c.s))}</span><span><small>Color</small> ${esc(thTxt(c.t))}</span><span><small>Mode</small> ${lux() ? 'Dark' : 'Light'}</span><span><small>Background</small> ${esc(bgTxt(c.b))}</span></span>`;
 }
 function drawTePre(c) {
   const ps = presets();
@@ -2324,7 +2337,7 @@ function drawMyCol(c) {
 function drawSceneTiles(c) {
   const bin = bgBase(c.b) === 'binary' ? c.b : load('doo.binc', 'binary');
   $$('#teBG [data-tb]').forEach(b => {
-    const v = b.dataset.tb, host = b.firstElementChild, k = v === 'binary' ? bin + c.t : v === 'photo' ? 'p' + pic.stamp() : c.t; if (!(SCENES[v] || v === 'photo') || host.dataset.k === k) return;
+    const v = b.dataset.tb, host = b.firstElementChild, tl = c.t + lux(), k = v === 'binary' ? bin + tl : v === 'photo' ? 'p' + pic.stamp() : tl; if (!(SCENES[v] || v === 'photo') || host.dataset.k === k) return;
     host.dataset.k = k; bgfx(v === 'binary' ? bin : v, host, true);
     if (v === 'photo') host.classList.toggle('te-add', !pic.cur);
   });
@@ -2543,6 +2556,7 @@ srch = initSearch(api, {
     { key: 'pg:inbox', svg: 'i-inbox', t: 'Inbox', sub: 'Page · Invites, requests and nudges', go: () => setSec('inbox') },
     { key: 'set:prof', svg: 'i-gear', t: 'Profile management', sub: 'Settings · name, picture, password, notifications', go: () => $('#setBtn').click() },
     { key: 'set:nav', svg: 'i-menu', t: 'Customize bottom bar', sub: 'Settings · pick and order its buttons', go: () => { navPend = ''; drawNavDlg(); show($('#navDlg')); } },
+    { key: 'set:lux', svg: lux() ? 'i-sun' : 'i-moon', t: lux() ? 'Switch to light mode' : 'Switch to dark mode', sub: 'Settings · light or dark mode, whole app', go: () => reveal(null, () => setLux(!lux())) },
     { key: 'set:types', svg: 'i-list', t: 'Task types', sub: 'Settings · add, rename or remove types', go: () => types.open() },
     { key: 'set:rl', svg: 'i-reload', t: 'Check for updates', sub: 'Reload the app', go: () => $('#rlBtn').click() },
   ],

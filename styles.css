@@ -49,7 +49,8 @@
   --toast:#FFE48F;--toast-ink:#5C4508;
   --err:#B4471C;--del:#B4471C;
 }
-:root[data-theme=dark],.fth-dark{
+/* Default's dark version */
+:root[data-theme=default][data-lux=dark],:root[data-lux=dark] .fth-default{
   --hdr:#04060C;--hdr-g:linear-gradient(135deg,#03050A 0%,#0C1834 100%);--logo:#A8CCFF;--logo-sh:rgba(40,110,255,.35);
   --sheet:#070B16;--sheet-g:linear-gradient(180deg,#060A14 0%,#0A1428 60%,#0E1C3C 100%);--dots:rgba(120,170,255,.07);
   --exam-g:linear-gradient(160deg,#E04B57 0%,#A82633 100%);--exam-ink:#fff;
@@ -998,7 +999,7 @@ main > .view{position:relative;z-index:1}
 @keyframes bub{0%{transform:translate(0,0);opacity:0}15%{opacity:.75}60%{transform:translate(10px,-22vh)}100%{transform:translate(4px,-34vh);opacity:0}}
 @media (prefers-reduced-motion:reduce){:root:not(.bgmo) .bgfx i{animation:none!important}:root:not(.bgmo) .bgfx :is(.petal,.bub,.shoot){display:none}}
 /* Starry night / Water waves: let the sky show through the sheet a little */
-:root[data-theme=starry] main{background:radial-gradient(var(--dots) 1.3px,transparent 1.8px) 0 0/24px 24px,linear-gradient(180deg,#070B1E 0%,#0E1438 60%,#1B1748 100%)}
+:root[data-theme=starry][data-lux=dark] main{background:radial-gradient(var(--dots) 1.3px,transparent 1.8px) 0 0/24px 24px,linear-gradient(180deg,#070B1E 0%,#0E1438 60%,#1B1748 100%)}
 /* ===== Styles (data-style): the app's look, independent of the color theme ===== */
 /* Pixelated: square corners, chunky hard shadows, pixel font */
 :root[data-style=pixel]{--font:'Pixelify Sans','Lilita One',ui-monospace,monospace;--r:0px;--fr:0px;--px:color-mix(in srgb,var(--ink) 25%,#000)}
@@ -1145,9 +1146,10 @@ body.nav-mini .toast{bottom:calc(64px + env(safe-area-inset-bottom))}
 :root[data-style=brutal] :is(h1,h2,h3,.cwk,.tour h2,#count,.logo){font-weight:800;letter-spacing:-.025em}
 :root[data-style=brutal] :is(.panel,.lv-card,.pf-row,.ym,.auth,.dlg-body,.menu,.sp,.bnav){border:2.5px solid var(--bk);box-shadow:6px 6px 0 var(--bk)}
 :root[data-style=brutal] button:where(:not(.card,.day,.plain)),:root[data-style=brutal] :is(.num,.pill,.tchip,a.btn,.ctr-new){border:2.5px solid var(--bk);border-radius:12px;background:var(--k-top);color:var(--bk);box-shadow:4px 4px 0 var(--bk);font-weight:700;transition:transform .08s,box-shadow .08s}
+:root[data-style=brutal][data-lux=dark] :is(button:where(:not(.card,.day,.plain)),.num,.pill,a.btn){color:var(--k-text)}
 :root[data-style=brutal] button:where(:not(.card,.day,.plain)):hover{filter:none;transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--bk)}
 :root[data-style=brutal] button:where(:not(.card,.day,.plain)):active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--bk)}
-:root[data-style=brutal] button:not(.plain):is([aria-selected=true],[aria-pressed=true]){background:var(--k-sel);color:var(--k-sel-ink);border-color:var(--bk)}
+:root[data-style=brutal]:root:root button:not(.plain):is([aria-selected=true],[aria-pressed=true]){background:var(--k-sel);color:var(--k-sel-ink);border-color:var(--bk)}
 :root[data-style=brutal] :is(.card,.dcard,.ctr-card){border:2.5px solid var(--bk);border-radius:14px;box-shadow:5px 5px 0 var(--bk)!important}
 :root[data-style=brutal] .card:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--bk)!important}
 :root[data-style=brutal] .f{border:2.5px solid var(--bk);box-shadow:3px 3px 0 var(--bk)}
@@ -1804,9 +1806,9 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 }
 /* Industrial with Fancy or Glass: those styles tint floating surfaces with the header color, which is black here, so use the
    theme's light metal instead (dark text stays readable), and selected buttons light up orange */
-:root[data-theme=industrial]:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav){background:color-mix(in srgb,#B3AFAA var(--fd),transparent)}
-:root[data-theme=industrial]:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav) button:not(.plain):is([aria-selected=true],[aria-pressed=true]){background:var(--k-sel);color:#111}
-:root[data-theme=industrial]:is([data-style=fancy],[data-style=glass]) .bnav :is(.sec,.nadd):not([aria-selected=true]){background:color-mix(in srgb,#E2DFDA 60%,transparent);color:#141414}
+:root[data-theme=industrial][data-lux=light]:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav){background:color-mix(in srgb,#B3AFAA var(--fd),transparent)}
+:root[data-theme=industrial][data-lux=light]:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav) button:not(.plain):is([aria-selected=true],[aria-pressed=true]){background:var(--k-sel);color:#111}
+:root[data-theme=industrial][data-lux=light]:is([data-style=fancy],[data-style=glass]) .bnav :is(.sec,.nadd):not([aria-selected=true]){background:color-mix(in srgb,#E2DFDA 60%,transparent);color:#141414}
 /* Month / year arrows: the glyph sits dead center in its button (all styles) */
 .pa{display:grid;place-items:center;line-height:1}
 /* Industrial: arrow keys seated inside their housing, with a small shadow and even 4px margins all round */
@@ -1942,7 +1944,16 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 
 /* Desktop quick access: full screen beside reload in the top bar (phones keep it in the profile menu) */
 .fs-btn{display:none}
-@media (hover:hover) and (pointer:fine) and (min-width:700px){.fs-btn{display:grid}}
+@media (hover:hover) and (pointer:fine) and (min-width:700px){.fs-btn{display:grid}.menu .lux-m{display:none}}
+/* Light or dark: a sun or a moon, in the top bar on computers and in the profile menu everywhere else */
+.lux-i{position:relative;display:block;width:22px;height:22px}
+.lux-i svg{position:absolute;inset:0;width:100%;height:100%;fill:currentColor;transition:transform .45s var(--ease),opacity .25s}
+:root[data-lux=light] .lux-i .lx-s,:root[data-lux=dark] .lux-i .lx-m{opacity:0;transform:rotate(-90deg) scale(.4)}
+.menu .lux-m{flex:none;margin-left:auto;width:48px;height:48px;padding:0;display:grid;place-items:center;border-radius:50%}
+.menu .lux-m .lux-i{width:24px;height:24px}
+@media (prefers-reduced-motion:reduce){.lux-i svg{transition:none}}
+/* White stars would vanish on a light page */
+:root[data-lux=light]:not([data-tone=dark]) .bgfx .star{background:var(--k-sel);box-shadow:none}
 /* No visible scroll bars anywhere (scrolling still works with wheel, touch, keys) */
 *{scrollbar-width:none;-ms-overflow-style:none}
 *::-webkit-scrollbar{display:none;width:0;height:0}
@@ -2279,7 +2290,7 @@ body.nav-mini .ddock{bottom:calc(44px + env(safe-area-inset-bottom))}
 .tp-trips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin;align-items:center;-webkit-overflow-scrolling:touch}
 .tp-chip{flex:none;display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.15;max-width:230px;text-align:left}
 .tp-chip span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tp-chip small{font-size:.78em;opacity:.8}
+.tp-chip small{font-size:.78em}
 .tp-chip.past:not([aria-pressed=true]){opacity:.72}
 .tp-chip.tp-new{flex-direction:row;align-items:center;gap:6px}
 .tp-chip.tp-new svg{width:16px;height:16px;fill:currentColor}
@@ -2888,7 +2899,7 @@ main{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 :root[data-clash]:is([data-style=fancy],[data-style=glass]) .hint:not(.dlg *,.sp *){color:var(--ink)}
 :root[data-scene] .tg-wrap{background:color-mix(in srgb,var(--field) 92%,transparent)}
 /* Custom colors are made to read at full strength: no extra fading on top */
-:root[data-theme^="c-"] :is(#hi,.cm,.cal-tip,.tp-tip,.tp-ph,.w-t small,.sum span){opacity:1}
+:root[data-gen] :is(#hi,.cm,.cal-tip,.tp-tip,.tp-ph,.w-t small,.sum span){opacity:1}
 /* Full-screen timer and clock: their small print sits right on the picture, so the picture steps back behind it */
 .tmfs > .bgsc:is(.sc-vangogh,.sc-photo)::after{content:"";position:absolute;inset:0;background:rgba(5,9,28,.6)}
 :root[data-tone=light] .tmfs > .bgsc.sc-photo::after{background:rgba(248,250,255,.66)}
