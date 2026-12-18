@@ -270,7 +270,7 @@ function render() {
   if (S.sec === 'tasks') renderTasks(); else if (S.sec === 'calendar') renderCal(); else if (S.sec === 'friends') renderFriends();
   else if (S.sec === 'portfolio') folders?.render(); else if (S.sec === 'finance') fin?.render(); else if (S.sec === 'plans') trips?.render(); else if (S.sec === 'look') drawLook(); else if (S.sec !== 'inbox') love?.render();
   ibx?.render(); // the Inbox page, or just its badge in the top bar
-  fin?.widget(); trips?.widget(); drawPages();
+  drawPages(); // the sidebar's own parts (with the Finance and Plans boxes) are drawn by sb.render() only while it's open
   if (S.sec !== 'love') love?.render(); // keeps the partner's page listener in step even when the page is closed
   sb.render();
 }
@@ -1503,7 +1503,7 @@ function pagesHtml(short) {
 function drawPages() {
   const here = !!NAVS[S.sec] && !navSel.slice(0, navMax()).includes(S.sec); // on a page that isn't on the bar: the grid button stands in for it
   $('#navAdd').classList.toggle('here', here); $('#navAdd').title = here ? `${NAVS[S.sec]?.[0] || 'This page'} · All pages` : 'All pages (or press and hold any button)';
-  const w = $('#pgW'); if (w) w.innerHTML = pagesHtml(false);
+  const w = $('#pgW'); if (w && !$('#sp').hidden) w.innerHTML = pagesHtml(false);
   if ($('#pgDlg').open) { $('#pgGrid').innerHTML = pagesHtml(false); $('#pgShort').innerHTML = pagesHtml(true); }
 }
 function openPages() { show($('#pgDlg')); drawPages(); }
@@ -1982,13 +1982,16 @@ function bgfx(t, host = $('main'), small = false) {
     if (stop) { host._fxStop = stop; host.querySelector(':scope > .bgfx').classList.add('gl'); } else cv.remove(); // no WebGL: keep the drawn clouds
   } else if (cv) host._fxStop = (t === 'dither' ? ditherFx : starsFx)(cv);
 }
-// Shared loop for canvas backgrounds: pauses while the app is hidden, draws once when motion is reduced
+// Shared loop for canvas backgrounds: pauses while the app is hidden, draws once when motion is reduced.
+// Between drawings it sleeps on a timer and asks for a frame only when it's time to draw: asking every frame (60 a second)
+// made the browser build a new frame each time, even when the scene draws only 12 to 30 times a second.
 function fxLoop(draw, fps) {
   const still = calm() && !document.documentElement.classList.contains('bgmo');
-  let on = true, last = 0, id = 0;
-  const tick = now => { if (!on) return; id = requestAnimationFrame(tick); if (document.hidden || now - last < 1000 / fps) return; last = now; draw(now); };
-  if (still) draw(0); else id = requestAnimationFrame(tick);
-  return () => { on = false; cancelAnimationFrame(id); };
+  let on = true, last = 0, id = 0, tm = 0;
+  const frame = now => { id = 0; if (!on) return; if (!document.hidden) { last = now; draw(now); } wait(); };
+  const wait = () => { tm = setTimeout(() => { tm = 0; if (on) id = requestAnimationFrame(frame); }, Math.max(0, 1000 / fps - (performance.now() - last) - 8)); };
+  if (still) draw(0); else id = requestAnimationFrame(frame);
+  return () => { on = false; cancelAnimationFrame(id); clearTimeout(tm); };
 }
 // Any CSS color (hex, hsl, rgb) as [r, g, b], read back through a canvas
 const cssColor = (() => { const g = document.createElement('canvas').getContext('2d'); return v => { g.fillStyle = '#000'; g.fillStyle = v.trim() || '#000'; const x = g.fillStyle; if (x[0] === '#') return [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); return x.match(/[\d.]+/g).slice(0, 3).map(Number); }; })();
@@ -1996,16 +1999,23 @@ const cssColor = (() => { const g = document.createElement('canvas').getContext(
 function ditherFx(cv) {
   const cs = getComputedStyle(document.documentElement), C3 = ['--sheet', '--k-sel', '--today'].map(v => cssColor(cs.getPropertyValue(v)));
   const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], g = cv.getContext('2d');
-  let W = 0, H = 0, im = null;
-  const size = () => { W = Math.ceil(innerWidth / 4); H = Math.ceil(innerHeight / 4); cv.width = W; cv.height = H; im = g.createImageData(W, H); };
+  let W = 0, H = 0, im = null, px = null, hz = null;
+  // The three colors as whole pixels (written 4 bytes at a time), and the glow's two curves as lookup tables: the same picture for far less work
+  const le = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1, P3 = C3.map(([r, gg, b]) => (le ? (255 << 24 | b << 16 | gg << 8 | r) : (r << 24 | gg << 16 | b << 8 | 255)) >>> 0);
+  const N = 1024, UP = new Float32Array(N + 1), DN = new Float32Array(N + 1);
+  for (let i = 0; i <= N; i++) { UP[i] = Math.pow(i / N, 2.2); DN[i] = Math.pow(i / N, 3) * .9; }
+  const size = () => { W = Math.ceil(innerWidth / 4); H = Math.ceil(innerHeight / 4); cv.width = W; cv.height = H; im = g.createImageData(W, H); px = new Uint32Array(im.data.buffer); hz = new Float32Array(W); };
   size(); addEventListener('resize', size);
   const stop = fxLoop(now => {
-    const t = now / 1000, d = im.data;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const xn = x / W, yn = y / H, hz = .64 + .035 * Math.sin(xn * 5.5 + t * .35) + .02 * Math.sin(xn * 13 - t * .5);
-      const up = yn < hz ? Math.pow(1 - (hz - yn) / hz, 2.2) : Math.pow(1 - Math.min(1, (yn - hz) / .22), 3) * .9;
-      const q = Math.min(2, Math.floor(up * 2.4 + B[(y & 3) * 4 + (x & 3)] / 16)), c = C3[q], o = (y * W + x) * 4;
-      d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+    const t = now / 1000;
+    for (let x = 0; x < W; x++) { const xn = x / W; hz[x] = .64 + .035 * Math.sin(xn * 5.5 + t * .35) + .02 * Math.sin(xn * 13 - t * .5); }
+    for (let y = 0, o = 0; y < H; y++) {
+      const yn = y / H, row = (y & 3) * 4;
+      for (let x = 0; x < W; x++, o++) {
+        const h = hz[x], up = yn < h ? UP[Math.round((1 - (h - yn) / h) * N)] : DN[Math.round((1 - Math.min(1, (yn - h) / .22)) * N)];
+        const q = up * 2.4 + B[row + (x & 3)] / 16;
+        px[o] = P3[q < 1 ? 0 : q < 2 ? 1 : 2];
+      }
     }
     g.putImageData(im, 0, 0);
   }, 12);
@@ -2596,8 +2606,8 @@ function logFocus(min, id) {
 
 // Feature modules
 const api = {
-  S, pool, archived, pager, swipe, keyOf, byKey, byId, items, fPass, fSpan, setFilters, openTask, openDay, askDone, goDay, signOut, toast, oops, render, setSec,
-  saveTask, setArchived, delTask, openForm, newTask, fname, isFriend, circles, cirRow, cirPool, cirName, show, close, busy, logFocus, autoStatus, notify, others, renderTasks, bgfx,
+  S, pool, archived, pager, swipe, keyOf, byKey, byId, items, fPass, setFilters, openTask, askDone, goDay, signOut, toast, oops, render, setSec,
+  saveTask, setArchived, openForm, newTask, fname, isFriend, circles, cirRow, cirPool, cirName, show, close, busy, logFocus, autoStatus, notify, others, bgfx,
   setShow: (fid, show) => saveNote(fid, { show }, show ? `Showing ${fname(fid)}'s tasks` : `${fname(fid)}'s tasks hidden`),
   quiet: () => QUIET.includes(S.user?.status),
   patchMe: p => auth.patch(p).then(u => { S.user = { ...S.user, ...u }; renderMe(); if (S.sec === 'friends') renderFriends(); }),
@@ -2605,6 +2615,7 @@ const api = {
   openNudge: fid => openNudge(fid), openCard: fid => openCard(fid), slide,
   joinSession: x => people.joinSession(x),
   picker, renderGrid: (...a) => plan.renderGrid(...a),
+  sbBoxes: () => { fin?.widget(); trips?.widget(); drawPages(); }, // the sidebar's Pages, Finance and Plans boxes
 };
 api.drag = initDrag(api);
 const types = initTypes(api); // Task types window (profile menu + Tasks toolbar)
@@ -2645,17 +2656,33 @@ setTheme(document.documentElement.dataset.theme || 'default');
 setBg(document.documentElement.dataset.bg);
 setRange(S.range);
 setSec(S.sec);
+// Task and sync updates come in bursts (dozens while the app opens), so the data is taken in at once and the page is drawn once per frame
+let soonId = 0, soonTasks = false, soonSoc = false;
+function soon(tasks, soc) {
+  soonTasks ||= tasks; soonSoc ||= soc;
+  if (!soonId) soonId = requestAnimationFrame(drawSoon);
+}
+function drawSoon() {
+  const tasks = soonTasks, soc = soonSoc; soonId = 0; soonTasks = soonSoc = false;
+  if (soc) socBadges();
+  render(); if (S.det && detDlg.open) renderDet();
+  if (tasks) { drawPresets(); pic.sync(); } // presets sync with your prefs
+  if (soc) { people.onSocial(); counters.onSocial(); popups(); }
+}
 store.subscribe(ts => {
   S.tasks = ts;
   ts.filter(t => !t.cat).forEach(t => store.put({ ...t, cat: catOf(t) }));
   autoArchive(ts);
-  render(); if (S.det && detDlg.open) renderDet();
-  drawPresets(); // presets sync with your prefs
-  pic.sync();
+  soon(true, false);
 });
 social.subscribe(st => {
   S.soc = st;
-  if (st?.me && S.user) { S.user = { ...S.user, ...st.me }; renderMe(); greet(); }
+  if (st?.me && S.user) S.user = { ...S.user, ...st.me };
+  soon(false, true);
+});
+function socBadges() {
+  const st = S.soc;
+  if (st?.me && S.user) { renderMe(); greet(); }
   const n = st ? [...st.friends.values()].filter(f => f.status === 'incoming').length : 0;
   $('#reqN').hidden = !n; $('#reqN').textContent = n;
   const lv = st ? (st.love || []).filter(p => p.by !== S.user?.uid && !p.ok?.[S.user?.uid]).length : 0; // partner invites waiting
@@ -2664,10 +2691,7 @@ social.subscribe(st => {
   const tv = trips?.badge() || 0; $('#tpN').hidden = !tv; $('#tpN').textContent = tv; // trip invites waiting
   drawNav(); // the grid button shows a dot when a page that isn't on the bar has something waiting
   renderNav();
-  render(); if (S.det && detDlg.open) renderDet();
-  people.onSocial(); counters.onSocial();
-  popups();
-});
+}
 setMode('login');
 auth.restore().then(u => (u ? enter(u) : setAuth('out'))).catch(e => { console.warn('[Doo]', e); setAuth('out'); });
 

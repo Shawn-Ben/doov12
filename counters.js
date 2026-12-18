@@ -2,7 +2,7 @@
 // Stored in counters/{id}: private (members = [owner]) or shared with the friend (both can edit).
 import { social } from './social.js';
 import {
-  $, $$, esc, av, avS, ymd, parse, fmt, diff, T, newId, LONG, SHORT, IMG, ctrInfo, ctrCount, monthsary, ordinal, CTR,
+  $, $$, esc, avS, ymd, parse, fmt, T, newId, LONG, IMG, ctrInfo, ctrCount, monthsary, ordinal, CTR,
  ask} from './util.js';
 
 const KINDS = { friends: ['🤝', 'Days as friends'], lovers: ['💞', 'Days as lovers'], custom: ['⭐', 'Custom'], countdown: ['⏳', 'Countdown'] };

@@ -99,6 +99,8 @@ let CFG;
 export const serverCfg = () => CFG ||= fetch('/api/config').then(r => (r.ok ? r.json() : {})).catch(() => ({}));
 const mine = () => { const id = get('doo.session', null), users = get('doo.users', {}); const k = Object.keys(users).find(x => users[x].uid === id); return k ? [k, users] : [null, users]; };
 const carry = name => get('doo.users', {})[norm(name)]?.uid;
+// My last known profile (doo.me), so a signed-in app opens without waiting for the server; the fresh one replaces it in the background
+const ME = 'doo.me', remember = p => (p && set(ME, p), p);
 
 export const auth = {
   mode: FB ? 'firebase' : 'local',
@@ -106,7 +108,11 @@ export const auth = {
     if (!FB) { const [k, users] = mine(); return k ? pub(users[k]) : null; }
     const { au, auth: a } = await sdk();
     const u = await new Promise(res => { const off = au.onAuthStateChanged(a, x => { off(); res(x); }); });
-    return u ? ensure(u) : null;
+    if (!u) return null;
+    const fresh = ensure(u).then(remember), had = get(ME, null);
+    if (had?.uid !== u.uid) return fresh;
+    fresh.catch(e => console.warn('[Doo] profile', e)); // the profile listener (social.js) brings changes in anyway
+    return clean(had);
   },
   async login(name, pw) {
     const k = norm(name);
@@ -120,7 +126,7 @@ export const auth = {
     try {
       const r = await fs.getDoc(fs.doc(db, 'usernames', k));
       const { user } = await au.signInWithEmailAndPassword(a, r.exists() ? r.data().login : email(k), pw);
-      const prof = await ensure(user, name.trim());
+      const prof = remember(await ensure(user, name.trim()));
       // Block old usernames after a rename
       if (norm(prof.name) !== k) { await au.signOut(a); fail('Wrong username or password.'); }
       return { ...prof, carry: carry(name) };
@@ -153,10 +159,11 @@ export const auth = {
       });
       await au.updateProfile(user, { displayName: nm }).catch(() => {});
     } catch (e) { await au.deleteUser(user).catch(() => {}); throw fbErr(e); }
-    return { ...clean({ uid: user.uid, ...prof }), carry: carry(name) };
+    return { ...remember(clean({ uid: user.uid, ...prof })), carry: carry(name) };
   },
   async logout() {
     if (!FB) return localStorage.removeItem('doo.session');
+    localStorage.removeItem(ME);
     const { fs, au, db, auth: a, drop } = await sdk(); await au.signOut(a);
     // Forget the offline copy of this account's data (another open tab can hold on to it), then start fresh for the next sign-in
     try { await fs.terminate(db); await fs.clearIndexedDbPersistence(db); } catch (e) { console.warn('[Doo] offline copy', e); }
@@ -201,7 +208,7 @@ export const auth = {
         tx.set(pref, { name: nm, lower: k }, { merge: true });
       });
       await au.updateProfile(me, { displayName: nm }).catch(() => {});
-      return clean({ uid: me.uid, ...(await readProfile(me.uid)) });
+      return remember(clean({ uid: me.uid, ...(await readProfile(me.uid)) }));
     } catch (e) { throw fbErr(e); }
   },
   async changePassword(cur, next) {
@@ -220,7 +227,7 @@ export const auth = {
       const [k, users] = mine(); Object.assign(users[k], p); set('doo.users', users); return pub(users[k]);
     }
     const { auth: a } = await sdk(), uid = a.currentUser.uid;
-    try { await saveProfile(uid, p); return clean({ uid, ...(await readProfile(uid)) }); }
+    try { await saveProfile(uid, p); return remember(clean({ uid, ...(await readProfile(uid)) })); }
     catch (e) { throw fbErr(e); }
   },
   async lookup(name) {

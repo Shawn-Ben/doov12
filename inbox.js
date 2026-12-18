@@ -4,7 +4,7 @@
 //   prefs.ibx { seen: [key], x: [key] (cleared notes), np: [nudge id] (nudges that already popped up) }
 import { social } from './social.js';
 import { store } from './store.js';
-import { $, $$, esc, avS, ago, ask } from './util.js';
+import { $, esc, avS, ago, ask } from './util.js';
 
 const PER = 8, CAP = 200, NEW_DAYS = 21;
 // kind: [emoji, page name, filter]

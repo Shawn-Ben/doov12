@@ -134,8 +134,17 @@ button:not(.plain)[aria-selected=true],button:not(.plain)[aria-pressed=true]{--r
 .avw.lg{--s:54px}.avw.xl{--s:120px}.avw.mini{--s:22px}
 .avw>i{position:absolute;pointer-events:none}
 .avw.mini>i{display:none}
-.st-free .av{box-shadow:0 0 0 2px #fff,0 0 0 calc(2px + var(--s) * .07) #3EC46D;animation:freeP 2.4s ease-in-out infinite}
-@keyframes freeP{50%{box-shadow:0 0 0 2px #fff,0 0 0 calc(2px + var(--s) * .1) #3EC46D88}}
+.st-free .av,.st-dnd .av{box-shadow:0 0 0 2px #fff}
+/* The pulse: a solid ring fades into a wider, lighter one and back. Two rings that only fade, because a box-shadow that changes size
+   is redrawn every frame on the main thread (it kept slow phones busy for as long as the status showed). Behind the avatar and its badge,
+   reaching 1px under the white edge so no seam shows. */
+.st-free,.st-dnd{isolation:isolate}
+.st-free::before,.st-free::after,.st-dnd::before,.st-dnd::after{content:'';position:absolute;z-index:-1;border-radius:50%;pointer-events:none;inset:calc(-2px - var(--s) * .07);border:calc(var(--s) * .07 + 1px) solid #3EC46D;animation:stOut 2.4s ease-in-out infinite}
+.st-free::after,.st-dnd::after{inset:calc(-2px - var(--s) * .1);border-width:calc(var(--s) * .1 + 1px);border-color:#3EC46D88;opacity:0;animation-name:stIn}
+.st-dnd::before{border-color:#E04848}.st-dnd::after{border-color:#E0484877}
+.st-dnd::before,.st-dnd::after{animation-duration:1.8s}
+@keyframes stOut{50%{opacity:0}}
+@keyframes stIn{50%{opacity:1}}
 .fly{right:-12%;top:-26%;width:55%;height:70%}
 .fly b{position:absolute;left:10%;bottom:0;font-weight:400;font-size:calc(var(--s) * .3);color:#7C93E8;-webkit-text-stroke:1px #fff;opacity:0;animation:zz 2.4s ease-in infinite}
 .fly b:nth-child(2){animation-delay:.8s}.fly b:nth-child(3){animation-delay:1.6s}
@@ -145,11 +154,10 @@ button:not(.plain)[aria-selected=true],button:not(.plain)[aria-pressed=true]{--r
 .eyes{right:-10%;bottom:-6%;width:52%;height:32%;display:flex;justify-content:center;align-items:center;gap:10%;background:#FFD45C;border-radius:999px;box-shadow:0 0 0 2px #fff}
 .eyes b{position:relative;width:28%;height:60%;background:#fff;border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .eyes b::before{content:'';position:absolute;left:32%;top:42%;width:42%;height:46%;background:#2B2B33;border-radius:50%}
-.eyes b::after{content:'';position:absolute;left:0;right:0;top:0;height:52%;background:#E8B93B;border-bottom:1.5px solid #9B7414;animation:tired 3.2s ease-in-out infinite}
-@keyframes tired{0%,100%{height:50%}40%{height:62%}50%{height:100%}58%{height:56%}}
+.eyes b::after{content:'';position:absolute;left:0;right:0;top:0;height:100%;background:#E8B93B;border-bottom:1.5px solid #9B7414;transform-origin:50% 0;transform:scaleY(.52);animation:tired 3.2s ease-in-out infinite}
+@keyframes tired{0%,100%{transform:scaleY(.5)}40%{transform:scaleY(.62)}50%{transform:scaleY(1)}58%{transform:scaleY(.56)}}
 .avw>.wave{inset:0;border-radius:50%;overflow:hidden}
 .avw>.wave svg{position:absolute;left:0;bottom:-3%;width:200%;height:40%;fill:#3BB6E8;opacity:.85;animation:wave 2.6s linear infinite}
-@keyframes wave{to{transform:translateX(-50%)}}
 .book{right:-10%;bottom:-4%;width:48%;height:34%;perspective:80px}
 .book b{position:absolute;top:0;width:50%;height:100%;background:#fff;border:1.5px solid #6A5AE0}
 .book b:nth-child(1){left:0;border-radius:3px 0 0 3px}.book b:nth-child(2){right:0;border-radius:0 3px 3px 0}
@@ -165,30 +173,29 @@ button:not(.plain)[aria-selected=true],button:not(.plain)[aria-pressed=true]{--r
 .lift b::before{left:0}.lift b::after{right:0}
 @keyframes lift{0%,100%{transform:translateY(70%)}40%,60%{transform:translateY(-130%)}}
 .pencil{right:-16%;bottom:-4%;width:58%;height:40%}
-.pencil::before{content:'';position:absolute;left:4%;bottom:10%;height:9%;width:0;background:#fff;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.15);animation:line 1.8s ease-in-out infinite}
+/* The line grows with scaleX, not width, so it doesn't relayout every frame */
+.pencil::before{content:'';position:absolute;left:4%;bottom:10%;height:9%;width:78%;transform-origin:0 50%;transform:scaleX(0);background:#fff;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.15);animation:line 1.8s ease-in-out infinite}
 .pencil b{position:absolute;left:0;bottom:16%;width:72%;height:26%;background:linear-gradient(90deg,#F4B740 0 70%,#F6D9A8 70% 88%,#3A3A44 88%);clip-path:polygon(0 0,72% 0,100% 50%,72% 100%,0 100%);transform-origin:100% 50%;animation:write 1.8s ease-in-out infinite}
-@keyframes line{0%{width:0;opacity:1}75%{width:78%;opacity:1}100%{width:78%;opacity:0}}
+@keyframes line{0%{transform:scaleX(0);opacity:1}75%{transform:none;opacity:1}100%{transform:none;opacity:0}}
 @keyframes write{0%{transform:translateX(-30%) rotate(-38deg)}20%{transform:translateX(-10%) rotate(-30deg)}40%{transform:translateX(10%) rotate(-38deg)}75%{transform:translateX(34%) rotate(-32deg)}100%{transform:translateX(-30%) rotate(-38deg)}}
 .emo{right:-14%;bottom:-8%;font-size:calc(var(--s) * .42);line-height:1;font-style:normal;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .emo.wig{animation:wig .5s ease-in-out infinite}
 @keyframes wig{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg) translateY(-6%)}}
-.emo.bob{animation:bob 1.6s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-16%) rotate(-10deg)}}
+.emo.bob{animation:stBob 1.6s ease-in-out infinite}
+@keyframes stBob{50%{transform:translateY(-16%) rotate(-10deg)}}
 .emo.bnc{animation:bnc 1.8s cubic-bezier(.3,1.6,.5,1) infinite}
 @keyframes bnc{0%,55%,100%{transform:none}25%{transform:translateY(-24%) scale(1.08)}}
 .road{inset:0;border-radius:50%;overflow:hidden}
 .road::before{content:'';position:absolute;left:0;right:0;bottom:0;height:13%;background:rgba(30,32,44,.6)}
 .road b{position:absolute;left:0;bottom:4%;font-size:calc(var(--s) * .36);line-height:1;animation:drive 3.2s linear infinite}
 @keyframes drive{from{transform:translateX(calc(var(--s) * 1.05))}to{transform:translateX(-120%)}}
-.st-dnd .av{box-shadow:0 0 0 2px #fff,0 0 0 calc(2px + var(--s) * .07) #E04848;animation:dndP 1.8s ease-in-out infinite}
-@keyframes dndP{50%{box-shadow:0 0 0 2px #fff,0 0 0 calc(2px + var(--s) * .1) #E0484877}}
 .dnd{inset:0}
 .dnd::after{content:'';position:absolute;right:-4%;bottom:-4%;width:34%;height:34%;border-radius:50%;background:#E04848 linear-gradient(#fff,#fff) center/58% 18% no-repeat;box-shadow:0 0 0 2px #fff}
 .moon{right:-14%;top:-16%;width:46%;height:46%}
-.moon b{position:absolute;inset:8%;border-radius:50%;box-shadow:inset calc(var(--s) * -.07) calc(var(--s) * -.035) 0 0 #FFD45C;filter:drop-shadow(0 0 1.5px #fff);animation:sway 3s ease-in-out infinite}
+.moon b{position:absolute;inset:8%;border-radius:50%;box-shadow:inset calc(var(--s) * -.07) calc(var(--s) * -.035) 0 0 #FFD45C;filter:drop-shadow(0 0 1.5px #fff);animation:stSway 3s ease-in-out infinite}
 .moon em{position:absolute;font-style:normal;font-family:system-ui,sans-serif;font-size:calc(var(--s) * .16);color:#FFE9A0;text-shadow:0 0 2px #fff;animation:twk 1.6s ease-in-out infinite}
 .moon em:nth-of-type(1){left:-38%;top:55%}.moon em:nth-of-type(2){left:-6%;top:-26%;animation-delay:.8s}
-@keyframes sway{50%{transform:rotate(-14deg)}}
+@keyframes stSway{50%{transform:rotate(-14deg)}}
 @keyframes twk{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:1;transform:scale(1.1)}}
 
 /* Status dropdown */
@@ -278,7 +285,6 @@ button:not(.plain)[aria-selected=true],button:not(.plain)[aria-pressed=true]{--r
 .ring{position:relative;width:160px;aspect-ratio:1;margin:6px auto;display:grid;place-items:center;align-content:center}
 .ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:10;stroke:color-mix(in srgb,var(--modal-ink) 14%,transparent)}
-.ring #tmArc{stroke:var(--k-sel);stroke-linecap:round;stroke-dasharray:326.73;transition:stroke-dashoffset .5s linear}
 .ring b{position:relative;font-weight:400;font-size:36px;line-height:1}
 .ring small{position:relative;font-size:13px;opacity:.75}
 .qf{display:flex;flex-wrap:wrap;gap:12px}
@@ -824,7 +830,6 @@ button.ctr-card:hover{filter:brightness(1.04)}button.ctr-card:active{transform:s
 .ev-note{opacity:.75;font-size:.9em}
 .chk small{opacity:.7;font-size:.85em}
 .ctr-emo{flex:0 0 72px;font-size:20px}
-.ctr-now{font-size:16px;opacity:1}
 .ms-emo{font-size:52px;line-height:1;margin:6px 0 -6px;animation:bnc 1.8s cubic-bezier(.3,1.6,.5,1) infinite}
 
 @keyframes fade{from{opacity:0}}
@@ -1070,7 +1075,7 @@ body.nav-mini .toast{bottom:calc(64px + env(safe-area-inset-bottom))}
 @keyframes fogdrift{from{transform:translateX(-12vw)}to{transform:translateX(12vw)}}
 @media (prefers-reduced-motion:reduce){:root:not(.bgmo) .bgfx :is(.flake,.heart,.kiss,.rain,.mote,.conf,.leaf){display:none}}
 /* Square: clean square corners and crisp edges, no pixel font or grid */
-:root[data-style=square]{--r:0px;--fr:0px;--sq:color-mix(in srgb,var(--ink) 30%,#000)}
+:root[data-style=square]{--r:0px;--fr:0px}
 :root[data-style=square] *,:root[data-style=square] *::before,:root[data-style=square] *::after{border-radius:0!important}
 :root[data-style=square] button:where(:not(.card,.day,.plain)),:root[data-style=square] :is(.num,.pill,.tchip,a.btn,.ctr-new){border:2px solid color-mix(in srgb,var(--k-ink) 80%,#000);background:var(--k-top);box-shadow:3px 3px 0 color-mix(in srgb,var(--k-shadow) 60%,transparent)}
 :root[data-style=square] button:where(:not(.card,.day,.plain)):active{transform:translate(2px,2px);box-shadow:1px 1px 0 color-mix(in srgb,var(--k-shadow) 60%,transparent)}
@@ -1237,7 +1242,6 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .pf-card:active{transform:scale(.97)}
 .pf-card b{font-size:1.1em;overflow-wrap:anywhere;position:relative}
 .pf-card small{opacity:.85;position:relative}
-.pf-ico{position:absolute;top:10px;right:12px;font-size:28px;opacity:.9}
 .pf-fx{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .pf-new{background:none;border:2.5px dashed color-mix(in srgb,var(--ink) 45%,transparent);color:var(--ink);align-items:center;justify-content:center;box-shadow:none}
 .pf-new b{font-size:2em;line-height:1}
@@ -1251,7 +1255,6 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .pf-t{flex:1;display:flex;flex-direction:column;min-width:0}
 .pf-t b{overflow-wrap:anywhere}
 .pf-t small{color:var(--muted)}
-.pf-add{align-self:center}
 .bgfx.in{position:absolute;z-index:0}
 
 
@@ -1266,7 +1269,6 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .lv-card{background:var(--panel-g);border-radius:20px;padding:14px 16px;box-shadow:0 4px 0 var(--ledge),0 8px 18px rgba(0,0,0,.1);display:flex;flex-direction:column;gap:10px}
 .lv-ct{display:flex;align-items:center;gap:8px}
 .lv-ct h3{flex:1;margin:0;font-size:1.1em}
-.lv-add{font-size:20px}
 .lv-list,.lv-tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto}
 .lv-it{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:12px;text-align:left;color:inherit;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .lv-it b,.lv-link b{display:block;overflow-wrap:anywhere}
@@ -1319,7 +1321,6 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .cd-add .row{display:flex;gap:8px;align-items:center}
 .cd-add .cd-emo{flex:0 0 58px;text-align:center}
 .cd-add input[type=date]{flex:1;min-width:0}
-.pf-add{width:min(320px,100%)}
 @media (min-width:561px) and (max-width:960px){ .bnav{gap:14px} .bnav .sec{padding:.6em 1.3em} }
 /* ---------- Folder cards shaped like folders ---------- */
 /* In-app confirm card */
@@ -1354,15 +1355,6 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .tm-q{display:flex;gap:6px;flex-basis:100%;justify-content:center}
 .tm-q .chip{padding:.3em .7em;font-size:14px}
 /* Folders inside Love cards */
-.lv-fds{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:none}
-.lv-fds::-webkit-scrollbar{display:none}
-.lv-fd{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;padding:7px 12px 6px;border:0;border-radius:4px 10px 10px 10px;background:color-mix(in srgb,var(--ink) 10%,transparent);color:inherit;font:inherit;font-size:.88em;cursor:pointer;box-shadow:none!important}
-.lv-fd::before{content:'';position:absolute;left:0;top:-7px;width:42%;min-width:18px;height:8px;border-radius:6px 4px 0 0;background:inherit;clip-path:polygon(0 0,78% 0,100% 100%,0 100%)}
-.lv-fd small{opacity:.6}
-.lv-fd i{font-style:normal;font-size:.85em}
-.lv-fd.on{background:#F06292;color:#fff}
-.lv-fd.new{background:none;outline:1.5px dashed color-mix(in srgb,var(--ink) 40%,transparent);outline-offset:-1.5px}
-.lv-fd.new::before{display:none}
 .sps-t>.spx{flex:none}.sps-t>:is(.sps-h,.sbox){flex:1;min-width:0}
 #tmMode{gap:6px;padding:4px 0}#tmMode button{font-size:15px;padding:.55em .2em}
 /* Love folders: vertical list with pages */
@@ -1472,12 +1464,6 @@ body.pf-dragging{cursor:grabbing;user-select:none}
 /* Full-screen focus timer: the clock fills the screen, over the theme's own page and animation */
 .tmfs{position:fixed;inset:0;z-index:70;isolation:isolate;display:grid;place-items:center;background:var(--sheet-g);color:var(--ink);overflow:hidden;padding:calc(env(safe-area-inset-top) + 56px) 16px calc(env(safe-area-inset-bottom) + 24px)}
 .tmfs-c{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:clamp(18px,4vh,40px);width:min(92vw,720px)}
-.tmfs-ring{width:min(80vw,54vh,520px);margin:0}
-.tmfs-ring circle{stroke-width:5;stroke:color-mix(in srgb,var(--ink) 14%,transparent)}
-.tmfs-ring #tmFsArc{stroke:var(--k-sel);stroke-linecap:round;stroke-dasharray:326.73;transition:stroke-dashoffset .5s linear}
-.tmfs-ring b{font-size:clamp(56px,15vmin,150px);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.tmfs-ring small{font-size:clamp(14px,2.4vmin,20px);margin-top:.4em}
-.tmfs.run .tmfs-ring small{opacity:.6}
 .tmfs-m{width:min(92vw,560px);gap:clamp(8px,2vw,16px)}
 .tmfs-m button{font-size:clamp(15px,2.2vmin,19px);padding:.75em .4em}
 .tmfs-b{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
@@ -1485,7 +1471,7 @@ body.pf-dragging{cursor:grabbing;user-select:none}
 .tmfs-p{position:absolute;z-index:3;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);width:min(92vw,380px);color:var(--modal-ink)}
 .tmfs-p .tm-q{flex-wrap:wrap}
 body.tmfs-on .toast{z-index:80}
-@media (max-height:520px){.tmfs-ring{width:min(46vh,300px)}.tmfs-c{gap:12px}}
+@media (max-height:520px){.tmfs-c{gap:12px}}
 html:has(body.tmfs-on),body.tmfs-on{overflow:hidden}
 /* Icon + label buttons: keep the icon on the text's line */
 #tmFsGo{display:flex;align-items:center;justify-content:center;gap:8px}
@@ -1504,7 +1490,8 @@ html:has(body.tmfs-on),body.tmfs-on{overflow:hidden}
 .bgfx .cloud::after{left:48%;top:-30%;width:34%}
 @keyframes bgCloud{from{transform:translateX(-110%)}to{transform:translateX(calc(100vw + 10%))}}
 .bgfx .blob{width:var(--w);aspect-ratio:1;background:radial-gradient(circle at 35% 35%,color-mix(in srgb,var(--c) 70%,transparent),color-mix(in srgb,var(--c) 25%,transparent) 70%);filter:blur(30px);opacity:.55;animation:bgBlob var(--t) ease-in-out var(--d) infinite alternate;border-radius:42% 58% 63% 37%/45% 38% 62% 55%}
-@keyframes bgBlob{50%{border-radius:60% 40% 35% 65%/55% 60% 40% 45%}to{transform:translate(14%,12%) rotate(120deg) scale(1.15);border-radius:38% 62% 50% 50%/62% 44% 56% 38%}}
+/* Only transform moves (the screen's graphics chip does that); a changing border-radius under a blur was redrawn every frame */
+@keyframes bgBlob{to{transform:translate(14%,12%) rotate(120deg) scale(1.15)}}
 .bgfx .pat{inset:0}
 .bgfx .grid{background:linear-gradient(color-mix(in srgb,var(--ink) 11%,transparent) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,color-mix(in srgb,var(--ink) 11%,transparent) 1px,transparent 1px) 0 0/44px 44px;-webkit-mask-image:radial-gradient(ellipse 95% 80% at 50% 30%,#000 35%,transparent 100%);mask-image:radial-gradient(ellipse 95% 80% at 50% 30%,#000 35%,transparent 100%)}
 .bgfx .graph{background:linear-gradient(color-mix(in srgb,var(--ink) 13%,transparent) 1px,transparent 1px) 0 0/80px 80px,linear-gradient(90deg,color-mix(in srgb,var(--ink) 13%,transparent) 1px,transparent 1px) 0 0/80px 80px,linear-gradient(color-mix(in srgb,var(--ink) 6%,transparent) 1px,transparent 1px) 0 0/16px 16px,linear-gradient(90deg,color-mix(in srgb,var(--ink) 6%,transparent) 1px,transparent 1px) 0 0/16px 16px}

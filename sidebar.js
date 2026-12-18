@@ -3,7 +3,7 @@ import { social } from './social.js';
 import { makeClock, CLOCKS, WALL } from './clocks.js';
 import { store } from './store.js';
 import { normT } from './colors.js';
-import { $, $$, MONTHS, PNAME, esc, low, ymd, parse, addD, diff, fmt, fmtTime, T, repeats, occs, doneAt, pick, prio, tone, evColor, label, catsFrom, avS, weekOf, DOW, markable , ask} from './util.js';
+import { $, $$, MONTHS, esc, ymd, parse, addD, diff, fmt, fmtTime, T, repeats, occs, doneAt, pick, tone, evColor, label, catsFrom, avS, weekOf, DOW, markable , ask} from './util.js';
 
 export function initSidebar(api) {
   const { S } = api, sp = $('#sp'), scrim = $('#spScrim'), logo = $('#logoBtn');
@@ -260,7 +260,7 @@ export function initSidebar(api) {
   }
 
   // Focus timer (solo, or a shared session with friends)
-  const MODES = { focus: [25, 'Focus · 25 min'], short: [5, 'Break · 5 min'], long: [15, 'Long break · 15 min'], custom: [45, ''] }, C = 2 * Math.PI * 52;
+  const MODES = { focus: [25, 'Focus · 25 min'], short: [5, 'Break · 5 min'], long: [15, 'Long break · 15 min'], custom: [45, ''] };
   // Custom timer: any length from 1 to 240 minutes (remembered); it counts as focus time
   const setCust = n => { n = Math.min(240, Math.max(1, Math.round(+n) || 45)); MODES.custom = [n, `Custom · ${n} min`]; keep('doo.tmc', n); return n; };
   setCust(load('doo.tmc', 45));
@@ -715,6 +715,7 @@ export function initSidebar(api) {
 
   function render() {
     if (!isOpen() && sp.hidden) return;
+    api.sbBoxes?.();
     renderProgress(); renderStats(); renderMini(); renderFilters(); renderDue(); renderCd(); renderArch(); renderFriends(); renderTimerExtras(); drawTimer(); drawCkSel(); tickClock();
   }
   return { render, open, close, isOpen: () => !sp.hidden, joinSession, session: () => (tm.sid && tm.running ? tm : null) };

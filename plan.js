@@ -4,7 +4,7 @@ import { social } from './social.js';
 import { parseQuick, quickBits } from './quick.js';
 import { buildICS } from './ics.js';
 import {
-  $, $$, esc, ymd, parse, addD, diff, fmt, fmtTime, T, occs, doneAt, repeats, tone, evColor, label, catOf, av, SHORT, DOW, timeSpan, endTime, newId, markable,
+  $, $$, esc, ymd, parse, addD, diff, fmt, fmtTime, T, occs, doneAt, tone, evColor, label, catOf, SHORT, DOW, timeSpan, endTime, newId, markable,
  ask, spanList, spanAt, spanText, fixedDays, shiftDue } from './util.js';
 
 export function initPlan(api) {

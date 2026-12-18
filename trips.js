@@ -5,7 +5,7 @@
 //   settings in prefs.trp { hide: [tripId] } (trips hidden from the calendar)
 import { social } from './social.js';
 import { store } from './store.js';
-import { $, $$, esc, newId, ymd, parse, fmt, addD, diff, T, avS, ask, DOW, SHORT, LONG, fmtTime, timeSpan, durFrom, endTime, safeUrl, hostOf } from './util.js';
+import { $, esc, newId, ymd, parse, fmt, addD, diff, T, avS, ask, DOW, SHORT, fmtTime, timeSpan, durFrom, endTime, safeUrl, hostOf } from './util.js';
 
 // kind: [emoji, name, color (white text reads on it), Finance category]
 export const KINDS = {

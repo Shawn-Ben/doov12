@@ -31,8 +31,18 @@ export const parse = s => { const [y, m, d] = s.split('-').map(Number); return n
 export const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 export const diff = (a, b) => Math.round((a - b) / DAY);
-export const fmt = (d, o) => d.toLocaleDateString('en-US', o);
-export const fmtTime = s => { const [h, m] = String(s).split(':').map(Number); return isNaN(h) ? '' : new Date(2000, 0, 1, h, m || 0).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
+// Date and time labels reuse one formatter per set of options (making a new one for every label was a big part of drawing a page)
+const FMT = new Map(), HM = new Map();
+const fmtr = o => { const k = o ? JSON.stringify(o) : ''; let f = FMT.get(k); if (!f) FMT.set(k, (f = new Intl.DateTimeFormat('en-US', o))); return f; };
+export const fmt = (d, o) => (isNaN(d) ? 'Invalid Date' : fmtr(o).format(d)); // the same text toLocaleDateString gives a bad date
+const HMF = { hour: 'numeric', minute: '2-digit' };
+export const fmtTime = s => {
+  s = String(s); let v = HM.get(s); if (v !== undefined) return v;
+  const [h, m] = s.split(':').map(Number);
+  v = isNaN(h) ? '' : fmtr(HMF).format(new Date(2000, 0, 1, h, m || 0));
+  if (HM.size < 2000) HM.set(s, v);
+  return v;
+};
 export const newId = () => crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 export const addM = (d, n) => {
   const t = new Date(d.getFullYear(), d.getMonth() + n, 1);
@@ -166,7 +176,6 @@ export function bdayIn(md) { // 'MM-DD' → days until next birthday
 }
 
 // Set tasks: each member has their own done state in mdone[uid]
-export const MD = ['done', 'doneOn', 'doneFrom', 'doneTs', 'archived'];
 export function asMine(t, uid) {
   if (!t.mdone) return t; // older Set tasks: one shared done state
   const m = t.mdone[uid] || {};
@@ -181,7 +190,6 @@ export const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, 
 // Durations (minutes). A task stores its length as dur; the add/edit window shows it as an end time.
 // dur can run past midnight (a 10 PM task with dur 180 ends 1 AM the next day); it stays under a full day.
 // 90 → "1.5 h"; lengths that aren't whole or half hours read as "1 h 15 min"
-export const durText = m => (!m ? '' : m < 60 ? m + ' min' : m % 30 ? `${Math.floor(m / 60)} h ${m % 60} min` : (m % 60 ? (m / 60).toFixed(1).replace('.0', '') : m / 60) + ' h');
 const hmOf = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const minOf = hm => +String(hm).slice(0, 2) * 60 + +String(hm).slice(3, 5);
 // "14:30" for a task at 13:00 that takes 90 min (wraps past midnight)
