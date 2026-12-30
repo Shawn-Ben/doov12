@@ -1,5 +1,5 @@
 import { store } from './store.js';
-import { auth, USER_RE, COLORS } from './auth.js';
+import { auth, serverCfg, USER_RE, COLORS } from './auth.js';
 import { social } from './social.js';
 import { initSidebar } from './sidebar.js';
 import { initPlan } from './plan.js';
@@ -21,6 +21,7 @@ import {
  ask, classNow, spanAt, spanList, spanText, occKey, oneSpan } from './util.js';
 import { miniCal } from './minical.js';
 import { initTypes } from './types.js';
+import { initReminders } from './reminders.js';
 import { themeOf, themeCss, themeName, normT, altOf, lum, hexOf, isGoth } from './colors.js';
 import { SCENES, startScene } from './scenes.js';
 import { pic } from './pic.js';
@@ -35,7 +36,7 @@ const RELS = ['Friend', 'Sibling', 'Parent', 'Boyfriend', 'Girlfriend', 'Relativ
 const NUDGES = ['Did you finish it? 👀', 'You got this! 💪', "Let's study together 📚", "Don't forget the deadline ⏰", 'Good luck! 🍀'];
 const QUIET = ['dnd', 'sleeping']; // statuses that hold nudges and pop-ups
 const PAGE = 12, DPAGE = 6, FPAGE = 8, MAXF = 7, ARCH_DAYS = 7;
-let folders = null, love = null, fin = null, trips = null, ibx = null, srch = null; // Portfolio, Love, Finance, Plans and Inbox pages (set up after the api exists)
+let folders = null, love = null, fin = null, trips = null, ibx = null, srch = null, rems = null; // Portfolio, Love, Finance, Plans and Inbox pages, and the Reminders window (set up after the api exists)
 const F0 = { types: [], pri: [], from: '', to: '', state: 'all', src: [] };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -72,10 +73,10 @@ function pool(withArch = false) {
 }
 const archived = () => pool(true).filter(o => o.src !== 'fr' && o.t.archived);
 // The calendar also shows class times from Course folders (only when the folder has "Show on my calendar" on)
-const calPool = () => [...pool().filter(fPass), ...(folders?.classes() || []), ...(fin?.dues() || []), ...(trips?.calItems() || [])];
+const calPool = () => [...pool().filter(fPass), ...(folders?.classes() || []), ...(fin?.dues() || []), ...(trips?.calItems() || []), ...(rems?.items() || [])];
 const keyOf = o => `${o.src}:${o.fid || ''}:${o.t.id}`;
 // Trip plans: 'trip:' keys are plans on the Plans page (they move), 'trp:' ones the same plans on Calendar and Tasks (view only)
-const byKey = k => (/^(trip|trp):/.test(k) ? trips?.byKey(k) : pool(true).find(o => keyOf(o) === k)) || null;
+const byKey = k => (/^rem:/.test(k) ? rems?.byKey(k) : /^(trip|trp):/.test(k) ? trips?.byKey(k) : pool(true).find(o => keyOf(o) === k)) || null;
 const byId = id => pool(true).find(o => o.t.id === id) || trips?.byId(id) || null;
 const owner = o => (o.src === 'sh' ? { sh: o.t.id } : { uid: o.src === 'fr' ? o.fid : S.user.uid });
 
@@ -341,7 +342,7 @@ function renderTasks(dir) {
 // Items per day that aren't done (after filters): { ty: {label: n}, p: [_, high, incoming, none], ev, list: [{ o, p }] }
 function dayMap(a, b) {
   const [a2, b2] = fSpan(a, b), map = {};
-  for (const o of calPool()) for (const d of occs(o.t, a2, b2, 400)) {
+  for (const o of calPool()) if (o.src !== 'rem' || S.cview !== 'year') for (const d of occs(o.t, a2, b2, 400)) { // a daily reminder would color the whole year
     const t = o.t;
     if (markable(t) && doneAt(t, d)) continue;
     const p = d < T.today && repeats(t) ? 3 : prio(t, d);
@@ -441,7 +442,8 @@ function renderDet() {
   const D = S.det; if (!D) return;
   let list;
   if (D.date) {
-    list = calPool().filter(o => occs(o.t, D.date, D.date, 1).length)
+    const seen = new Set(), once = o => o.src !== 'rem' || (!seen.has(o.fd) && seen.add(o.fd)); // a reminder's card lists all its times
+    list = calPool().filter(o => occs(o.t, D.date, D.date, 1).length && once(o))
       .map(o => ({ o, d: D.date, done: markable(o.t) && doneAt(o.t, D.date) })).sort((x, y) => x.done - y.done);
   } else {
     const o = byKey(D.k); list = o ? [{ o, d: D.occ ? parse(D.occ) : o.t.due ? pick(o.t, T.today, addD(T.today, 800)).d : null }] : [];
@@ -476,6 +478,7 @@ const mins = n => { const m = Math.max(0, Math.round(+n || 0)); return (m >= 60 
 const fsize = n => (n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
 function dcard({ o, d, done }) {
   if (o.src === 'fin') return fin.dcard(o); // a fund payment day or goal date: read only
+  if (o.src === 'rem') return rems.dcard(o); // one of my reminders: edited in its own window
   if (o.src === 'trp') return trips.dcard(o); // a trip or one of its plans: read only here
   if (o.src === 'cls') { // a class time from a Course folder: read only
     const f = folders.byId(o.fd);
@@ -1742,6 +1745,7 @@ function doAct(a, b) {
   else if (a === 'reload') $('#rlBtn').click();
   else if (a === 'tour') tour.open();
   else if (a === 'types') types.open();
+  else if (a === 'rems') rems.open();
   else if (a === 'look') goPage('look');
 }
 // Full screen (hides the browser's bars). iPhone Safari only allows it for videos, so explain the Home Screen app instead.
@@ -2551,6 +2555,8 @@ async function handleOpen(o = opening) {
   if (o.open === 'friends' || o.open === 'nudges') { setSec('friends'); return popups(); }
   if (o.open === 'today') return goDay(T.today);
   if (o.open === 'finance') { setSec('finance'); return fin?.openId(o.id || null); }
+  if (o.open === 'love') return setSec('love');
+  if (o.open === 'reminders') return rems.open();
   if (o.open === 'plans') { trips?.openId(o.id || ''); return setSec('plans'); }
   if (o.open === 'session') return people.checkSessions(o.id);
   if (o.open === 'inbox') return setSec('inbox');
@@ -2582,7 +2588,13 @@ function remind() {
     }
   }
   keep('doo.rem', [...sent].slice(-100));
-  fin?.remind();
+  fin?.remind(); rems?.remind(); counters.remind(love?.since());
+}
+// A notification from the open app. When this device already gets it from the server, it's only a small pop-up in the app, so it never comes twice.
+// timed: it needs the server's every-15-minutes schedule (the morning summary doesn't)
+async function note(title, body, tag, url, text, timed) {
+  const served = (await pushState()) === 'on' && (!timed || (await serverCfg()).cron);
+  if (served || !(await localNote(title, body, tag, url))) toast(text);
 }
 // Done tasks move to the Archive 7 days after they were finished
 let archiving = false;
@@ -2614,7 +2626,7 @@ const api = {
   openSession: sid => people.openSession(sid),
   openNudge: fid => openNudge(fid), openCard: fid => openCard(fid), slide,
   joinSession: x => people.joinSession(x),
-  picker, renderGrid: (...a) => plan.renderGrid(...a),
+  note, togglePush, picker, renderGrid: (...a) => plan.renderGrid(...a),
   sbBoxes: () => { fin?.widget(); trips?.widget(); drawPages(); }, // the sidebar's Pages, Finance and Plans boxes
 };
 api.drag = initDrag(api);
@@ -2629,6 +2641,7 @@ folders = initFolders(api);
 love = initLove(api);
 fin = initFinance(api);
 api.fin = fin;
+rems = initReminders(api);
 trips = initTrips(api);
 api.trips = trips;
 ibx = initInbox(api);
@@ -2642,6 +2655,7 @@ srch = initSearch(api, {
     { key: 'set:nav', svg: 'i-menu', t: 'Customize bottom bar', sub: 'Settings · pick and order its buttons', go: () => { navPend = ''; drawNavDlg(); show($('#navDlg')); } },
     { key: 'set:lux', svg: lux() ? 'i-sun' : 'i-moon', t: lux() ? 'Switch to light mode' : 'Switch to dark mode', sub: 'Settings · light or dark mode, whole app', go: () => reveal(null, () => setLux(!lux())) },
     { key: 'set:font', svg: 'i-brush', t: 'Font', sub: 'Theme Editor · the type used in the whole app', go: () => { setSec('look'); teSetTab('f'); } },
+    { key: 'set:rems', svg: 'i-bell', t: 'Reminders', sub: 'Settings · your own notifications, like “Brush teeth”', go: () => rems.open() },
     { key: 'set:types', svg: 'i-list', t: 'Task types', sub: 'Settings · add, rename or remove types', go: () => types.open() },
     { key: 'set:rl', svg: 'i-reload', t: 'Check for updates', sub: 'Reload the app', go: () => $('#rlBtn').click() },
   ],

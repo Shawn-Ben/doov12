@@ -4,7 +4,7 @@
 //   Budget entries live in users/{uid}/money (or this device without sync); settings in prefs.fin { cur, fc, lim{cat: amount} }.
 import { social } from './social.js';
 import { store } from './store.js';
-import { localNote } from './push.js';
+import { r2, up2, money, payDates, fundOwe, CYC, BK, billDates, pk, isPaid, billShare } from './dues.js';
 import { $, $$, esc, newId, ymd, parse, fmt, addD, addM, diff, T, avS, ask, MONTHS, LONG, SHORT } from './util.js';
 
 const ROLES = ['Owner', 'Admin', 'Treasurer', 'Member'];
@@ -31,25 +31,8 @@ const IN = [['Allowance', '💵'], ['Salary', '💼'], ['Gift', '🎁'], ['Sales
 const CCOL = { Food: '#E0A43B', Transport: '#4C78D8', Bills: '#E06A5A', Shopping: '#E2719F', School: '#8E6CEF', Fun: '#2BB3B1', Health: '#3EA866', Savings: '#C98A4B', Other: '#7A8699' };
 const emo = (kind, cat) => ((kind === 'in' ? IN : OUT).find(c => c[0] === cat) || ['', kind === 'in' ? '💰' : '📦'])[1];
 
-const r2 = n => Math.round(n * 100) / 100;
-const up2 = n => Math.ceil(n * 100 - 1e-6) / 100;
 const pct = (a, b) => (b > 0 ? Math.min(100, Math.floor(a / b * 100)) : 0);
-const NF = new Map();
-function money(n, cur) {
-  const c = cur || 'PHP', frac = Math.abs(n % 1) > 1e-9, k = c + frac;
-  if (!NF.has(k)) { try { NF.set(k, new Intl.NumberFormat('en-US', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol', minimumFractionDigits: frac ? 2 : 0, maximumFractionDigits: 2 })); } catch { NF.set(k, new Intl.NumberFormat('en-US', { minimumFractionDigits: frac ? 2 : 0, maximumFractionDigits: 2 })); } }
-  return NF.get(k).format(n).replace('-', '−');
-}
 const sym = cur => money(0, cur).replace(/[\d.,\s−]/g, '') || cur;
-
-// Contribution schedule (TaraG): every date from the first contribution up to, not including, the goal date.
-// Monthly keeps the day of the month, clamped for short months (Jan 31 → Feb 28).
-export function payDates(f) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.start || '') || !/^\d{4}-\d{2}-\d{2}$/.test(f.target || '')) return [];
-  const s = parse(f.start), e = parse(f.target), out = [];
-  for (let k = 0; k < 600; k++) { const d = f.freq === 'Monthly' ? addM(s, k) : addD(s, 7 * k); if (d >= e) break; out.push(d); }
-  return out;
-}
 
 export function initFinance(api) {
   const { S, toast, oops, show, close, busy, fname } = api;
@@ -88,10 +71,9 @@ export function initFinance(api) {
   function sum(f) {
     const cs = cons(f.id), n = Math.max(1, (f.members || []).length), u = me();
     const total = r2(cs.reduce((a, c) => a + (+c.amt || 0), 0)), mine = r2(cs.filter(c => c.uid === u).reduce((a, c) => a + (+c.amt || 0), 0));
-    const share = up2(f.quota / n), dates = payDates(f), upc = dates.filter(d => d >= T.today);
-    const owe = Math.max(0, r2(share - mine)), per = upc.length ? up2(owe / upc.length) : owe;
+    const { share, dates, upc, next, owe, per } = fundOwe(f, mine, T.today);
     const gOwe = Math.max(0, r2(f.quota - total)), gPer = upc.length ? up2(gOwe / upc.length) : gOwe;
-    return { cs, n, total, mine, share, dates, upc, next: upc[0] || null, owe, per, gOwe, gPer, pct: pct(total, f.quota), mpct: pct(mine, share), role: f.roles?.[u] || 'Member', days: diff(parse(f.target), T.today) };
+    return { cs, n, total, mine, share, dates, upc, next, owe, per, gOwe, gPer, pct: pct(total, f.quota), mpct: pct(mine, share), role: f.roles?.[u] || 'Member', days: diff(parse(f.target), T.today) };
   }
   const when = d => { const n = diff(d, T.today); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n < 7 ? fmt(d, { weekday: 'long' }) : fmt(d, SHORT); };
   const left = n => (n < 0 ? `${-n} day${n === -1 ? '' : 's'} ago` : n === 0 ? 'today' : `in ${n} day${n === 1 ? '' : 's'}`);
@@ -546,9 +528,7 @@ export function initFinance(api) {
   // A bill repeats from its start (a due date) every cycle. Shared bills split evenly, or one person pays and the others send them
   // their share. paid{'YYYY-MM-DD_uid': true}: split, each ticks their own share; one payer, the payer ticks the bill as paid
   // (their own key) and the others tick their share as sent (the payer can tick it as received). Personal bills work without sync.
-  const CYC = { Weekly: [0, 7], Monthly: [1, 0], Quarterly: [3, 0], Yearly: [12, 0] };
   const PERMO = { Weekly: 52 / 12, Monthly: 1, Quarterly: 1 / 3, Yearly: 1 / 12 };
-  const BK = { bill: ['🧾', 'Bill', '#E06A5A'], sub: ['🔁', 'Subscription', '#8E6CEF'] };
   const BKEY = () => 'doo.bills.' + (store.uid || 'local');
   const localBills = () => { try { return JSON.parse(localStorage.getItem(BKEY())) || []; } catch { return []; } };
   const saveLocal = l => { try { localStorage.setItem(BKEY(), JSON.stringify(l)); } catch {} render(); api.render(); };
@@ -568,21 +548,9 @@ export function initFinance(api) {
     del: id => (social.on ? social.delBill(id) : (saveLocal(localBills().filter(b => b.id !== id)), Promise.resolve())),
   };
 
-  // Due dates between a and z (Dates). Monthly kinds keep the start's day of the month (clamped in short months).
-  function billDates(b, a, z, max = 400) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.start || '') || !CYC[b.cycle]) return [];
-    const s = parse(b.start), [m, d] = CYC[b.cycle], out = [];
-    let k = 0;
-    if (a > s) k = d ? Math.floor(diff(a, s) / d) : Math.max(0, Math.floor(((a.getFullYear() - s.getFullYear()) * 12 + a.getMonth() - s.getMonth()) / m) - 1);
-    for (let i = 0; i < 3000 && out.length < max; i++, k++) { const x = d ? addD(s, d * k) : addM(s, m * k); if (x > z) break; if (x >= a) out.push(x); }
-    return out;
-  }
-  const pk = (d, uid) => `${typeof d === 'string' ? d : ymd(d)}_${uid}`;
-  const isPaid = (b, d, uid) => !!b.paid?.[pk(d, uid)];
   // Everything a bill shows for me
   function bsum(b) {
-    const u = me(), mem = b.members || [u], n = Math.max(1, mem.length), grp = n > 1, payer = b.mode === 'payer' && grp ? b.payer : '';
-    const share = up2(b.amt / n), pay = !grp ? b.amt : payer === u ? b.amt : share;
+    const u = me(), { n, grp, payer, share, pay } = billShare(b, u);
     // Overdue: unpaid due dates from when the bill was made (or its start, if later), up to yesterday
     const made = b.at ? new Date(new Date(b.at).setHours(0, 0, 0, 0)) : T.today, from = new Date(Math.max(+parse(b.start), +addD(made, 0), +addD(T.today, -180)));
     const late = billDates(b, from, addD(T.today, -1), 60).filter(d => !isPaid(b, d, u));
@@ -843,7 +811,7 @@ export function initFinance(api) {
       if ((n === 0 || n === 1) && !sent.has(k)) {
         sent.add(k);
         const t = `${money(s.pay, b.cur)} due ${n ? 'tomorrow' : 'today'}`;
-        localNote(`${s.kind[0]} ${t}`, b.name, 'bill-' + b.id, './?open=finance&id=' + encodeURIComponent('b:' + b.id)).then(ok => ok || toast(`${s.kind[0]} ${b.name}: ${t}`));
+        api.note(`${s.kind[0]} ${t}`, b.name, 'bill-' + b.id, './?open=finance&id=' + encodeURIComponent('b:' + b.id), `${s.kind[0]} ${b.name}: ${t}`);
       }
     }
   }
@@ -916,14 +884,14 @@ export function initFinance(api) {
         if ((n === 0 || n === 1) && !sent.has(k)) {
           sent.add(k);
           const t = `${money(s.per, f.cur)} due ${n ? 'tomorrow' : 'today'}`;
-          localNote(`🐷 ${t}`, f.name, 'fin-' + f.id, url).then(ok => ok || toast(`🐷 ${t} for ${f.name}`));
+          api.note(`🐷 ${t}`, f.name, 'fin-' + f.id, url, `🐷 ${t} for ${f.name}`);
         }
       }
       const k2 = `g:${f.id}:${f.target}`;
       if (s.days >= 0 && s.days <= 7 && !sent.has(k2)) {
         sent.add(k2);
         const t = `${f.name}: goal date ${s.days === 0 ? 'is today' : s.days === 1 ? 'is tomorrow' : `in ${s.days} days`} 🎯`;
-        localNote(t, s.owe > 0 ? `You still have ${money(s.owe, f.cur)} to save.` : 'Your share is fully paid ✓', 'fing-' + f.id, url).then(ok => ok || toast(t));
+        api.note(t, s.owe > 0 ? `You still have ${money(s.owe, f.cur)} to save.` : 'Your share is fully paid ✓', 'fing-' + f.id, url, t);
       }
     }
     if (sent.size !== n0) try { localStorage.setItem(RKEY, JSON.stringify([...sent].slice(-200))); } catch {}

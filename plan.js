@@ -247,7 +247,7 @@ export function initPlan(api) {
   const SKIP = ['pic', 'ibx'], backPrefs = p => Object.fromEntries(Object.entries(p || {}).filter(([k, v]) => /^[a-z]\w{0,20}$/i.test(k) && !SKIP.includes(k) && v != null));
   // Put a backup's settings back beside what's here: lists are joined, and what you have now wins
   const idOf = x => (x && typeof x === 'object' ? (x.id ? x.id + '|' + (x.o ?? '') : String(x.name ?? x.n ?? JSON.stringify(x)).toLowerCase()) : String(x));
-  const CAPS = { types: 50, circles: 30, looks: 12, cds: 30, ftypes: 12, log: 400 };
+  const CAPS = { types: 50, circles: 30, looks: 12, cds: 30, ftypes: 12, log: 400, rems: 30 };
   function joinPrefs(now, old) {
     const out = {};
     for (const [k, v] of Object.entries(backPrefs(old))) {

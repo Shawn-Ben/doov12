@@ -1,6 +1,7 @@
 // Day counters: cards, the Customize dialog, effects, and milestone / monthsary / memory pop-ups.
 // Stored in counters/{id}: private (members = [owner]) or shared with the friend (both can edit).
 import { social } from './social.js';
+import { specialDays } from './remind.js';
 import {
   $, $$, esc, avS, ymd, parse, fmt, T, newId, LONG, IMG, ctrInfo, ctrCount, monthsary, ordinal, CTR,
  ask} from './util.js';
@@ -297,10 +298,25 @@ export function initCounters(api) {
       }
     }
   }
+  // Monthsaries and anniversaries coming up, while Bukas is open (the server sends them in the morning when notifications are on).
+  // On the day itself a counter has its own pop-up above. love: { other, since } from the Love page
+  function remind(love) {
+    if (!social.s || !S.user || api.quiet()) return;
+    const nm = o => social.s.profiles.get(o)?.name || '', src = [];
+    if (love) src.push({ id: 'love', other: love.other, name: nm(love.other), since: love.since, months: true, url: './?open=love' });
+    for (const c of list()) if (c.kind !== 'countdown') src.push({ id: c.id, other: other(c), name: nm(other(c)), since: c.since, months: !!c.monthsary,
+      how: c.kind === 'lovers' ? '' : c.kind === 'friends' ? 'as friends' : c.label || 'together', memories: c.memories, url: './?open=friends' });
+    const KEY = 'doo.daysent', sent = JSON.parse(localStorage.getItem(KEY) || '[]'), n0 = sent.length;
+    for (const e of specialDays(src.filter(c => c.name), T.today)) {
+      if (sent.includes(e.k) || (e.n === 0 && !e.k.startsWith('love:'))) continue;
+      sent.push(e.k); api.note(e.title, e.body, 'day-' + e.k, e.url, e.title);
+    }
+    if (sent.length !== n0) try { localStorage.setItem(KEY, JSON.stringify(sent.slice(-100))); } catch {}
+  }
   $('#msOk').onclick = () => close($('#msDlg'));
   $('#msNudge').onclick = () => { const fid = popNow; close($('#msDlg')); setTimeout(() => api.openNudge(fid), 180); };
   $('#msDlg').addEventListener('close', () => { popNow = null; });
 
   function onSocial() { migrate(); if (dlg.open && D && !isNew && !list().some(c => c.id === D.id)) { close(dlg); toast('That counter was removed.'); } }
-  return { render, renderFor, chipsFor, open, check, onSocial, cardHTML };
+  return { render, renderFor, chipsFor, open, check, remind, onSocial, cardHTML };
 }

@@ -23,6 +23,7 @@ export function initDrag(api) {
     if (o.src === 'fr') return `${api.fname(o.fid)}'s task is view only. Copy it to your tasks to change it.`;
     if (o.src === 'cls') return 'Class times come from your Course folder. Change them in Portfolio.';
     if (o.src === 'fin') return 'Fund and bill dates follow their plan. Change them on the Finance page.';
+    if (o.src === 'rem') return 'Reminders follow their schedule. Change them in Profile Management → Reminders.';
     if (o.src === 'trp') return 'Trip plans move on the Plans page.';
     if (o.src === 'trip') return '';
     if (o.src !== 'own' && o.src !== 'sh') return "This item can't be moved.";

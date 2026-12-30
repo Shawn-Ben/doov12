@@ -474,6 +474,35 @@
   </div>
 </dialog>
 
+<dialog class="dlg mid" id="remDlg" aria-labelledby="remT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="remT">Reminders</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="hint left" id="remState" role="status"></p>
+    <button type="button" class="btn sm ty-add" id="remPush" hidden>Turn on notifications</button>
+    <ul class="ty-list" id="remList"></ul>
+    <div id="remNone" hidden>
+      <p class="ty-empty">No reminders yet. Start with one of these, or add your own.</p>
+      <div class="chips sm rm-ideas" id="remIdeas"></div>
+    </div>
+    <form class="cbox ty-ed" id="remForm" autocomplete="off" novalidate hidden>
+      <p class="lbl" id="remFT">New reminder</p>
+      <input class="f" name="name" placeholder="e.g. 🪥 Brush teeth" maxlength="60" aria-label="What to remind you about">
+      <span class="lbl">Remind me every</span>
+      <div class="seg rm-rep" id="remRep" role="group" aria-label="How often"><button type="button" data-v="hour">Hour</button><button type="button" data-v="day">Day</button><button type="button" data-v="week">Week</button><button type="button" data-v="month">Month</button><button type="button" data-v="custom">Custom</button></div>
+      <div class="row2" id="remGap" hidden><span>Every</span><input class="f" name="n" type="number" min="1" max="99" inputmode="numeric" aria-label="How many"><select class="f" name="unit" aria-label="Hours, days, weeks or months"><option value="hour">hours</option><option value="day">days</option><option value="week">weeks</option><option value="month">months</option></select></div>
+      <div class="chips days" id="remDays" role="group" aria-label="On these days" hidden></div>
+      <div class="rm-f" id="remFrom" hidden><label class="lbl" for="remStart" id="remStartL">Starting</label><input class="f" id="remStart" name="start" type="date"></div>
+      <div class="rm-f" id="remHours" hidden><span class="lbl">Between</span><div class="row2"><input class="f" name="from" type="time" aria-label="First time"><span>and</span><input class="f" name="to" type="time" aria-label="Last time"></div></div>
+      <div class="rm-f" id="remTimes"><span class="lbl">At</span><div class="rm-ts" id="remTList"></div><button type="button" class="btn sm" id="remTAdd">+ Add another time</button></div>
+      <label class="chk left"><input type="checkbox" name="cal"><span>Show on my calendar <small>(as a reminder, not a task)</small></span></label>
+      <p class="fin-prev" id="remPrev" aria-live="polite"></p>
+      <p class="err" id="remErr" role="alert"></p>
+      <div class="dlg-actions c"><button type="button" class="btn sm" id="remNo">Cancel</button><button type="submit" class="btn sm" id="remGo">Add reminder</button></div>
+    </form>
+    <button type="button" class="btn sm ty-add" id="remAdd">+ Add a reminder</button>
+  </div>
+</dialog>
+
 <dialog class="dlg small2" id="tyRmDlg" aria-labelledby="tyRmT">
   <form class="dlg-body" id="tyRmForm" novalidate>
     <h2 id="tyRmT" class="ty-rmt"></h2>
@@ -956,6 +985,7 @@
     <p class="lbl">App</p>
     <div class="set-list">
       <button class="mi" type="button" data-act="push" id="miPush" aria-label="Notifications"><svg aria-hidden="true"><use href="#i-bell"/></svg><span id="pushLbl">Notifications</span></button>
+      <button class="mi" type="button" data-act="rems"><svg aria-hidden="true"><use href="#i-clock"/></svg><span>Reminders <small>(brush teeth, update partner…)</small></span></button>
       <button class="mi" type="button" data-act="invite" id="miInvite"><svg aria-hidden="true"><use href="#i-qr"/></svg>Invite friends</button>
       <button class="mi" type="button" data-act="export"><svg aria-hidden="true"><use href="#i-down"/></svg>Export &amp; backup</button>
       <button class="mi" type="button" data-act="rec"><svg aria-hidden="true"><use href="#i-key"/></svg>Recovery code</button>

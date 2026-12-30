@@ -21,6 +21,9 @@ npx serve .        # or: python3 -m http.server
 | `people.js` | Activity feed, circles, block / report, invite link + QR, Set-task comments, study sessions |
 | `quick.js` | Quick-add sentence parser ("math quiz fri 3pm") |
 | `ics.js` | Calendar (.ics) builder, shared by the app and the feed |
+| `dues.js` | Bill and fund rules shared by the Finance page and the morning summary |
+| `remind.js` | When reminders, monthsaries and anniversaries happen, shared by the app and the server |
+| `reminders.js` | Reminders window: your own notifications |
 | `push.js` | Notifications: Web Push + reminders while the app is open |
 | `api/` | Optional Vercel functions: push, reminders, password recovery, calendar feed |
 | `auth.js` | Login / sign up with username + password (local accounts, or Firebase Auth) |
@@ -61,6 +64,8 @@ Undated items show in every Tasks view but never on the calendar. Repeating item
 - **Subtasks** (checklist), **links** (one per line) and **attachments** (photos, PDFs, documents up to 650 KB each, 5 per task; needs Firebase) in the add/edit form. **Duration** (15 min – 4 h) sizes the block in the time grid.
 - **Time grid:** in Day or Week, tap **Time grid** to see timed tasks by hour (`‹ ›` moves a day or a week). Untimed tasks sit in the All day row.
 - **Drag to reschedule:** on the Calendar, press and hold a day (or drag with the mouse) and drop it on another day. One task moves straight away (with Undo); several ask which ones. Repeating tasks stay put.
+- **Reminders** (Profile Management → Reminders, up to 30): your own notifications, like "Brush teeth" or "Update partner". Every hour (between two times), day, week (pick the days), month, or a custom gap (every N hours, days, weeks or months), at up to 6 times a day. Pause, edit or remove them any time. **Show on my calendar** puts one on the Calendar as a *Reminder*: it isn't a task, so there's nothing to mark as done and it doesn't count in "To do". They're skipped during Do not disturb / Sleeping.
+- **Monthsaries and anniversaries:** notifications from the Love page's date and your Day counters. Anniversaries come 7 days before, the day before and on the day; monthsaries 3 days before and on the day (for a counter, when its monthsary pop-ups are on); memories the day before and on the day.
 - **Export & backup** (profile menu): download a `.ics` calendar file, subscribe from Google / Apple Calendar (needs the server), or download / restore a JSON backup (tasks, presets and settings, countdowns, your own folders, day counters and money log).
 - Tasks section: **Day / Week / Month / Year** tabs (Day has `DATE < >`), and a sort toggle: **High → None** (descending) or **None → High** (ascending).
 - **Share with friends** in the add/edit form turns a task into a Set task with any number of friends (up to 7).
@@ -122,10 +127,10 @@ The site stays static; the functions in `api/` turn these on when their keys are
 
 1. **Service account:** Firebase console → Project settings → Service accounts → *Generate new private key*. In Vercel → Project → Settings → Environment Variables add `FIREBASE_SERVICE_ACCOUNT` = the whole JSON (or it base64-encoded). This enables password recovery, deleting accounts and the calendar feed.
 2. **Push keys:** run `npx web-push generate-vapid-keys` and add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (optional `VAPID_SUBJECT`, e.g. `mailto:you@example.com`).
-3. **Reminders:** add `CRON_SECRET` (any long random string). `vercel.json` runs `/api/digest` daily at 23:00 UTC (7:00 in UTC+8) for the morning summary. For "due in 1 hour" reminders, have a free scheduler (e.g. cron-job.org) call `https://<your-domain>/api/cron?key=<CRON_SECRET>` every 10–15 minutes; it also sends the digest at 7:00 in each user's own time zone.
+3. **Reminders:** add `CRON_SECRET` (any long random string). `vercel.json` runs `/api/digest` daily at 23:00 UTC (7:00 in UTC+8) for the morning summary. For "due in 1 hour" reminders, have a free scheduler (e.g. cron-job.org) call `https://<your-domain>/api/cron?key=<CRON_SECRET>` every 10–15 minutes; it also sends people's own reminders, and the digest at 7:00 in each user's own time zone. Without this scheduler, reminders at a set time only show while Bukas is open (the Reminders window says which one applies).
 4. Redeploy. Each person turns on **Notifications** in the profile menu. On iPhone, Bukas must be added to the Home Screen first (iOS 16.4+).
 
-Pushes are sent for nudges, friend requests and accepts, new Set tasks, comments, study sessions, due-soon tasks and the morning digest. Nobody gets pushes while their status is Do not disturb or Sleeping.
+Pushes are sent for nudges, friend requests and accepts, new Set tasks, comments, study sessions, due-soon tasks, your own reminders, monthsaries and anniversaries, and the morning digest (tasks, plus bills and fund payments due today or tomorrow and fund goal dates 7 days, 1 day and 0 days away; bills hidden from the calendar are left out). Nobody gets pushes while their status is Do not disturb or Sleeping.
 
 ## Deploy to Vercel
 ```

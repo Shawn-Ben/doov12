@@ -330,5 +330,8 @@ export function initLove(api) {
     } catch (x) { console.warn(x); oops(); }
   };
 
-  return { render, stop() { unsub?.(); unsub = null; pairOn = ''; items = []; } };
+  // The day we got together, for monthsary and anniversary notices
+  const since = () => { const p = active(), s = meta()?.since; return p && s ? { other: partner(p), since: s } : null; };
+
+  return { render, since, stop() { unsub?.(); unsub = null; pairOn = ''; items = []; } };
 }

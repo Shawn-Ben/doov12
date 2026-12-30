@@ -1,6 +1,9 @@
-// Reminders: "due soon" pushes for timed tasks, and a morning digest at 7:00 local time
-import { admin, hasPush, pushTo, tasksOf, localNow, send, FieldValue } from './_server.js';
+// Reminders: "due soon" pushes for timed tasks, the user's own reminders, and at 7:00 local time a morning digest
+// (tasks, bills and fund payments) plus monthsaries and anniversaries coming up
+import { admin, hasPush, pushTo, profile, tasksOf, localNow, send, FieldValue } from './_server.js';
 import { occs, doneAt, ymd, markable, addD } from '../util.js';
+import { moneySoon } from '../dues.js';
+import { remDue, specialDays } from '../remind.js';
 
 const fmt12 = hm => { const [h, m] = hm.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
@@ -40,6 +43,36 @@ export function dueSoon(tasks, today, mins, span = 60) {
   return out;
 }
 
+// Bills and fund payments of mine that are close (see moneySoon)
+async function moneyOf(db, uid, prefs, today) {
+  const mine = c => db.collection(c).where('members', 'array-contains', uid).get().then(s => s.docs.map(d => ({ ...d.data(), id: d.id })));
+  const [bills, funds] = await Promise.all([mine('bills'), mine('funds')]), put = {};
+  await Promise.all(funds.map(async f => {
+    const s = await db.collection(`funds/${f.id}/contribs`).where('uid', '==', uid).get();
+    put[f.id] = Math.round(s.docs.reduce((a, d) => a + (+d.data().amt || 0), 0) * 100) / 100;
+  }));
+  return moneySoon({ bills, funds, put, hide: Array.isArray(prefs.fin?.bhide) ? prefs.fin.bhide : [] }, uid, today);
+}
+// Monthsaries and anniversaries: the Love page's date, and every day counter I'm in (see specialDays)
+const HOW = { friends: 'as friends', lovers: '' };
+async function specialsOf(db, uid, today) {
+  const mine = c => db.collection(c).where('members', 'array-contains', uid).get().then(s => s.docs.map(d => ({ ...d.data(), id: d.id })));
+  const [love, ctrs] = await Promise.all([mine('love'), mine('counters')]), list = [];
+  for (const p of love.filter(x => x.members.every(m => x.ok?.[m]))) {
+    const m = (await db.doc(`love/${p.id}/items/meta`).get()).data();
+    if (m?.since) list.push({ id: 'love', other: p.members.find(x => x !== uid), since: m.since, months: true, url: '/?open=love' });
+  }
+  for (const c of ctrs) if (c.kind !== 'countdown') list.push({ id: c.id, other: c.owner === uid ? c.friend : c.owner, since: c.since, months: !!c.monthsary,
+    how: HOW[c.kind] ?? (c.label || 'together'), memories: c.memories, url: '/?open=friends' });
+  // Look names up only for the ones that matter today
+  const hit = new Set(specialDays(list.map(c => ({ ...c, name: '' })), today).map(e => e.k.split(':')[0])), near = list.filter(c => hit.has(c.id)), names = {};
+  for (const o of new Set(near.map(c => c.other))) {
+    const [p, n] = await Promise.all([profile(db, o), db.doc(`users/${uid}/notes/${o}`).get()]);
+    names[o] = n.data()?.nick || p.nick || p.name || 'your friend';
+  }
+  return specialDays(near.map(c => ({ ...c, name: names[c.other] })), today);
+}
+
 // mode: 'auto' (every ~15 min: due-soon + digest when it's 7am local), 'digest' (send today's digest now)
 export async function runCron(req, res, mode) {
   const secret = process.env.CRON_SECRET;
@@ -53,12 +86,13 @@ export async function runCron(req, res, mode) {
   await Promise.all(stale.map(d => d.ref.delete().catch(() => {})));
   if (mode === 'digest') await moveCards(db).catch(e => console.warn('cards', e));
   for (const d of keep) { const uid = d.ref.parent.parent.id; if (!users.has(uid) || (d.data().at || 0) > users.get(uid).at) users.set(uid, { at: d.data().at || 0, tz: d.data().tz }); }
-  let soon = 0, digests = 0;
+  if (mode === 'auto') await db.doc('server/cron').set({ at: Date.now() }).catch(() => {}); // the app says whether reminders arrive while it's closed
+  let soon = 0, digests = 0, rems = 0, dates = 0;
   const one = async ([uid, { tz }]) => {
     try {
       const now = localNow(tz), today = new Date(now.y, now.m - 1, now.d), key = ymd(today), mins = now.h * 60 + now.min;
       const metaRef = db.doc(`users/${uid}/meta/notify`), meta = (await metaRef.get()).data() || {};
-      const tasks = await tasksOf(db, uid);
+      const [tasks, prefs] = await Promise.all([tasksOf(db, uid), db.doc(`users/${uid}/meta/prefs`).get().then(d => d.data() || {})]);
       const todays = tasks.filter(t => t.due && occs(t, today, today, 1).length && !doneAt(t, today));
       const patch = {};
       // Due within the next hour (tasks with a time)
@@ -70,23 +104,34 @@ export async function runCron(req, res, mode) {
         }
       }
       if (sent.size !== (meta.sent || []).length) patch.sent = [...sent].slice(-60);
+      // The user's own reminders ("Brush teeth"). meta.rem keeps the last time sent for each one
+      const last = meta.rem || {}, due = remDue(prefs.rems, today, mins, Date.now()).filter(x => last[x.r.id] !== x.k);
+      if (due.length) {
+        for (const { r } of due) { await pushTo(db, uid, { title: `🔔 ${r.name}`, body: 'Your reminder', tag: 'rem-' + r.id, url: '/?open=reminders' }); rems++; }
+        const have = new Set(prefs.rems.map(r => r.id));
+        patch.rem = Object.fromEntries([...Object.entries(last).filter(([id]) => have.has(id)), ...due.map(x => [x.r.id, x.k])]);
+      }
       // Morning digest
       if ((mode === 'digest' || now.h === 7) && meta.digest !== key) {
         const todo = todays.filter(markable);
         const late = tasks.filter(t => markable(t) && t.due && (t.repeat || 'never') === 'never' && !t.done && t.due < key).length;
-        if (todo.length || late) {
+        const safe = p => p.catch(e => { console.warn('digest', uid, e); return []; }); // one part failing doesn't hold back the rest
+        const [cash, days] = await Promise.all([safe(moneyOf(db, uid, prefs, today)), safe(specialsOf(db, uid, today))]);
+        if (todo.length || late || cash.length) {
           const names = todo.slice(0, 3).map(t => t.name).join(', ') + (todo.length > 3 ? ` +${todo.length - 3} more` : '');
-          const body = [todo.length ? `${todo.length} due today: ${names}` : '', late ? `${late} overdue` : ''].filter(Boolean).join(' · ');
-          await pushTo(db, uid, { title: 'Good morning ☀️', body, tag: 'digest', url: '/?open=today' });
+          const line = [todo.length ? `${todo.length} due today: ${names}` : '', late ? `${late} overdue` : ''].filter(Boolean).join(' · ');
+          const body = [line, ...cash.slice(0, 3).map(c => c.text), cash.length > 3 ? `+${cash.length - 3} more in Finance` : ''].filter(Boolean).join('\n');
+          await pushTo(db, uid, { title: 'Good morning ☀️', body, tag: 'digest', url: line ? '/?open=today' : '/?open=finance' });
           digests++;
         }
+        for (const e of days) { await pushTo(db, uid, { title: e.title, body: e.body, tag: 'day-' + e.k, url: e.url }); dates++; }
         patch.digest = key;
       }
-      if (Object.keys(patch).length) await metaRef.set(patch, { merge: true });
+      if (Object.keys(patch).length) await metaRef.set(patch, { mergeFields: Object.keys(patch) }); // whole fields, so removed reminders leave meta.rem
     } catch (e) { console.warn('cron', uid, e); }
   };
   // A few people at a time, so one slow device doesn't hold up everyone after it
   const queue = [...users];
   await Promise.all(Array.from({ length: 8 }, async () => { while (queue.length) await one(queue.shift()); }));
-  send(res, 200, { users: users.size, soon, digests });
+  send(res, 200, { users: users.size, soon, digests, rems, dates });
 }
