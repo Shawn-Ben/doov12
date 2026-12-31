@@ -18,7 +18,12 @@ var fo={pixel:'Pixelify+Sans:wght@500',fancy:'Outfit:wght@300;400;500;600',bruta
   addEventListener('error', function (e) { if (e.filename && e.filename.indexOf(location.origin) === 0) failed = true; });
   if (!sw) return;
   function go() { try { if (sessionStorage.getItem('bukas.heal')) return; sessionStorage.setItem('bukas.heal', '1'); sessionStorage.setItem('bukas.ptr', '1'); } catch (e) {} location.reload(); }
-  sw.addEventListener('controllerchange', function () { if (failed) go(); });
+  var had = !!sw.controller; // false on the very first visit: that worker isn't an update
+  sw.addEventListener('controllerchange', function () {
+    if (failed) return go();
+    if (had) { window.bukasNew = true; dispatchEvent(new Event('bukasnew')); } // update.js picks the moment to refresh
+    had = true;
+  });
   setTimeout(function () {
     if (!failed) { try { sessionStorage.removeItem('bukas.heal'); } catch (e) {} return; }
     sw.getRegistration().then(function (r) { return r && r.update(); }).catch(function () {});

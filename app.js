@@ -26,6 +26,7 @@ import { themeOf, themeCss, themeName, normT, altOf, lum, hexOf, isGoth } from '
 import { SCENES, startScene } from './scenes.js';
 import { pic } from './pic.js';
 import { initLook } from './look.js';
+import { initUpdate } from './update.js';
 
 // Constants
 const PLURAL = { Activity: 'activities', Homework: 'homework', Quiz: 'quizzes', Study: 'study sessions', Defence: 'defences', Personal: 'personal tasks' };
@@ -2720,3 +2721,4 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tick
 const tour = initTour({ setSec, hasTasks: () => S.tasks.length > 0 || (S.soc?.shared.length || 0) > 0, uid: () => S.user?.uid });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+initUpdate({ toast });

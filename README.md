@@ -33,6 +33,7 @@ npx serve .        # or: python3 -m http.server
 | `chime.js` | The focus timer's ringtone (made in code, no sound file) |
 | `widgets.js` | Moving widgets around by holding and dragging (Love page) |
 | `booth.js` | Photobooth of the month, Photobooth Wrapped and its poster |
+| `update.js` | Refreshes the app by itself after a deploy, at a moment that interrupts nothing |
 | `util.js` | Shared helpers: dates, repeats, done state, priority, avatars and status animations |
 | `firebase-config.js` | Paste your Firebase config here |
 | `sw.js` | Offline cache (bump `VERSION` on each deploy) |
