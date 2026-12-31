@@ -102,7 +102,7 @@ export function initBooth(api, love) {
     wy = y; const have = year(); if (!have.size) return;
     slides = [{ k: 'start', n: have.size }, ...[...have].map(([m, x]) => ({ k: 'month', m, x })), { k: 'end', n: have.size }];
     poster = null; if (purl) URL.revokeObjectURL(purl); purl = ''; at = 0;
-    slideTo(0); show(wr); $('#btNext').focus();
+    slideTo(0); show(wr); drawBg(); $('#btNext').focus();
     const mine = slides;
     try {
       const b = await makePoster([...have], love.names(), wy); if (mine !== slides) return;
@@ -110,11 +110,17 @@ export function initBooth(api, love) {
     } catch (x) { console.warn(x); if (mine === slides) poster = false; }
     if (slides[at].k === 'end') slideTo(at);
   }
+  const drawBg = () => {
+    if (!wr.open) return;
+    const c = $('#btBg'), d = Math.min(2, devicePixelRatio || 1); c.width = wr.clientWidth * d; c.height = wr.clientHeight * d;
+    const k = d * Math.min(.62, Math.max(.4, wr.clientWidth / 1080)); curtain(c.getContext('2d'), c.width, c.height, k, $('#btBars').getBoundingClientRect().bottom * d + 26 * k);
+  };
+  addEventListener('resize', drawBg);
   function slideTo(i) {
     if (i < 0) return; if (i >= slides.length) return close(wr);
-    at = i; const s = slides[i]; wr.dataset.k = s.k; wr.style.setProperty('--h', s.k === 'month' ? String(s.m * 30) : '0');
+    at = i; const s = slides[i]; wr.dataset.k = s.k;
     $('#btBars').innerHTML = slides.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
-    $('#btSlide').innerHTML = s.k === 'start' ? `<div class="bw-in"><span>Your ${wy} in</span><b class="bw-big">${s.n}</b><span>photobooth${s.n === 1 ? '' : 's'} 📸</span></div>`
+    $('#btSlide').innerHTML = s.k === 'start' ? `<div class="bw-in"><span>Your ${wy} in</span><b class="bw-big">${s.n}</b><span>photobooth${s.n === 1 ? '' : 's'}</span></div>`
       : s.k === 'month' ? `<h2>${mName(s.m)}</h2><p>${fmt(parse(s.x.date), { month: 'short', day: 'numeric' })}${s.x.note ? ` · ${esc(s.x.note)}` : ''}</p><div class="bw-strip" style="--r:${TILT[s.m % 6] * 1.6}deg"><img src="${s.x.photo}" alt="Photobooth, ${mName(s.m)} ${wy}"></div>`
       : purl ? `<img class="bw-poster" src="${purl}" alt="A poster of your ${s.n} photobooth${s.n === 1 ? '' : 's'} in ${wy}">` : `<p>${poster === false ? "Couldn't make the poster." : 'Making your poster…'}</p>`;
     $('#btSavePos').hidden = s.k !== 'end' || !purl;
@@ -148,33 +154,68 @@ async function shrink(f) {
   throw new Error('photo too big');
 }
 
-// Every strip of the year on one picture, 1080 px wide
-async function makePoster(list, names, y) {
-  const W = 1080, PAD = 64, GAP = 26, IN = 10, FOOT = 44, n = list.length, cols = n < 4 ? n : n === 4 ? 2 : n < 7 ? 3 : 4;
-  const cw = Math.min(400, (W - PAD * 2 - GAP * (cols - 1)) / cols), iw = cw - IN * 2;
-  const pics = await Promise.all(list.map(async ([m, x]) => { const i = new Image(); i.src = x.photo; await i.decode(); return { m, i, h: Math.min(iw * 3.1, iw * i.naturalHeight / i.naturalWidth) }; }));
-  const rows = []; for (let k = 0; k < n; k += cols) rows.push(pics.slice(k, k + cols));
-  const high = r => Math.max(...r.map(p => p.h)) + IN + FOOT;
-  const top = 250, H = Math.round(top + rows.reduce((s, r) => s + high(r) + GAP * 1.6, 0) + 120);
-  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H;
-  await document.fonts?.load?.('600 60px Outfit').catch(() => {});
-  const bg = g.createLinearGradient(0, 0, W * .4, H); bg.addColorStop(0, '#FFE3EE'); bg.addColorStop(.55, '#FFC2D6'); bg.addColorStop(1, '#F48FB1');
-  g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = '#7A1F45'; g.textAlign = 'center';
-  const text = (s, px, yy, w = 600) => { do g.font = `${w} ${px}px Outfit, system-ui, sans-serif`; while (g.measureText(s).width > W - PAD * 2 && --px > 20); g.fillText(s, W / 2, yy); };
-  text(names, 68, 122); text(`Our ${y} in photobooths`, 40, 186, 400);
-  let yy = top;
-  for (const r of rows) {
-    let x = (W - r.length * cw - (r.length - 1) * GAP) / 2;
-    for (const p of r) {
-      const h = p.h + IN + FOOT; g.save(); g.translate(x + cw / 2, yy + h / 2); g.rotate(TILT[p.m % 6] * Math.PI / 180);
-      g.shadowColor = 'rgba(80,10,40,.28)'; g.shadowBlur = 22; g.shadowOffsetY = 8; g.fillStyle = '#fff'; g.fillRect(-cw / 2, -h / 2, cw, h); g.shadowColor = 'transparent';
-      const nh = p.i.naturalWidth * p.h / iw; // a very long strip is trimmed top and bottom
-      g.drawImage(p.i, 0, (p.i.naturalHeight - nh) / 2, p.i.naturalWidth, nh, -iw / 2, -h / 2 + IN, iw, p.h);
-      g.fillStyle = '#7A1F45'; g.font = '600 24px Outfit, system-ui, sans-serif'; g.fillText(mShort(p.m), 0, h / 2 - 14); g.restore();
-      x += cw + GAP;
-    }
-    yy += high(r) + GAP * 1.6;
+// ---------- The look of Wrapped: a velvet photobooth curtain with string lights ----------
+const SERIF = '"Playfair Display", Georgia, "Times New Roman", serif', SANS = 'Outfit, system-ui, sans-serif';
+// The two fonts load the first time Wrapped plays (sw.js keeps them for offline). No connection: the phone's own fonts, after 3 seconds
+function fonts() {
+  if (!$('#font-booth')) document.head.insertAdjacentHTML('beforeend', '<link id="font-booth" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&family=Playfair+Display:ital,wght@1,500&display=swap">');
+  const l = $('#font-booth'), css = l.sheet ? Promise.resolve() : new Promise(r => { l.addEventListener('load', r); l.addEventListener('error', r); });
+  const all = css.then(() => Promise.all([`italic 500 60px "Playfair Display"`, '400 30px Outfit', '600 30px Outfit'].map(f => document.fonts.load(f)))).catch(() => {});
+  return Promise.race([all, new Promise(r => setTimeout(r, 3000))]);
+}
+// k: size of the folds and lights (1 = a 1080 px wide poster) · top: how far down the lights hang
+function curtain(g, W, H, k, top) {
+  const step = Math.max(1, Math.round(3 * k));
+  for (let i = 0; i < W; i += step) { const x = i / k, t = Math.sin(x / 21) + .35 * Math.sin(x / 8.5 + 1); g.fillStyle = `hsl(347 ${62 - t * 3}% ${17 + t * 5.2}%)`; g.fillRect(i, 0, step, H); }
+  const v = g.createRadialGradient(W / 2, H * .47, Math.min(W, H) * .28, W / 2, H * .5, Math.hypot(W, H) * .57);
+  v.addColorStop(0, 'rgba(255,170,140,.16)'); v.addColorStop(.5, 'rgba(20,0,8,.12)'); v.addColorStop(1, 'rgba(12,0,6,.78)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  const sag = x => top + 92 * k * (1 - ((x - W / 2) / (W / 2)) ** 2), n = Math.max(6, Math.round(W / (85 * k)));
+  g.strokeStyle = 'rgba(20,6,8,.85)'; g.lineWidth = 4 * k; g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, sag(x) - 14 * k); g.stroke();
+  for (let i = 0; i < n; i++) {
+    const x = (i + .5) * W / n, y = sag(x), r = 58 * k, l = g.createRadialGradient(x, y, 2 * k, x, y, r);
+    l.addColorStop(0, 'rgba(255,214,140,.75)'); l.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = l; g.fillRect(x - r, y - r, r * 2, r * 2);
+    g.fillStyle = '#FFF1CF'; g.beginPath(); g.arc(x, y, 10 * k, 0, 7); g.fill();
   }
-  text(`${n}/12 months`, 38, H - 60);
+}
+// Strips in columns that end up about as tall as each other, with the column count that makes the strips biggest
+function pack(pics, bw, bh, gap, edge, foot) {
+  const max = pics.length === 1 ? 520 : pics.length < 4 ? 370 : 330; let best = null;
+  const at = (c, w) => {
+    const all = pics.map(p => ({ ...p, h: (w - edge * 2) * Math.min(3.4, p.i.naturalHeight / p.i.naturalWidth) + edge + foot })), cols = Array.from({ length: c }, () => ({ h: -gap, p: [] }));
+    for (const p of [...all].sort((a, b) => b.h - a.h || a.m - b.m)) { const k = cols.reduce((a, b) => (b.h < a.h - .5 ? b : a)); k.p.push(p); k.h += p.h + gap; }
+    for (const k of cols) k.p.sort((a, b) => a.m - b.m); // months go down each column, and the columns start in order
+    return { w, cols: cols.sort((a, b) => a.p[0].m - b.p[0].m), h: Math.max(...cols.map(k => k.h)) };
+  };
+  for (let c = 1; c <= Math.min(7, pics.length); c++) {
+    let lo = 20, hi = Math.min(max, (bw - gap * (c - 1)) / c), fit = at(c, hi);
+    if (fit.h > bh) { for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (at(c, mid).h <= bh) lo = mid; else hi = mid; } fit = at(c, lo); }
+    if (!best || fit.w > best.w + .5) best = fit;
+  }
+  return best;
+}
+// The year on one picture, the size of a phone story (1080 x 1920)
+async function makePoster(list, names, y) {
+  const W = 1080, H = 1920, GAP = 28, EDGE = 10, FOOT = 46, BOX = { x: 70, y: 425, w: W - 140, h: 1300 }, n = list.length;
+  const [pics] = await Promise.all([Promise.all(list.map(async ([m, x]) => { const i = new Image(); i.src = x.photo; await i.decode(); return { m, i }; })), fonts()]);
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H; g.textAlign = 'center';
+  curtain(g, W, H, 1, 62);
+  for (let i = 0; i < 20000; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.03)' : 'rgba(40,10,10,.04)'; g.fillRect(Math.random() * W, Math.random() * H, 2, 2); } // a little film grain
+  let px = 116; do g.font = `italic 500 ${px}px ${SERIF}`; while (g.measureText(names).width > W - 140 && --px > 34);
+  g.fillStyle = '#FBEBD3'; g.fillText(names, W / 2, 300, W - 100);
+  const caps = (s, yy, w) => { g.font = `${w} 29px ${SANS}`; g.fillStyle = '#EBC08D'; g.textAlign = 'left'; const ch = [...s].map(l => [l, g.measureText(l).width + 7]); let x = (W - ch.reduce((a, [, k]) => a + k, -7)) / 2; for (const [l, k] of ch) { g.fillText(l, x, yy); x += k; } g.textAlign = 'center'; }; // spaced by hand: Safari can't on its own
+  caps(`OUR ${y} IN PHOTOBOOTHS`, 364, 400); caps(`${n} OF 12 MONTHS`, 1834, 600);
+  const b = pack(pics, BOX.w, BOX.h, GAP, EDGE, FOOT); let x = BOX.x + (BOX.w - b.cols.length * b.w - (b.cols.length - 1) * GAP) / 2;
+  for (const k of b.cols) {
+    let yy = BOX.y + (BOX.h - k.h) / 2;
+    for (const p of k.p) {
+      const w = b.w, h = p.h, iw = w - EDGE * 2, ih = h - EDGE - FOOT, nh = p.i.naturalWidth * ih / iw; // a very long strip is trimmed top and bottom
+      g.save(); g.translate(x + w / 2, yy + h / 2); g.rotate(TILT[p.m % 6] * Math.PI / 180);
+      g.shadowColor = 'rgba(8,0,4,.6)'; g.shadowBlur = 34; g.shadowOffsetY = 16; g.fillStyle = '#FFF9EF'; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent';
+      g.drawImage(p.i, 0, (p.i.naturalHeight - nh) / 2, p.i.naturalWidth, nh, -iw / 2, -h / 2 + EDGE, iw, ih);
+      g.fillStyle = '#6A1A2C'; g.font = `italic 500 ${Math.min(30, w * .15)}px ${SERIF}`; g.fillText(mName(p.m), 0, h / 2 - 16, iw); g.restore();
+      yy += h + GAP;
+    }
+    x += b.w + GAP;
+  }
   return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('no poster'))), 'image/jpeg', .9));
 }
