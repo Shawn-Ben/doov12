@@ -4,8 +4,9 @@
 //                                item (sec = a custom card's id) | card (a custom card) | folder (sec = its card) | meta (id "meta": since)
 //                          title, date, note, rating, status, url, photo, folder, done, doneOn, emoji, type, pl, by, at
 //                          To go! places are saved as kind item with sec "togo"; type: Dinner, Beach or your own; pl: "tripId/planId" once added to Plans
+//                          Year Wrapped entries are kind item with sec "wrap": title (the place), date, note
 import { social } from './social.js';
-import { $, $$, esc, newId, ymd, parse, fmt, LONG, T, avS, safeUrl, hostOf, ask, diff, IMG } from './util.js';
+import { $, $$, esc, newId, ymd, parse, fmt, LONG, MONTHS, T, avS, safeUrl, hostOf, ask, diff, IMG } from './util.js';
 
 const HEARTS = '<svg class="lv-logo" viewBox="0 0 64 48" aria-hidden="true"><path d="M22 44C10 34 3 27 3 17A10 10 0 0 1 22 12a10 10 0 0 1 19 5c0 10-7 17-19 27z" fill="#F06292"/><path d="M42 44C30 34 23 27 23 17a10 10 0 0 1 19-5 10 10 0 0 1 19 5c0 10-7 17-19 27z" fill="none" stroke="#E2336B" stroke-width="3.5"/></svg>';
 // Built-in cards. tabs: two lists (like Watched / Want to watch); rate: hearts; check: tick off when done
@@ -17,6 +18,7 @@ const BUILT = {
   idea: { t: 'Date ideas jar', i: '🫙', one: 'Idea', ph: 'e.g. Picnic at the park', empty: ['Drop date ideas in the jar, then let it pick one.'] },
   bucket: { t: 'Bucket list', i: '🪣', one: 'Bucket list item', ph: 'e.g. Watch the sunrise in Batanes', check: true, empty: ['Things to do together someday. Tick them off as you go.'] },
   link: { t: 'Docs & links', i: '🔗', one: 'Link', ph: 'Name (e.g. Our trip plan)', url: true, empty: ['Keep your shared Google Docs, playlists and lists here.'] },
+  wrap: { t: 'Year Wrapped', i: '🎁', one: 'Place', ph: 'e.g. El Poco Cantina, Taft', as: 'item', date: true, need: true, note: true, own: true }, // own: its own section, not a card
 };
 // Types of date for To go! (a typed one works too). food: goes to Plans as a meal
 const TYPES = { Dinner: '🍽️', Lunch: '🥪', Coffee: '☕', Movie: '🎬', Beach: '🏖️', 'Out of town': '🚗', 'Stay in': '🏠' };
@@ -31,6 +33,7 @@ export function initLove(api) {
   const view = $('#love'), dlg = $('#lvDlg');
   let items = [], unsub = null, pairOn = '', ed = null, pick = null;
   const fsel = {}, fpage = {}, tab = {}; // per card: open folder, folder page, list tab (0/1)
+  const wr = { by: 'year', y: T.today.getFullYear(), m: T.today.getMonth() }; // Year Wrapped: what's showing
 
   // ---------- Data helpers ----------
   const cards = () => items.filter(x => x.kind === 'card').sort((a, b) => a.at - b.at);
@@ -77,12 +80,42 @@ export function initLove(api) {
     const p = active();
     if (!p) return renderSetup();
     const pt = social.s.profiles.get(partner(p)) || { name: '…' };
-    const keys = [...Object.keys(BUILT), ...cards().map(c => c.id)];
+    const keys = [...Object.keys(BUILT).filter(k => !BUILT[k].own), ...cards().map(c => c.id)];
+    const at = $('.lv-wrl', view), was = at?.dataset.p, top = at?.scrollTop;
     view.innerHTML = `<div class="lv-head">${HEARTS}<h2>You &amp; ${esc(pt.name)}</h2><span class="lv-avs">${avS(S.user)}${avS(pt)}</span></div>
       ${daysHead()}
+      ${wrapped()}
       <div class="lv-grid">${keys.map(card).join('')}</div>
       <button type="button" class="lv-newcard" id="lvNewCard">＋ Add your own card</button>
       <p class="lv-foot"><button class="plain lv-x" id="lvEnd" type="button">Remove partner</button></p>`;
+    const now = $('.lv-wrl', view); if (now && now.dataset.p === was) now.scrollTop = top; // stay in place after an edit
+  }
+
+  // ---------- Year Wrapped: where the two of you went, a numbered list per year, split by month ----------
+  const wrapList = () => entries('wrap').filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date || '')).sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at);
+  const wrapEnd = () => { const last = wrapList().at(-1)?.date || '', now = ymd(T.today); return last > now ? last : now; }; // the arrows stop here
+  function wrapped() {
+    const c = BUILT.wrap, all = wrapList(), year = all.filter(x => +x.date.slice(0, 4) === wr.y), mon = wr.by === 'month';
+    const end = wrapEnd(), here = mon ? `${wr.y}-${String(wr.m + 1).padStart(2, '0')}` : String(wr.y);
+    const num = new Map(year.map((x, i) => [x.id, i + 1])); // numbers count through the year in both views
+    const months = (mon ? [wr.m] : MONTHS.map((_, i) => i)).map(m => [m, year.filter(x => +x.date.slice(5, 7) === m + 1)]).filter(([, l]) => l.length);
+    const shown = months.flatMap(([, l]) => l), name = mon ? `${MONTHS[wr.m]} ${wr.y}` : String(wr.y);
+    const times = new Map(); for (const x of shown) { const k = x.title.trim().toLowerCase(), t = times.get(k) || { n: 0, title: x.title }; t.n++; times.set(k, t); }
+    const best = [...times.values()].sort((a, b) => b.n - a.n)[0];
+    const sum = shown.length ? `${shown.length} ${shown.length === 1 ? 'entry' : 'entries'}${best.n > 1 ? ` · most visited: <b>${esc(best.title)}</b> (${best.n}×)` : ''}` : '';
+    const arrow = (d, l) => `<button type="button" class="ic" data-wn="${d}" aria-label="${l} ${mon ? 'month' : 'year'}"${(d > 0 ? here >= end.slice(0, here.length) : here <= '2000-01') ? ' disabled' : ''}><svg class="arw${d < 0 ? ' l' : ''}" aria-hidden="true"><use href="#i-arw"/></svg></button>`;
+    return `<section class="lv-card lv-wr" data-kind="wrap"><div class="lv-ct"><h3>${c.i} ${c.t}</h3></div>
+      <div class="lv-wrh"><div class="chips sm lv-tabs">${[['year', 'Year'], ['month', 'Month']].map(([v, l]) => `<button type="button" class="chip" data-wv="${v}" aria-pressed="${wr.by === v}">${l}</button>`).join('')}</div>
+        <div class="lv-wrn">${arrow(-1, 'Previous')}<b aria-live="polite">${name}</b>${arrow(1, 'Next')}</div></div>
+      ${sum ? `<p class="lv-wrs">${sum}</p>` : ''}
+      ${shown.length ? `<div class="lv-wrl" data-p="${wr.by}${here}">${months.map(([m, l]) => `<h4>${MONTHS[m]} <small>${l.length}</small></h4><ol start="${num.get(l[0].id)}">${l.map(x => `<li><button class="plain lv-it" data-it="${esc(x.id)}"><i>${num.get(x.id)}.</i><time datetime="${x.date}">${fmt(parse(x.date), { month: 'short', day: 'numeric' })}</time><span><b>${esc(x.title)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span></button></li>`).join('')}</ol>`).join('')}</div>`
+        : `<p class="lv-none">Nothing in ${name} yet. Add the places you two went to and look back on the year. 🍽️</p>`}
+      <button type="button" class="lv-addb" data-add="wrap">＋ Add place</button></section>`;
+  }
+  // A new entry starts on today, or on the last date used in the year or month you're looking at
+  function wrapDay() {
+    const pre = wr.by === 'month' ? `${wr.y}-${String(wr.m + 1).padStart(2, '0')}` : String(wr.y), now = ymd(T.today);
+    return now.startsWith(pre) ? now : wrapList().filter(x => x.date.startsWith(pre)).at(-1)?.date || (wr.by === 'month' ? pre + '-01' : pre + '-01-01');
   }
 
   function card(k) {
@@ -137,7 +170,7 @@ export function initLove(api) {
     view.innerHTML = `<div class="lv-head">${HEARTS}<h2>Love</h2></div>
       ${inc.map(p => `<div class="lv-card lv-inv">${avS(social.s.profiles.get(p.by), 'lg')}<p><b>${esc(fname(p.by))}</b> wants to set you as their partner 💞</p><div><button class="btn sm ok" data-acc="${esc(p.id)}">Accept</button><button class="btn sm" data-dec="${esc(p.id)}">Decline</button></div></div>`).join('')}
       ${out ? `<div class="lv-card lv-inv"><p>Waiting for <b>${esc(fname(partner(out)))}</b> to accept… 💌</p><button class="btn sm" data-dec="${esc(out.id)}">Cancel</button></div>`
-        : `<div class="lv-card"><p class="lv-intro">A little shared space for the two of you: movies, games, dates, places to go, date ideas, a bucket list and your docs. Pick your partner from your friends; they'll need to accept.</p>
+        : `<div class="lv-card"><p class="lv-intro">A little shared space for the two of you: movies, games, dates, places to go, date ideas, a bucket list, your docs and a Year Wrapped. Pick your partner from your friends; they'll need to accept.</p>
           ${fr.length ? `<div class="lv-pickfr">${fr.map(fid => `<button type="button" class="chip pchip" data-ask="${esc(fid)}">${avS(social.s.profiles.get(fid), 'mini')}${esc(fname(fid))}</button>`).join('')}</div>` : '<p class="hint">Add a friend first.</p>'}</div>`}`;
   }
 
@@ -166,6 +199,13 @@ export function initLove(api) {
     if (t.closest('#lvDays')) return edit('meta', meta() || null);
     if (t.closest('#lvNewCard')) return edit('card');
     const ce = t.closest('[data-cedit]'); if (ce) return edit('card', items.find(x => x.id === ce.dataset.cedit));
+    const wv = t.closest('[data-wv]'); if (wv) { wr.by = wv.dataset.wv; render(); return $(`[data-wv=${wr.by}]`, view)?.focus(); }
+    const wn = t.closest('[data-wn]');
+    if (wn) {
+      const d = +wn.dataset.wn;
+      if (wr.by === 'year') wr.y += d; else { const n = new Date(wr.y, wr.m + d, 1); wr.y = n.getFullYear(); wr.m = n.getMonth(); }
+      render(); const b = $(`[data-wn="${d}"]`, view); return (b?.disabled ? $(`[data-wn="${-d}"]`, view) : b)?.focus();
+    }
     const tb = t.closest('[data-tab]'); if (tb) { tab[tb.dataset.tab] = +tb.dataset.i; return render(); }
     const fs = t.closest('[data-fsel]'); if (fs) { fsel[fs.dataset.sec] = fs.dataset.fsel; pick = null; return render(); }
     const fe = t.closest('[data-fed]'); if (fe) { const f = items.find(x => x.id === fe.dataset.fed); if (f) edit('folder', f); return; }
@@ -254,7 +294,7 @@ export function initLove(api) {
       $('#lvDel').textContent = 'Delete folder'; show(dlg); return setTimeout(() => $('#lvName').focus(), 50);
     }
     const k = x ? secOf(x) : sec, c = cfg(k); if (!c) return;
-    ed = x ? { ...x } : { id: lid(), kind: BUILT[k] && !c.as ? k : 'item', ...(BUILT[k] && !c.as ? {} : { sec: k }), title: '', date: c.date && !c.custom && !c.soon ? ymd(T.today) : '', note: '', rating: 0, status: c.tabs && tab[k] ? 'want' : '', url: '', photo: '', folder: fsel[k] || '', by: me(), at: Date.now() };
+    ed = x ? { ...x } : { id: lid(), kind: BUILT[k] && !c.as ? k : 'item', ...(BUILT[k] && !c.as ? {} : { sec: k }), title: '', date: k === 'wrap' ? wrapDay() : c.date && !c.custom && !c.soon ? ymd(T.today) : '', note: '', rating: 0, status: c.tabs && tab[k] ? 'want' : '', url: '', photo: '', folder: fsel[k] || '', by: me(), at: Date.now() };
     $('#lvTitle').textContent = (x ? 'Edit · ' : '') + c.one;
     const ty = !!(c.type || ed.type); setType(ed.type || ''); // a date that came from To go! keeps its type
     showOnly(['#lvName', ty && '#lvType', (c.url || c.link) && '#lvUrl', c.tabs && '#lvMv', folders(k).length && '#lvFolder', c.date && '#lvDateRow', c.note && '#lvNote', c.photo && '#lvPhotoRow'].filter(Boolean));
@@ -307,8 +347,9 @@ export function initLove(api) {
     if (!name && !c?.url) return err(k === 'togo' ? 'Where do you want to go?' : 'Add a name first.', $('#lvName'));
     if ((c?.url || (c?.link && raw)) && !url) return err('Links must start with http:// or https://', $('#lvUrl'));
     const d = /^\d{4}-\d{2}-\d{2}$/.test($('#lvDate').value) ? $('#lvDate').value : '';
+    if (c?.need && !d) return err('Pick the date you went.', $('#lvDate'));
     put({ ...ed, title: name.slice(0, 120), url, date: c?.date ? d : '', note: c?.note ? $('#lvNote').value.trim().slice(0, 200) : '', status: c?.tabs ? ed.status || 'seen' : '', ...(c?.type || ed.type ? { type: type.slice(0, 30) } : {}),
-      folder: folders(k).some(f => f.id === $('#lvFolder').value) ? $('#lvFolder').value : '' });
+      folder: folders(k).some(f => f.id === $('#lvFolder').value) ? $('#lvFolder').value : '' }, () => { if (k === 'wrap') { wr.y = +d.slice(0, 4); wr.m = +d.slice(5, 7) - 1; render(); } }); // show where it landed
   });
   $('#lvDel').onclick = async () => {
     const p = active(); if (!p || !ed) return;
