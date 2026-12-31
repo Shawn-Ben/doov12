@@ -30,6 +30,7 @@ npx serve .        # or: python3 -m http.server
 | `store.js` | Per-user data: localStorage, plus Firestore when configured |
 | `social.js` | Friends: requests, sharing, filters, friends' tasks, Set tasks, nudges (Firebase only) |
 | `sidebar.js` | Sidebar: search, progress, this week's stats, mini calendar, filters, upcoming, overdue, archive, focus timer, friends |
+| `chime.js` | The focus timer's ringtone (made in code, no sound file) |
 | `util.js` | Shared helpers: dates, repeats, done state, priority, avatars and status animations |
 | `firebase-config.js` | Paste your Firebase config here |
 | `sw.js` | Offline cache (bump `VERSION` on each deploy) |
@@ -74,7 +75,7 @@ Undated items show in every Tasks view but never on the calendar. Repeating item
 ## Sidebar (tap the Bukas logo)
 Search, today's progress, **This week** (finished, on-time rate, busiest day, focus minutes, a bar per day), mini calendar (tap a day to open it), filters (type, priority, days, to do/done, mine/Set/friends'), upcoming deadlines, overdue (one-tap done), Archive, a focus timer and your friends (tap to show or hide their tasks). Sign out is at the bottom.
 
-**Focus timer:** Focus 25 / Break 5 / Long 15, keeps running with a header chip. Pick what you're focusing on and the minutes are added to that task ("Focused: 1h 20m") and to your weekly stats. While a focus runs your status shows 📚 Studying (if you had no other status) and goes back after. **Focus with friends** starts a shared session (25/50/90 min): invited friends get a pop-up (and a push), everyone sees the same countdown and who joined. The host can end it for everyone; others can leave.
+**Focus timer:** Focus 25 / Break 5 / Long 15, keeps running with a header chip. At 0:00 a soft ringtone plays for about 9 seconds; any tap stops it. Pick what you're focusing on and the minutes are added to that task ("Focused: 1h 20m") and to your weekly stats. While a focus runs your status shows 📚 Studying (if you had no other status) and goes back after. **Focus with friends** starts a shared session (25/50/90 min): invited friends get a pop-up (and a push), everyone sees the same countdown and who joined. The host can end it for everyone; others can leave.
 
 ## Friends (needs Firebase)
 - Search a username → **Add friend**; they **Accept** or **Decline** under Requests (red badge on the Friends button).

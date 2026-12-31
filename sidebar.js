@@ -1,6 +1,7 @@
 // Sidebar panel
 import { social } from './social.js';
 import { makeClock, CLOCKS, WALL } from './clocks.js';
+import { arm, rest, ring } from './chime.js';
 import { store } from './store.js';
 import { normT } from './colors.js';
 import { $, $$, MONTHS, esc, ymd, parse, addD, diff, fmt, fmtTime, T, repeats, occs, doneAt, pick, tone, evColor, label, catsFrom, avS, weekOf, DOW, markable , ask} from './util.js';
@@ -322,23 +323,19 @@ export function initSidebar(api) {
     if (!$('#tmFs').hidden) drawFs(l);
     if (tm.running && l <= 0) finish();
   }
-  function run() { clearInterval(iv); if (tm.running) iv = setInterval(drawTimer, 500); drawTimer(); keep('doo.timer', tm); }
+  function run() { clearInterval(iv); if (tm.running) { arm(); iv = setInterval(drawTimer, 500); } else rest(); drawTimer(); keep('doo.timer', tm); }
   function finish() {
     const was = tm.mode, sid = tm.sid, host = tm.host;
     logElapsed(true);
     if (sid && host) social.endSession(sid).catch(() => {});
+    ring(); // before run(), which lets the sound sleep when nothing is playing
     tm = fresh(isFocus(was) ? 'short' : 'focus'); run();
     api.autoStatus(false);
-    beep(); navigator.vibrate?.([200, 100, 200]);
+    navigator.vibrate?.([200, 100, 200]);
     api.toast(isFocus(was) ? (sid ? 'Session done! Nice work together 🎉' : 'Focus done! Take a 5-minute break ☕') : 'Break over. Back to focus 💪');
   }
-  function beep() {
-    try {
-      const ac = new (window.AudioContext || window.webkitAudioContext)();
-      [0, 0.25, 0.5].forEach(t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ac.destination);
-        g.gain.setValueAtTime(0.2, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + t + 0.2); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.2); });
-    } catch {}
-  }
+  // A timer that was already running when the app opened: the first tap or key gets its sound ready
+  for (const ev of ['click', 'keydown']) document.addEventListener(ev, () => { if (tm.running) arm(); });
   $('#tmGo').onclick = async () => {
     if (tm.sid) {
       if (tm.host && !(await ask('End the session for everyone?'))) return;
