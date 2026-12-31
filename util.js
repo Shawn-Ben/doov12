@@ -304,10 +304,11 @@ const DAYS3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export function classNow(sched, now = new Date()) {
   if (!Array.isArray(sched) || !sched.length) return '';
   const m = s => +String(s).slice(0, 2) * 60 + +String(s).slice(3, 5), cur = now.getHours() * 60 + now.getMinutes(), dow = now.getDay();
-  for (const c of sched) if (c.d?.includes(dow) && m(c.f) <= cur && cur < m(c.t)) return `📚 In ${c.n} until ${fmtTime(c.t)}`;
+  const runs = (c, k) => { const y = ymd(addD(now, k)); return (!c.a || y >= c.a) && (!c.u || y <= c.u); }; // inside its semester
+  for (const c of sched) if (runs(c, 0) && c.d?.includes(dow) && m(c.f) <= cur && cur < m(c.t)) return `📚 In ${c.n} until ${fmtTime(c.t)}`;
   let best = null;
   for (let k = 0; k < 7; k++) for (const c of sched) {
-    const d = (dow + k) % 7; if (!c.d?.includes(d) || (k === 0 && m(c.f) <= cur)) continue;
+    const d = (dow + k) % 7; if (!c.d?.includes(d) || !runs(c, k) || (k === 0 && m(c.f) <= cur)) continue;
     const at = k * 1440 + m(c.f); if (!best || at < best.at) best = { at, c, k, d };
   }
   if (!best) return '';

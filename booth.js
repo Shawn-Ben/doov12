@@ -224,5 +224,5 @@ export function initBooth(api, love) {
     const a = document.createElement('a'); a.href = purl; a.download = poster.name; document.body.append(a); a.click(); a.remove(); toast('Poster saved 💕');
   };
 
-  return { tile, wall, click, home() { y = T.today.getFullYear(); } };
+  return { tile, wall, click, now() { edit(ymd(T.today).slice(0, 7)); }, home() { y = T.today.getFullYear(); } };
 }

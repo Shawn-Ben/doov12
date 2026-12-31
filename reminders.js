@@ -1,4 +1,4 @@
-// Reminders window (Profile Management → Reminders): the user's own notifications, like "Brush teeth" or "Update partner".
+// Reminders window (Settings → Reminders): the user's own notifications, like "Brush teeth" or "Update partner".
 // Every hour, day, week, month or a custom gap, at the times they pick; optionally shown on the calendar as a reminder, not a task.
 // Saved in prefs.rems (see remind.js), so they sync and are part of backups. The server sends them while the app is closed.
 import { store } from './store.js';
@@ -163,5 +163,5 @@ export function initReminders(api) {
     try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(sent).filter(([id]) => have.has(id))))); } catch {}
   }
 
-  return { open, items, dcard, remind: tellNow, byKey: k => items().find(o => api.keyOf(o) === k) || null };
+  return { open, add() { open(); setTimeout(() => $('#remAdd').click(), 60); }, items, dcard, remind: tellNow, byKey: k => items().find(o => api.keyOf(o) === k) || null };
 }

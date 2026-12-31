@@ -1,18 +1,34 @@
 // Portfolio: folders that collect tasks. A folder is a label on normal tasks (task.folder = folder id, task.fsec = its section),
 // so folder tasks still show in Tasks and Calendar. Stored in folders/{id} (members = owner, or shared with friends);
 // without sync they live in this device's prefs.
-//   folder: owner, members[], name, theme, type, sched[{d:[0-6], f:'HH:MM', t:'HH:MM'}], prof, cal, sections[{id, name}], at, updated
+//   folder: owner, members[], name, theme, type, sched[{d:[0-6], f:'HH:MM', t:'HH:MM', room}], prof, cal, sections[{id, name}], at, updated
+//   Course folders may also have: code, units, teacher, from and until ('YYYY-MM-DD', the first and last day of classes)
 // Pinned and archived folders are personal, so they live in my prefs (fpin, farch), not on the shared folder.
 import { social } from './social.js';
 import { store } from './store.js';
 import { normT } from './colors.js';
-import { $, $$, esc, newId, fmtTime, addD, ymd, T, pick, prio, markable, PNAME, tone, label, dueText, diff, avS, ask, DOW } from './util.js';
+import { $, $$, esc, newId, fmtTime, addD, ymd, T, pick, prio, markable, PNAME, tone, label, dueText, diff, avS, ask, DOW, fmt, parse, LONG } from './util.js';
 
 const TYPES = ['Project', 'Course', 'Thesis'];
 const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const mm = s => +String(s).slice(0, 2) * 60 + +String(s).slice(3, 5);
 // "Tue & Thu · 8:00 AM – 9:00 AM"
-export const slotText = s => `${(s.d || []).slice().sort().map(d => DAYN[d]).join(' & ')} · ${fmtTime(s.f)} – ${fmtTime(s.t)}`;
+export const slotText = s => `${(s.d || []).slice().sort().map(d => DAYN[d]).join(' & ')} · ${fmtTime(s.f)} – ${fmtTime(s.t)}${s.room ? ' · ' + s.room : ''}`;
+// One class time to fill in (days, start, end, room), here and in the study load window
+export const slotHTML = (s = {}) => `<div class="fd-slot"><div class="chips days" role="group" aria-label="Days">${DOW.map((l, d) => `<button type="button" class="chip" data-d="${d}" aria-pressed="${(s.d || []).includes(d)}" aria-label="${DAYN[d]}">${l}</button>`).join('')}</div>`
+  + `<div class="fd-time"><input class="f" type="time" data-f value="${esc(s.f || '08:00')}" aria-label="Starts"><span>to</span><input class="f" type="time" data-t value="${esc(s.t || '09:00')}" aria-label="Ends"><button type="button" class="ic x" data-rm aria-label="Remove this class time">&times;</button></div>`
+  + `<input class="f fd-room" data-room value="${esc(s.room || '')}" placeholder="Room (optional)" aria-label="Room" maxlength="30"></div>`;
+// → { sched, err, el }: the finished class times, and what's wrong with the first one that isn't finished
+export function readSlots(root) {
+  const sched = []; let err = '', bad = null;
+  for (const el of $$('.fd-slot', root)) {
+    const d = $$('[data-d][aria-pressed=true]', el).map(b => +b.dataset.d), f = $('[data-f]', el).value, t = $('[data-t]', el).value, room = $('[data-room]', el).value.trim();
+    if (!d.length) { if (f && !(f === '08:00' && t === '09:00' && !room) && !err) { err = 'Pick the days for each class time.'; bad = $('[data-d]', el); } continue; } // an untouched row is just left out
+    if (!/^\d\d:\d\d$/.test(f) || !/^\d\d:\d\d$/.test(t) || mm(t) <= mm(f)) { if (!err) { err = 'Each class needs a start time before its end time.'; bad = $('[data-t]', el); } continue; }
+    sched.push({ d, f, t, ...(room ? { room } : {}) });
+  }
+  return { sched, err, el: bad };
+}
 
 export function initFolders(api) {
   const { S, toast, oops, show, close, busy, fname } = api;
@@ -42,12 +58,13 @@ export function initFolders(api) {
     const k = pick(o.t, addD(T.today, -60), addD(T.today, 3650));
     return { ...o, d: k.d, done: markable(o.t) && k.done, n: k.d ? diff(k.d, T.today) : null, p: prio(o.t, k.d) };
   }).sort((a, b) => a.done - b.done || a.p - b.p || (a.d && b.d ? a.d - b.d : !a.d - !b.d) || a.t.name.localeCompare(b.t.name));
+  const ended = f => !!f.until && f.until < ymd(T.today); // the semester is over
   const isCourse = f => f?.type === 'Course' && Array.isArray(f.sched) && f.sched.length > 0;
 
   // Course schedules I chose to show go on my profile, so friends see "In DSA until 9:00 AM" / "Next: DSA · Tue 8:00 AM"
   function publish() {
     if (!S.user) return;
-    const sched = all().filter(f => isCourse(f) && f.prof).flatMap(f => f.sched.map(s => ({ n: f.name.slice(0, 40), d: s.d, f: s.f, t: s.t }))).slice(0, 20);
+    const sched = all().filter(f => isCourse(f) && f.prof && !ended(f)).flatMap(f => f.sched.map(s => ({ n: f.name.slice(0, 40), d: s.d, f: s.f, t: s.t, ...(f.from > ymd(T.today) ? { a: f.from } : {}), ...(f.until ? { u: f.until } : {}) }))).slice(0, 20);
     if (JSON.stringify(sched) !== JSON.stringify(S.user.sched || [])) api.patchMe({ sched }).catch(e => console.warn('[Bukas] schedule', e));
   }
 
@@ -66,7 +83,8 @@ export function initFolders(api) {
     if (!f) return renderList();
     const ts = tasksIn(f.id), todo = ts.filter(x => !x.done && markable(x.t)).length, pinned = pins().includes(f.id);
     const mem = (f.members || []).filter(m => m !== me()), secs = f.sections || [];
-    const sched = isCourse(f) ? `<p class="pf-sched">🕒 ${f.sched.map(slotText).map(esc).join('<br>🕒 ')}</p>` : '';
+    const about = f.type === 'Course' ? [f.code, f.units && `${f.units} unit${+f.units === 1 ? '' : 's'}`, f.teacher && '👤 ' + f.teacher].filter(Boolean).map(esc).join(' · ') : '';
+    const sched = (about ? `<p class="pf-sched">${about}</p>` : '') + (isCourse(f) ? `<p class="pf-sched">🕒 ${f.sched.map(slotText).map(esc).join('<br>🕒 ')}${f.until ? `<br>📅 ${ended(f) ? 'Ended' : 'Until'} ${fmt(parse(f.until), LONG)}` : ''}</p>` : '');
     let body;
     if (secs.length) {
       const known = new Set(secs.map(s => s.id)), other = ts.filter(x => !known.has(x.t.fsec));
@@ -78,7 +96,7 @@ export function initFolders(api) {
     view.innerHTML = `<div class="pf-top"><button class="ic" id="pfBack" aria-label="Back to folders"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button>
       <h2 class="pf-name">${esc(f.name)}</h2>${typeB(f)}<button class="ic${pinned ? ' on' : ''}" id="pfPin" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin folder' : 'Pin folder to the top'}" title="${pinned ? 'Unpin' : 'Pin to top'}">📌</button><button class="ic" id="pfEdit" aria-label="Edit folder">✎</button></div>
       <div class="pf-hero" aria-hidden="true"></div>
-      <p class="pf-sub">${todo} to do · ${ts.length} task${ts.length === 1 ? '' : 's'}${mem.length ? ' · shared with ' + mem.map(m => esc(fname(m))).join(', ') : ''}${archs().includes(f.id) ? ' · archived' : ''}</p>${sched}
+      <div class="fin-card pf-info"><p class="pf-sub">${todo} to do · ${ts.length} task${ts.length === 1 ? '' : 's'}${mem.length ? ' · shared with ' + mem.map(m => esc(fname(m))).join(', ') : ''}${archs().includes(f.id) ? ' · archived' : ''}</p>${sched}</div>
       ${secs.length && ts.length ? '<p class="pf-dnd">Tip: hold and drag a task onto a section to move it.</p>' : ''}<div class="pf-tasks">${body}</div>
       <div class="pf-acts"><button class="btn" id="pfAdd" type="button">＋ Add task</button><button class="btn" id="pfSecAdd" type="button">＋ Add section</button></div>`;
     api.bgfx(f.theme, $('.pf-hero', view), true);
@@ -109,7 +127,7 @@ export function initFolders(api) {
   }
   function renderList() {
     const fs = list(), live = fs.filter(f => !archs().includes(f.id)), arch = fs.filter(f => archs().includes(f.id));
-    view.innerHTML = `<div class="pf-top"><h2 class="pf-name">Portfolio</h2></div>
+    view.innerHTML = `<div class="pf-top"><h2 class="pf-name">Portfolio</h2><button class="btn sm" id="pfLoad" type="button">📄 Upload study load</button></div>
       <div class="pf-grid">${live.map(fcard).join('')}<button class="plain pf-card pf-new" id="pfNew" type="button"><span class="pf-front"><b>＋</b>New folder</span></button></div>
       ${fs.length ? '' : '<p class="hint">Folders collect tasks: a class, a project, your thesis… Tasks in folders still show in Tasks and Calendar.</p>'}
       ${arch.length ? `<button class="pf-archt" id="pfArchT" type="button" aria-expanded="${showArch}">🗄 Archived (${arch.length}) <svg aria-hidden="true"><use href="#i-chev"/></svg></button>${showArch ? `<div class="pf-grid">${arch.map(fcard).join('')}</div>` : ''}` : ''}`;
@@ -167,6 +185,7 @@ export function initFolders(api) {
     const m = e.target.closest('[data-fm]'); if (m) return fmenu(m);
     const c = e.target.closest('[data-fd]'); if (c) { open = c.dataset.fd; render(); scrollTo(0, 0); return; }
     if (e.target.closest('#pfNew')) return edit(null);
+    if (e.target.closest('#pfLoad')) return api.studyLoad.open();
     if (e.target.closest('#pfArchT')) { showArch = !showArch; return render(); }
     if (e.target.closest('#pfBack')) { open = null; render(); return; }
     if (e.target.closest('#pfEdit')) return edit(byId(open));
@@ -280,8 +299,6 @@ export function initFolders(api) {
   }
   function syncType() { $('#fdTypeC').hidden = $('#fdType').value !== '__c'; $('#fdSched').hidden = $('#fdType').value !== 'Course'; }
   $('#fdType').onchange = () => { syncType(); if ($('#fdType').value === '__c') $('#fdTypeC').focus(); if ($('#fdType').value === 'Course' && !$('#fdSlots').children.length) addSlot(); };
-  const slotHTML = s => `<div class="fd-slot"><div class="chips days" role="group" aria-label="Days">${DOW.map((l, d) => `<button type="button" class="chip" data-d="${d}" aria-pressed="${(s.d || []).includes(d)}" aria-label="${DAYN[d]}">${l}</button>`).join('')}</div>`
-    + `<div class="fd-time"><input class="f" type="time" data-f value="${esc(s.f || '08:00')}" aria-label="Starts"><span>to</span><input class="f" type="time" data-t value="${esc(s.t || '09:00')}" aria-label="Ends"><button type="button" class="ic x" data-rm aria-label="Remove this class time">&times;</button></div></div>`;
   const addSlot = (s = {}) => $('#fdSlots').insertAdjacentHTML('beforeend', slotHTML(s));
   $('#fdSlotAdd').onclick = () => { if ($('#fdSlots').children.length < 6) addSlot(); };
   $('#fdSlots').addEventListener('click', e => {
@@ -295,7 +312,8 @@ export function initFolders(api) {
     $('#fdTitle').textContent = f ? 'Edit folder' : 'New folder';
     $('#fdName').value = D.name; $('#fdTheme').value = thOk(normT(D.theme)) ? normT(D.theme) : 'app';
     typeOpts(D.type || ''); $('#fdTypeC').value = '';
-    $('#fdSlots').innerHTML = ''; (D.sched || []).forEach(addSlot);
+    $('#fdSlots').innerHTML = ''; (D.sched || []).forEach(s => addSlot(s));
+    $('#fdCode').value = D.code || ''; $('#fdUnits').value = D.units || ''; $('#fdTeach').value = D.teacher || ''; $('#fdUntil').value = D.until || '';
     $('#fdProf').setAttribute('aria-checked', String(!!D.prof)); $('#fdCal').setAttribute('aria-checked', String(!!D.cal));
     $('#fdProf').hidden = !social.on;
     $('#fdShareRow').hidden = !social.on || !mine;
@@ -330,17 +348,12 @@ export function initFolders(api) {
     if (!name) return err('Give the folder a name.', $('#fdName'));
     let type = $('#fdType').value;
     if (type === '__c') { type = $('#fdTypeC').value.trim().slice(0, 20); if (!type) return err('Name your custom type.', $('#fdTypeC')); }
-    const sched = [];
-    if (type === 'Course') for (const el of $$('.fd-slot', $('#fdSlots'))) {
-      const d = $$('[data-d][aria-pressed=true]', el).map(b => +b.dataset.d), f = $('[data-f]', el).value, t = $('[data-t]', el).value;
-      if (!d.length && !f) continue;
-      if (!d.length) return err('Pick the days for each class time.');
-      if (!/^\d\d:\d\d$/.test(f) || !/^\d\d:\d\d$/.test(t) || mm(t) <= mm(f)) return err('Each class needs a start time before its end time.', $('[data-t]', el));
-      sched.push({ d, f, t });
-    }
+    const course = type === 'Course', r = course ? readSlots($('#fdSlots')) : { sched: [] }, sched = r.sched, val = id => (course ? $(id).value.replace(/\s+/g, ' ').trim() : '');
+    if (r.err) return err(r.err, r.el);
     // Custom types are saved for next time
     if (type && !TYPES.includes(type) && !myTypes().includes(type)) store.setPrefs({ ftypes: [...myTypes(), type].slice(-12) });
-    const f = { ...D, name, theme: $('#fdTheme').value, type, sched, prof: type === 'Course' && $('#fdProf').getAttribute('aria-checked') === 'true', cal: type === 'Course' && $('#fdCal').getAttribute('aria-checked') === 'true', updated: Date.now() };
+    const until = val('#fdUntil'), extra = course || D.code || D.until ? { code: val('#fdCode'), units: val('#fdUnits'), teacher: val('#fdTeach'), until, from: until && D.from && D.from <= until ? D.from : '' } : {};
+    const f = { ...D, ...extra, name, theme: $('#fdTheme').value, type, sched, prof: type === 'Course' && $('#fdProf').getAttribute('aria-checked') === 'true', cal: type === 'Course' && $('#fdCal').getAttribute('aria-checked') === 'true', updated: Date.now() };
     busy(e.submitter || $('#fdForm [type=submit]'), async () => {
       const isNew = !byId(f.id);
       try { await put(f); } catch (x) { console.warn(x); return oops(); }
@@ -362,11 +375,11 @@ export function initFolders(api) {
 
   // Class times as calendar events (only for Course folders with "Show on my calendar" turned on)
   const classes = () => all().filter(f => isCourse(f) && f.cal).flatMap(f => f.sched.map((s, i) => ({ src: 'cls', fd: f.id, t: {
-    id: `cls-${f.id}-${i}`, name: f.name, type: 'Class', due: '2000-01-02', time: s.f, dur: Math.max(0, mm(s.t) - mm(s.f)), repeat: 'days', days: s.d, every: null, until: '',
+    id: `cls-${f.id}-${i}`, name: f.name, type: 'Class', due: f.from || '2000-01-02', time: s.f, dur: Math.max(0, mm(s.t) - mm(s.f)), repeat: 'days', days: s.d, every: null, until: f.until || '', location: s.room || '',
     markable: false, event: 'custom', eventName: 'Class', eventColor: '#7C8CF8', priority: 'none', notes: '', subs: [], links: [], files: [], cls: f.id, clsTo: s.t } })));
 
   return {
-    render, list, byId, classes, publish,
+    render, list, byId, classes, publish, put, drop: del, add: () => edit(null),
     reset() { open = null; },
     openId(id) { if (byId(id)) { open = id; render(); } },
     // Search: folders by name, type or section

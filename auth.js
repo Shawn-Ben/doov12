@@ -35,10 +35,11 @@ const MSG = {
   'permission-denied': 'Not allowed. Publish the latest firestore.rules in Firebase.',
 };
 const fbErr = e => new Error(MSG[e?.code] || e?.message || 'Something went wrong.');
+const YMD = /^\d{4}-\d{2}-\d{2}$/; // a class's first (a) and last (u) day
 const clean = p => p && ({ uid: p.uid, name: p.name, photo: p.photo || '', color: p.color || pick(p.name),
   status: STATUS[p.status] ? p.status : '', statusText: String(p.statusText || '').slice(0, 30), statusEmoji: String(p.statusEmoji || '').slice(0, 16), bday: /^\d{2}-\d{2}$/.test(p.bday || '') ? p.bday : '',
   card: /^[a-z]{1,20}$/.test(p.card || '') ? p.card : '', nick: String(p.nick || '').replace(/\s+/g, ' ').trim().slice(0, 30),
-  sched: Array.isArray(p.sched) ? p.sched.filter(c => c && Array.isArray(c.d) && /^\d\d:\d\d$/.test(c.f) && /^\d\d:\d\d$/.test(c.t)).slice(0, 20).map(c => ({ n: String(c.n || 'Class').slice(0, 40), d: c.d.filter(d => d >= 0 && d < 7), f: c.f, t: c.t })) : [] });
+  sched: Array.isArray(p.sched) ? p.sched.filter(c => c && Array.isArray(c.d) && /^\d\d:\d\d$/.test(c.f) && /^\d\d:\d\d$/.test(c.t)).slice(0, 20).map(c => ({ n: String(c.n || 'Class').slice(0, 40), d: c.d.filter(d => d >= 0 && d < 7), f: c.f, t: c.t, ...(YMD.test(c.a) ? { a: c.a } : {}), ...(YMD.test(c.u) ? { u: c.u } : {}) })) : [] });
 
 // Birthday, status and schedule are for friends only: they live in cards/{uid}, not in the public profile.
 // Until the rules with /cards are published that write is refused, and they stay in the profile as before.

@@ -71,6 +71,9 @@
   <symbol id="i-coin" viewBox="0 0 24 24"><path d="M21 18v1c0 1.1-.9 2-2 2H5a2 2 0 0 1-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9zm-9-2h10V8H12v8zm4-2.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></symbol>
   <symbol id="i-bag" viewBox="0 0 24 24"><path d="M17 6h-2V3c0-.55-.45-1-1-1h-4c-.55 0-1 .45-1 1v3H7c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2 0 .55.45 1 1 1s1-.45 1-1h6c0 .55.45 1 1 1s1-.45 1-1c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM9.5 18H8V9h1.5v9zm3.25 0h-1.5V9h1.5v9zm.75-12h-3V3.5h3V6zM16 18h-1.5V9H16v9z"/></symbol>
   <symbol id="i-apps" viewBox="0 0 24 24"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24"><path d="M5 13.2v4L12 21l7-3.8v-4L12 17l-7-3.8zM12 3 1 9l11 6 9-4.9V17h2V9L12 3z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></symbol>
   <symbol id="i-cake" viewBox="0 0 24 24"><path d="M12 6a2 2 0 0 0 2-2c0-.38-.1-.73-.29-1.03L12 0l-1.71 2.97A2 2 0 0 0 12 6zm6 3h-5V7h-2v2H6a3 3 0 0 0-3 3v1.54A1.96 1.96 0 0 0 6.34 14.9l2.14-2.13 2.14 2.13c.74.74 2.02.74 2.76 0l2.14-2.13 2.14 2.13A1.96 1.96 0 0 0 21 13.54V12a3 3 0 0 0-3-3zm-1 7.1-1.14-1.14L12 18.83l-3.86-3.87L7 16.1V21h10v-4.9z"/></symbol>
 </svg>
 
@@ -100,27 +103,16 @@
   <button class="plain rl-btn fs-btn" id="fsBtn" type="button" aria-label="Full screen" title="Full screen"><svg aria-hidden="true"><use href="#i-expand"/></svg></button>
   <button class="plain rl-btn fs-btn" data-luxb type="button"><span class="lux-i" aria-hidden="true"><svg class="lx-s"><use href="#i-sun"/></svg><svg class="lx-m"><use href="#i-moon"/></svg></span></button>
   <button class="plain rl-btn ibx-btn" id="ibxBtn" type="button" aria-label="Inbox" title="Inbox"><svg aria-hidden="true"><use href="#i-inbox"/></svg><b class="ibx-n" id="ibxN" aria-hidden="true" hidden></b></button>
-  <button class="plain rl-btn set-btn" id="setBtn" type="button" aria-label="Profile management" aria-haspopup="dialog" title="Profile management"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
+  <button class="plain rl-btn set-btn" id="setBtn" type="button" aria-label="Settings" title="Settings"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
   <button class="av-btn" id="meBtn" aria-label="Profile and settings" aria-haspopup="menu" aria-expanded="false"><span id="meAv"></span></button>
   <button class="nmin hmin" id="hdrMin" type="button" aria-label="Minimize top bar" aria-expanded="true" title="Minimize"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
 </header>
 
 <div class="menu" id="menu" role="menu" aria-label="Profile" hidden>
   <div class="menu-me"><span id="menuAv"></span><div><b id="menuName"></b><small id="syncMode"></small></div><button type="button" class="btn lux-m" data-luxb><span class="lux-i" aria-hidden="true"><svg class="lx-s"><use href="#i-sun"/></svg><svg class="lx-m"><use href="#i-moon"/></svg></span></button></div>
-  <div class="mi-top">
-    <button class="mi" data-act="prof" role="menuitem"><svg aria-hidden="true"><use href="#i-gear"/></svg>Profile management</button>
-    <button class="mi" data-act="reload" role="menuitem"><svg aria-hidden="true"><use href="#i-reload"/></svg>Check for updates</button>
-  </div>
   <p class="lbl">Status</p>
   <div class="stbox" id="stBox"></div>
-  <label class="lbl" for="preSel">Theme Preset</label>
-  <select class="f thsel" id="preSel"></select>
-  <label class="lbl" for="fontSel">Font</label>
-  <select class="f thsel" id="fontSel"><option value="">Match my style</option><option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="fancy">Fancy</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option><option value="clay">Clay</option><option value="notebook">Paper notebook</option><option value="terminal">Terminal</option><option value="magazine">Magazine</option><option value="robotic">Robotic</option><option value="futuristic">Futuristic</option><option value="neon">Neon Lights</option><option value="gothic">Gothic</option><option value="manga">Manga</option></select>
-  <button class="mi" data-act="look" role="menuitem"><svg aria-hidden="true"><use href="#i-brush"/></svg>Theme Editor</button>
-  <button class="mi" data-act="types" role="menuitem"><svg aria-hidden="true"><use href="#i-list"/></svg>Task types</button>
-  <button class="mi" data-act="full" role="menuitem" id="miFull" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
-  <button class="mi" data-act="tour" role="menuitem"><svg aria-hidden="true"><use href="#i-chat"/></svg>How to use Bukas</button>
+  <button class="mi" data-act="settings" role="menuitem"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
   <button class="mi danger" data-act="out" role="menuitem"><svg><use href="#i-out"/></svg>Sign out</button>
 </div>
 
@@ -221,10 +213,62 @@
       <div class="sps-b"><p class="hint left">Tap a friend to show or hide their tasks.</p><div class="qf" id="spFr"></div></div>
     </section>
   </div>
-  <div class="sp-foot"><button class="btn wide" id="spAddW" type="button">＋ Add sidebar tool</button><button class="btn danger wide" id="spOut"><svg><use href="#i-out"/></svg>Sign out</button></div>
+  <div class="sp-foot"><button class="btn wide" id="spAddW" type="button">＋ Add sidebar tool</button></div>
 </aside>
 
 <main>
+  <section id="settings" class="view set-v" hidden aria-labelledby="setTitle">
+    <div class="fin-card set-h"><div class="set-top"><h2 class="pf-name" id="setTitle">Settings</h2><div class="menu-me set-me"><span id="setAv"></span><div><b id="setName"></b><small id="setUser"></small><small id="setSync"></small></div></div></div>
+    <input class="f set-find" id="setFind" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" enterkeyhint="search">
+    <p class="hint left" id="setNone" hidden>No setting matches that.</p></div>
+    <div class="set-grid">
+      <div class="fin-card set-g">
+        <h3>Account</h3>
+        <button class="mi" type="button" data-act="photo" data-q="profile picture avatar"><svg aria-hidden="true"><use href="#i-photo"/></svg><span>Change photo</span></button>
+        <button class="mi" type="button" data-act="nick" data-q="nickname"><svg aria-hidden="true"><use href="#i-user"/></svg><span>Display name <small>what friends see</small></span></button>
+        <button class="mi" type="button" data-act="name" data-q="account login"><svg aria-hidden="true"><use href="#i-user"/></svg><span>Username <small>for logging in</small></span></button>
+        <button class="mi" type="button" data-act="pass"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Change password</span></button>
+        <button class="mi" type="button" data-act="rec" data-q="reset"><svg aria-hidden="true"><use href="#i-key"/></svg><span>Recovery code <small>if you forget your password</small></span></button>
+        <button class="mi" type="button" data-act="bday"><svg aria-hidden="true"><use href="#i-cake"/></svg><span>My birthday</span></button>
+      </div>
+      <div class="fin-card set-g">
+        <h3>Notifications</h3>
+        <button class="mi" type="button" data-act="push" id="miPush" aria-label="Notifications" data-q="push alerts"><svg aria-hidden="true"><use href="#i-bell"/></svg><span id="pushLbl">Notifications</span></button>
+        <button class="mi" type="button" data-act="rems" data-q="custom notification alarm"><svg aria-hidden="true"><use href="#i-clock"/></svg><span>Reminders <small>brush teeth, update partner…</small></span></button>
+      </div>
+      <div class="fin-card set-g">
+        <h3>Look</h3>
+        <button class="mi" type="button" data-act="lux" data-q="light dark night"><svg aria-hidden="true"><use href="#i-moon"/></svg><span><span id="setLux">Dark mode</span></span></button>
+        <label class="set-s" data-q="theme preset look color"><span>Theme preset</span><select class="f thsel" id="preSel"></select></label>
+        <label class="set-s" data-q="font text letters type"><span>Font</span><select class="f thsel" id="fontSel"><option value="">Match my style</option><option value="original">Original</option><option value="clean">Clean</option><option value="pixel">Pixelated</option><option value="fancy">Fancy</option><option value="brutal">Neo-brutalist</option><option value="industrial">Industrial</option><option value="clay">Clay</option><option value="notebook">Paper notebook</option><option value="terminal">Terminal</option><option value="magazine">Magazine</option><option value="robotic">Robotic</option><option value="futuristic">Futuristic</option><option value="neon">Neon Lights</option><option value="gothic">Gothic</option><option value="manga">Manga</option></select></label>
+        <button class="mi" type="button" data-act="look" data-q="wallpaper background"><svg aria-hidden="true"><use href="#i-brush"/></svg><span>Theme Editor <small>style, color, background</small></span></button>
+        <button class="mi" type="button" data-act="full" id="miFull" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-expand"/></svg><span id="fullLbl">Full screen</span></button>
+      </div>
+      <div class="fin-card set-g">
+        <h3>Pages and tools</h3>
+        <button class="mi" type="button" data-act="nav" data-q="navigation menu tabs"><svg aria-hidden="true"><use href="#i-apps"/></svg><span>Bottom bar <small>pick its buttons</small></span></button>
+        <button class="mi" type="button" data-act="tools" data-q="widgets"><svg aria-hidden="true"><use href="#i-menu"/></svg><span>Sidebar tools <small>timer, clock, filters…</small></span></button>
+        <button class="mi" type="button" data-act="types" data-q="categories labels"><svg aria-hidden="true"><use href="#i-list"/></svg><span>Task types <small>add, rename or hide</small></span></button>
+        <button class="mi" type="button" data-act="load" data-q="school schedule subjects courses"><svg aria-hidden="true"><use href="#i-cap"/></svg><span>Study load <small>add all your classes</small></span></button>
+      </div>
+      <div class="fin-card set-g">
+        <h3>Friends and data</h3>
+        <button class="mi" type="button" data-act="invite" id="miInvite" data-q="link qr code add"><svg aria-hidden="true"><use href="#i-qr"/></svg><span>Invite friends</span></button>
+        <button class="mi" type="button" data-act="export" data-q="download import ics google apple"><svg aria-hidden="true"><use href="#i-down"/></svg><span>Export &amp; backup <small>calendar feed, restore</small></span></button>
+      </div>
+      <div class="fin-card set-g">
+        <h3>Help</h3>
+        <button class="mi" type="button" data-act="tour" data-q="tutorial guide tour"><svg aria-hidden="true"><use href="#i-chat"/></svg><span>How to use Bukas</span></button>
+        <button class="mi" type="button" data-act="reload" data-q="refresh version"><svg aria-hidden="true"><use href="#i-reload"/></svg><span>Check for updates</span></button>
+      </div>
+      <div class="fin-card set-g">
+        <h3>Leave</h3>
+        <button class="mi danger" type="button" data-act="out" data-q="sign out"><svg aria-hidden="true"><use href="#i-out"/></svg><span>Log out</span></button>
+        <button class="mi danger" type="button" data-act="del" data-q="remove"><svg aria-hidden="true"><use href="#i-trash"/></svg><span>Delete account</span></button>
+      </div>
+    </div>
+  </section>
+  <section id="today" class="view td" hidden></section>
   <section id="tasks" class="view" hidden>
     <div class="side" role="tablist" aria-label="Time frame">
       <button class="range" role="tab" data-range="day">Day</button>
@@ -364,15 +408,18 @@
 </main>
 
 <nav class="bnav" role="tablist" aria-label="Sections">
-  <button class="sec" role="tab" data-sec="calendar" aria-label="Calendar" title="Calendar"><svg><use href="#i-cal"/></svg></button>
-  <button class="sec" role="tab" data-sec="tasks" aria-label="Tasks" title="Tasks"><svg><use href="#i-list"/></svg></button>
-  <button class="sec" role="tab" data-sec="portfolio" aria-label="Portfolio" title="Portfolio"><svg><use href="#i-book"/></svg></button>
-  <button class="sec" role="tab" data-sec="friends" aria-label="Friends" title="Friends"><svg><use href="#i-users"/></svg><b class="dotn" id="reqN" hidden></b></button>
-  <button class="sec" role="tab" data-sec="love" aria-label="Love" title="Love"><svg><use href="#i-hearts"/></svg><b class="dotn" id="lvN" hidden></b></button>
-  <button class="sec" role="tab" data-sec="finance" aria-label="Finance" title="Finance"><svg><use href="#i-coin"/></svg><b class="dotn" id="finN" hidden></b></button>
-  <button class="sec" role="tab" data-sec="plans" aria-label="Plans" title="Plans"><svg><use href="#i-bag"/></svg><b class="dotn" id="tpN" hidden></b></button>
-  <button class="sec" role="tab" data-sec="look" aria-label="Theme Editor" title="Theme Editor" hidden><svg><use href="#i-brush"/></svg></button>
-  <button class="nadd" id="navAdd" type="button" aria-label="All pages" title="All pages (or press and hold any button)" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-apps"/></svg><b class="dotn" id="moreN" hidden></b></button>
+  <button class="sec" role="tab" data-sec="today" aria-label="Today" title="Today"><svg><use href="#i-home"/></svg><span class="nl">Today</span></button>
+  <button class="sec" role="tab" data-sec="calendar" aria-label="Calendar" title="Calendar"><svg><use href="#i-cal"/></svg><span class="nl">Calendar</span></button>
+  <button class="sec" role="tab" data-sec="tasks" aria-label="Tasks" title="Tasks"><svg><use href="#i-list"/></svg><span class="nl">Tasks</span></button>
+  <button class="sec" role="tab" data-sec="portfolio" aria-label="Portfolio" title="Portfolio"><svg><use href="#i-book"/></svg><span class="nl">Portfolio</span></button>
+  <button class="sec" role="tab" data-sec="friends" aria-label="Friends" title="Friends"><svg><use href="#i-users"/></svg><span class="nl">Friends</span><b class="dotn" id="reqN" hidden></b></button>
+  <button class="sec" role="tab" data-sec="love" aria-label="Love" title="Love"><svg><use href="#i-hearts"/></svg><span class="nl">Love</span><b class="dotn" id="lvN" hidden></b></button>
+  <button class="sec" role="tab" data-sec="finance" aria-label="Finance" title="Finance"><svg><use href="#i-coin"/></svg><span class="nl">Finance</span><b class="dotn" id="finN" hidden></b></button>
+  <button class="sec" role="tab" data-sec="plans" aria-label="Plans" title="Plans"><svg><use href="#i-bag"/></svg><span class="nl">Plans</span><b class="dotn" id="tpN" hidden></b></button>
+  <button class="sec" role="tab" data-sec="look" aria-label="Theme Editor" title="Theme Editor" hidden><svg><use href="#i-brush"/></svg><span class="nl">Themes</span></button>
+  <button class="sec" role="tab" data-sec="settings" aria-label="Settings" title="Settings" hidden><svg><use href="#i-gear"/></svg><span class="nl">Settings</span></button>
+  <button class="plain nplus" id="addAny" type="button" aria-label="Add something" title="Add (N)" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+  <button class="sec nmore" id="navAdd" type="button" aria-label="More" title="More pages (or press and hold any button)" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-apps"/></svg><span class="nl">More</span><b class="dotn" id="moreN" hidden></b></button>
   <div class="npins" id="nPins" hidden></div>
   <button class="nmin" id="navMin" type="button" aria-label="Minimize navigation bar" aria-expanded="true" title="Minimize"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
 </nav>
@@ -388,20 +435,22 @@
   <form class="dlg-body" id="itemForm" autocomplete="off" novalidate>
     <div class="dlg-top"><h2 id="itemTitle">Add an item:</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <input class="f" name="name" placeholder="Name of item" maxlength="80" required>
-    <select class="f" name="type" required aria-label="Type of task"></select>
-    <div class="cbox" id="custBox" hidden>
-      <input class="f" name="typeC" placeholder="Custom type name" maxlength="24">
-      <div class="pal" id="tyPal" role="radiogroup" aria-label="Color"></div>
-      <button type="button" class="btn sm danger" id="tyForget" hidden>Remove from my types</button>
-    </div>
     <div class="row">
-      <input class="f" name="due" type="text" placeholder="Deadline (optional)">
+      <input class="f" name="due" type="text" placeholder="Date (optional)">
       <div class="tpair">
         <input class="f tm" name="time" type="text" placeholder="Time (optional)" aria-label="Start time">
         <input class="f tm" name="end" type="text" placeholder="End time" aria-label="End time" disabled>
       </div>
     </div>
     <p class="hint" id="endHint" hidden></p>
+    <button type="button" class="more-t" id="moreT" aria-expanded="false" aria-controls="moreBox"><span>More options</span><small id="moreSum"></small><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+    <div class="more-b" id="moreBox" hidden>
+    <select class="f" name="type" aria-label="Type of task"></select>
+    <div class="cbox" id="custBox" hidden>
+      <input class="f" name="typeC" placeholder="Custom type name" maxlength="24">
+      <div class="pal" id="tyPal" role="radiogroup" aria-label="Color"></div>
+      <button type="button" class="btn sm danger" id="tyForget" hidden>Remove from my types</button>
+    </div>
     <div class="row">
       <select class="f" name="repeat" aria-label="Repeat">
         <option value="never">Repeat: Never</option><option value="daily">Repeat: Daily</option><option value="weekly">Repeat: Weekly</option>
@@ -412,14 +461,12 @@
     <div class="chips days" id="dayPick" role="group" aria-label="Repeat on" hidden></div>
     <div class="mcal" id="mcal" hidden></div>
     <input type="hidden" name="until">
-    <p class="hint" id="repHint" hidden>Repeats need a deadline.</p>
+    <p class="hint" id="repHint" hidden>Repeats need a date.</p>
     <select class="f" name="priority" aria-label="Priority">
       <option value="">Priority: Auto (by deadline)</option><option value="high">Priority: High</option>
       <option value="incoming">Priority: Incoming</option><option value="none">Priority: None</option>
     </select>
     <label class="chk" id="escRow" hidden><input type="checkbox" name="escalate"><span>Turn into High priority when 1 day is left before the deadline</span></label>
-    <button type="button" class="more-t" id="moreT" aria-expanded="false" aria-controls="moreBox"><span>More options</span><small id="moreN"></small><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-    <div class="more-b" id="moreBox" hidden>
       <select class="f" name="folder" id="fFolder" aria-label="Folder"><option value="">Folder: None</option></select>
       <select class="f" name="fsec" id="fSec" aria-label="Section in the folder" hidden></select>
       <input class="f" name="location" placeholder="Location" maxlength="80">
@@ -525,10 +572,54 @@
   </div>
 </dialog>
 
-<!-- All pages (the bottom bar's grid button, or press and hold any bar button) -->
+<!-- Add anything (the + in the bottom bar) -->
+<dialog class="dlg small2" id="adDlg" aria-labelledby="adT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="adT">Add</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <form class="qa ad-qa" id="adQa" autocomplete="off" novalidate>
+      <input class="f" name="q" placeholder="math quiz fri 3pm" maxlength="120" aria-label="Quick add a task" enterkeyhint="done">
+      <button class="btn sm" type="submit">Add</button>
+    </form>
+    <p class="qa-prev" id="adPrev" hidden></p>
+    <div class="ad-grid" id="adGrid"></div>
+  </div>
+</dialog>
+<!-- Study load (studyload.js): picture or typed → check → calendar and folders -->
+<dialog class="dlg mid" id="slDlg" aria-labelledby="slT">
+  <form class="dlg-body" id="slForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><div><h2 id="slT">Study load</h2><p class="sub" id="slSub"></p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="sl-step" data-step="pick">
+      <button type="button" class="plain sl-drop" id="slPick" hidden><svg aria-hidden="true"><use href="#i-photo"/></svg><b>Upload a picture</b><small>A screenshot or a clear photo</small></button>
+      <input type="file" id="slIn" accept="image/*" hidden>
+      <p class="hint left" id="slNote" hidden>Crop out your name and student number first. Google Gemini reads the picture and may use it to improve Google's products. Bukas doesn't keep it.</p>
+      <p class="hint left" id="slOff" hidden>Reading pictures isn't turned on yet, so type your classes in for now.</p>
+      <button type="button" class="btn wide" id="slType">Type it in instead</button>
+    </div>
+    <div class="sl-step sl-wait" data-step="read" hidden role="status"><i class="sl-spin" aria-hidden="true"></i><p>Finding your courses, times and professors…</p><button type="button" class="btn sm" id="slStop">Cancel</button></div>
+    <div class="sl-step" data-step="list" hidden>
+      <div class="sl-list" id="slList"></div>
+      <button type="button" class="btn sm" id="slAdd">＋ Add a course</button>
+      <div class="dlg-actions"><button type="button" class="btn" id="slOver">Start over</button><button type="button" class="btn ok" id="slNext">Looks right</button></div>
+    </div>
+    <div class="sl-step" data-step="save" hidden>
+      <div class="sl-box">
+        <button type="button" class="tog fd-tog" role="switch" id="slCal" aria-checked="true"><i aria-hidden="true"></i><span>Add these classes to my calendar?</span></button>
+        <p class="hint left" id="slCalT"></p>
+        <div id="slDates"><div class="sl-r"><label class="sl-d"><span>First day</span><input class="f" type="date" id="slFrom"></label><label class="sl-d"><span>Last day of classes</span><input class="f" type="date" id="slUntil"></label></div><p class="hint left" id="slEnd"></p></div>
+      </div>
+      <div class="sl-box">
+        <button type="button" class="tog fd-tog" role="switch" id="slFd" aria-checked="true"><i aria-hidden="true"></i><span>Make a Portfolio folder for each course?</span></button>
+        <p class="hint left" id="slFdT"></p>
+      </div>
+      <div class="dlg-actions"><button type="button" class="btn" id="slBack">Back</button><button type="submit" class="btn ok" id="slGo">Add</button></div>
+    </div>
+    <p class="err" id="slErr" role="alert"></p>
+  </form>
+</dialog>
+<!-- More: every page (the bar's More button, or press and hold any bar button) -->
 <dialog class="dlg small2" id="pgDlg" aria-labelledby="pgT">
   <div class="dlg-body">
-    <div class="dlg-top"><div><h2 id="pgT">All pages</h2><p class="sub">Open any page, even ones that aren't on the bottom bar.</p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="dlg-top"><div><h2 id="pgT">More</h2><p class="sub">Every page and shortcut.</p></div><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <div class="pg-grid" id="pgGrid"></div>
     <h3 class="nv-h">Shortcuts</h3>
     <div class="pg-grid sm" id="pgShort"></div>
@@ -759,9 +850,12 @@
     <input class="f" id="fdName" placeholder="Folder name (e.g. DSA, Thesis, Capstone)" maxlength="40" aria-label="Folder name">
     <div class="row"><select class="f" id="fdType" aria-label="Type of folder"></select><input class="f" id="fdTypeC" placeholder="Custom type (e.g. Org, Club)" maxlength="20" aria-label="Custom type" hidden></div>
     <div class="fd-sched" id="fdSched" hidden>
+      <div class="sl-r"><input class="f" id="fdCode" placeholder="Course code" aria-label="Course code" maxlength="20"><input class="f" id="fdUnits" placeholder="Units" aria-label="Units" maxlength="5" inputmode="decimal"></div>
+      <input class="f" id="fdTeach" placeholder="Professor (optional)" aria-label="Professor" maxlength="60">
       <p class="lbl">Class schedule</p>
       <div id="fdSlots"></div>
       <button type="button" class="btn sm" id="fdSlotAdd">＋ Add class time</button>
+      <label class="sl-d"><span>Last day of classes (optional)</span><input class="f" type="date" id="fdUntil"></label>
       <button type="button" class="tog fd-tog" role="switch" id="fdProf" aria-checked="false"><i aria-hidden="true"></i><span>Show my current / next class on my profile card</span></button>
       <button type="button" class="tog fd-tog" role="switch" id="fdCal" aria-checked="false"><i aria-hidden="true"></i><span>Show class times on my calendar</span></button>
     </div>
@@ -1022,32 +1116,6 @@
   </div>
 </dialog>
 
-<dialog class="dlg mid" id="setDlg" aria-labelledby="setTitle">
-  <div class="dlg-body set-body">
-    <div class="dlg-top"><h2 id="setTitle">Profile Management</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
-    <div class="menu-me set-me"><span id="setAv"></span><div><b id="setName"></b><small id="setUser"></small><small id="setSync"></small></div></div>
-    <p class="lbl">Profile</p>
-    <div class="set-list">
-      <button class="mi" type="button" data-act="photo"><svg aria-hidden="true"><use href="#i-photo"/></svg>Change photo</button>
-      <button class="mi" type="button" data-act="name"><svg aria-hidden="true"><use href="#i-user"/></svg><span>Change account username <small>(for login)</small></span></button>
-      <button class="mi" type="button" data-act="nick"><svg aria-hidden="true"><use href="#i-user"/></svg><span>Change display name <small>(for social)</small></span></button>
-      <button class="mi" type="button" data-act="pass"><svg aria-hidden="true"><use href="#i-lock"/></svg>Change password</button>
-      <button class="mi" type="button" data-act="bday"><svg aria-hidden="true"><use href="#i-cake"/></svg>My birthday</button>
-    </div>
-    <p class="lbl">App</p>
-    <div class="set-list">
-      <button class="mi" type="button" data-act="push" id="miPush" aria-label="Notifications"><svg aria-hidden="true"><use href="#i-bell"/></svg><span id="pushLbl">Notifications</span></button>
-      <button class="mi" type="button" data-act="rems"><svg aria-hidden="true"><use href="#i-clock"/></svg><span>Reminders <small>(brush teeth, update partner…)</small></span></button>
-      <button class="mi" type="button" data-act="invite" id="miInvite"><svg aria-hidden="true"><use href="#i-qr"/></svg>Invite friends</button>
-      <button class="mi" type="button" data-act="export"><svg aria-hidden="true"><use href="#i-down"/></svg>Export &amp; backup</button>
-      <button class="mi" type="button" data-act="rec"><svg aria-hidden="true"><use href="#i-key"/></svg>Recovery code</button>
-    </div>
-    <div class="set-list">
-      <button class="mi danger" type="button" data-act="out"><svg aria-hidden="true"><use href="#i-out"/></svg>Log out</button>
-      <button class="mi danger" type="button" data-act="del"><svg aria-hidden="true"><use href="#i-trash"/></svg>Delete account</button>
-    </div>
-  </div>
-</dialog>
 
 <dialog class="dlg small2" id="delDlg" aria-labelledby="delT">
   <form class="dlg-body" id="delForm" novalidate>
@@ -1205,7 +1273,7 @@
 <dialog class="dlg small2" id="fgDlg">
   <form class="dlg-body" id="fgForm" novalidate>
     <div class="dlg-top"><h2>Forgot password</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
-    <p class="hint left">Use the recovery code you saved when you signed up (or made in your profile menu).</p>
+    <p class="hint left">Use the recovery code you saved when you signed up (or made in Settings).</p>
     <input class="f" name="user" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
     <input class="f" name="code" placeholder="Recovery code (XXXX-XXXX-XXXX-XXXX)" maxlength="24" autocapitalize="characters" spellcheck="false" autocomplete="one-time-code">
     <input class="f" name="next" type="password" placeholder="New password (6+ characters)" autocomplete="new-password">

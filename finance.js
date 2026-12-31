@@ -121,7 +121,7 @@ export function initFinance(api) {
     ['👥', 'Bring your barkada', 'Invite friends from Bukas, or share the 6-letter group code. The goal splits evenly.'],
     ['📅', 'Pay on schedule', 'Payment days show on your calendar, and Bukas reminds you the day before.']];
   function fundsHtml() {
-    if (!social.on) return `<div class="fin-card fin-empty"><p class="fin-big">🐷</p><h3>Sinking funds need sync</h3><p>So everyone in a fund sees the same numbers. Turn on sync in Profile Management. The Budget tab works on this device without it.</p></div>`;
+    if (!social.on) return `<div class="fin-card fin-empty"><p class="fin-big">🐷</p><h3>Sinking funds need sync</h3><p>So everyone in a fund sees the same numbers. Turn on sync in Settings. The Budget tab works on this device without it.</p></div>`;
     if (!social.s?.fundsReady) return '<p class="fin-load" role="status">Loading your funds…</p>';
     const inv = invites().map(f => {
       const by = Object.entries(f.roles || {}).find(([, r]) => r === 'Owner')?.[0];
@@ -925,6 +925,7 @@ export function initFinance(api) {
     money: { all: moneyAll, put: putMoney, del: delMoney, cur: myCur },
     localBills: { all: localBills, save: saveLocal }, // device-only bills, for backups
     reset() { open = null; bopen = null; },
+    addEntry() { bm = 0; openEnt(null, 'out'); }, // the + menu
     // a fund id, or 'b:' + a bill id
     // Search: funds and bills by name (and a bill's kind, "subscription")
     find(w, all) {

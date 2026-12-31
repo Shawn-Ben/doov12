@@ -1,10 +1,10 @@
 // First-run tour: 3 short cards (quick add, calendar, friends) shown once to a new user with no tasks.
-// Replay any time from the profile menu ("How to use Bukas").
+// Replay any time from Settings ("How to use Bukas").
 const STEPS = [
-  { sec: 'tasks', i: '✍️', h: 'Add tasks fast',
-    p: 'Type it the way you\'d say it: <b>math quiz fri 3pm</b>, <b>laundry bukas</b> or <b>gym every mon and wed</b>. Bukas fills in the date, time and type. Tap <b>+</b> for every option.' },
+  { sec: 'today', i: '✍️', h: 'Tap + to add anything',
+    p: 'Type it the way you\'d say it: <b>math quiz fri 3pm</b>, <b>laundry bukas</b> or <b>gym every mon and wed</b>. The same <b>+</b> adds your study load, expenses, reminders and trips.' },
   { sec: 'calendar', i: '📅', h: 'See your whole month',
-    p: 'The bottom bar switches between <b>Calendar</b>, <b>Tasks</b> and <b>Friends</b>. Swipe a task card right to mark it done. Tap the little arrow on top of the bar to shrink it when you want more room.' },
+    p: '<b>Today</b> shows what\'s next, <b>Calendar</b> the whole month, and <b>More</b> has every other page. In Tasks, swipe a card right to mark it done. Tap the little arrow on top of the bar to shrink it when you want more room.' },
   { sec: 'friends', i: '🤝', h: 'Do it with friends',
     p: 'Add friends to see each other\'s tasks, make <b>Set tasks</b> you finish together, send nudges and count your days together.' },
 ];
@@ -29,8 +29,7 @@ export function initTour({ setSec, hasTasks, uid }) {
   };
   const done = () => {
     try { localStorage.setItem(key(), '1'); } catch {}
-    d.close(); setSec('tasks');
-    if (matchMedia('(pointer: fine)').matches) document.querySelector('#qaForm [name=q]')?.focus();
+    d.close(); setSec('today');
   };
   d.addEventListener('click', e => {
     const b = e.target.closest('[data-t]'); if (!b) return;

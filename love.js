@@ -476,5 +476,8 @@ export function initLove(api) {
   // The day we got together, for monthsary and anniversary notices
   const since = () => { const p = active(), s = meta()?.since; return p && s ? { other: partner(p), since: s } : null; };
 
-  return { render, since, home() { openK = ''; editing = false; homeY = 0; booth.home(); }, stop() { unsub?.(); unsub = null; pairOn = ''; items = []; openK = ''; editing = false; last = ''; } };
+  // The + menu: this month's photobooth
+  const addPhoto = () => { if (!active()) return; openK = 'booth'; render(); scrollTo(0, 0); booth.now(); };
+
+  return { render, since, paired: () => social.on && !!active(), addPhoto, home() { openK = ''; editing = false; homeY = 0; booth.home(); }, stop() { unsub?.(); unsub = null; pairOn = ''; items = []; openK = ''; editing = false; last = ''; } };
 }

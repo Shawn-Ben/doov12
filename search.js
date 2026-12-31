@@ -22,7 +22,7 @@ export function initSearch(api, { pages, trips, fin, folders }) {
     // pages: the name counts most; a short query ("a") only matches the start of a word in the name, not the description
     const short = w.join('').length < 3, start = (s, x) => low(s).split(/\s+/).some(y => y.startsWith(x));
     for (const p of pages()) {
-      const r = w.every(x => start(p.t, x)) ? 0 : !short && all(w, p.t) ? 1 : !short && all(w, p.t, p.sub) ? 2 : -1;
+      const r = w.every(x => start(p.t, x)) ? 0 : !short && all(w, p.t) ? 1 : !short && all(w, p.t, p.sub, p.words || '') ? 2 : -1;
       if (r >= 0) out.pages.push({ ...p, rank: r });
     }
     out.pages.sort((a, b) => a.rank - b.rank);

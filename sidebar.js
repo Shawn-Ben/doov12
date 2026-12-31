@@ -28,7 +28,6 @@ export function initSidebar(api) {
   $('#tChip').onclick = open;
   $('#spClose').onclick = close;
   scrim.onclick = close;
-  $('#spOut').onclick = () => api.signOut();
   swipeClose();
   function swipeClose() {
     let x0 = null;
@@ -37,13 +36,14 @@ export function initSidebar(api) {
   }
 
   // Section order (drag & drop)
-  // One-time new default for everyone: Search everything on top, then Pages, Friends, Focus timer, Clock (the rest stay off until added)
-  const SP_DEF = ['search', 'pages', 'friends', 'timer', 'clock'];
+  // A few tools to start with; the rest stay off until added. Every page is under More in the bottom bar, so Pages is off too
+  const SP_DEF = ['search', 'friends', 'timer', 'clock'], SP_OLD = ['search', 'pages', 'friends', 'timer', 'clock'];
   if (!load('doo.spw.v2', false)) {
     keep('doo.spw', SP_DEF);
     keep('doo.spo', [...SP_DEF, ...$$('.sp-body > .sps').map(x => x.dataset.s).filter(k => !SP_DEF.includes(k))]);
-    keep('doo.spw.v2', true); keep('doo.spw.ck', true); keep('doo.spw.pg', true); keep('doo.spw.fn', true); // the older "new widget" nudges are done
+    keep('doo.spw.v2', true); keep('doo.spw.v3', true); keep('doo.spw.ck', true); keep('doo.spw.pg', true); keep('doo.spw.fn', true); // the older "new widget" nudges are done
   }
+  if (!load('doo.spw.v3', false)) { if (String(load('doo.spw', [])) === String(SP_OLD)) keep('doo.spw', SP_DEF); keep('doo.spw.v3', true); } // lighter, unless you picked your own tools
   const body = $('.sp-body'), order = load('doo.spo', []);
   order.forEach(k => { const s = body.querySelector(`.sps[data-s="${k}"]`); if (s) body.appendChild(s); });
   // Sections added after the order was saved go back under Upcoming deadlines

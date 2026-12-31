@@ -28,6 +28,9 @@ import { pic } from './pic.js';
 import { initLook } from './look.js';
 import { initUpdate } from './update.js';
 import { initCrop } from './crop.js';
+import { initToday } from './today.js';
+import { initStudyLoad } from './studyload.js';
+import { parseQuick } from './quick.js';
 
 // Constants
 const PLURAL = { Activity: 'activities', Homework: 'homework', Quiz: 'quizzes', Study: 'study sessions', Defence: 'defences', Personal: 'personal tasks' };
@@ -38,15 +41,17 @@ const RELS = ['Friend', 'Sibling', 'Parent', 'Boyfriend', 'Girlfriend', 'Relativ
 const NUDGES = ['Did you finish it? 👀', 'You got this! 💪', "Let's study together 📚", "Don't forget the deadline ⏰", 'Good luck! 🍀'];
 const QUIET = ['dnd', 'sleeping']; // statuses that hold nudges and pop-ups
 const PAGE = 12, DPAGE = 6, FPAGE = 8, MAXF = 7, ARCH_DAYS = 7;
-let folders = null, love = null, fin = null, trips = null, ibx = null, srch = null, rems = null; // Portfolio, Love, Finance, Plans and Inbox pages, and the Reminders window (set up after the api exists)
+let folders = null, love = null, fin = null, trips = null, ibx = null, srch = null, rems = null, day = null; // Portfolio, Love, Finance, Plans, Inbox and Today pages, and the Reminders window (set up after the api exists)
 const F0 = { types: [], pri: [], from: '', to: '', state: 'all', src: [] };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 // State
 const ui = load('doo.ui', {});
+// Opening Bukas starts on Today; a reload (an update, the reload button) stays on the page you were on
+let opened = false; try { opened = !!sessionStorage.getItem('bukas.open'); sessionStorage.setItem('bukas.open', '1'); } catch {}
 const S = {
-  sec: ['calendar', 'friends', 'portfolio', 'love', 'plans', 'look'].includes(ui.sec) ? ui.sec : 'tasks', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
+  sec: opened && ['tasks', 'calendar', 'friends', 'portfolio', 'love', 'plans', 'look', 'settings'].includes(ui.sec) ? ui.sec : 'today', range: ['day', 'week', 'month', 'year'].includes(ui.range) ? ui.range : 'week',
   sort: ui.sort === 'asc' ? 'asc' : 'desc', tview: !!ui.tview, wk: 0, dd: T.today,
   nmin: !!ui.nmin, hmin: !!ui.hmin, ctg: !!ui.ctg, cview: ['week', 'year'].includes(ui.cview) ? ui.cview : 'month', cw: weekOf(T.today)[0],
   y: T.today.getFullYear(), m: T.today.getMonth(), yy: T.today.getFullYear(), cy: T.today.getFullYear(), cm: T.today.getMonth(),
@@ -202,10 +207,12 @@ const waitFor = (fn, ms = 4000) => new Promise(res => { const t0 = Date.now(); (
 // Sections & ranges
 function setSec(sec) {
   S.sec = sec; saveUI();
-  $$('.sec').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === sec));
-  for (const s of ['tasks', 'calendar', 'friends', 'portfolio', 'love', 'finance', 'plans', 'inbox', 'look']) $('#' + s).hidden = sec !== s;
+  $$('.sec[data-sec]').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === sec));
+  for (const s of ['today', 'settings', 'tasks', 'calendar', 'friends', 'portfolio', 'love', 'finance', 'plans', 'inbox', 'look']) $('#' + s).hidden = sec !== s;
   $('#ibxBtn').setAttribute('aria-current', sec === 'inbox' ? 'page' : 'false');
+  $('#setBtn').setAttribute('aria-current', sec === 'settings' ? 'page' : 'false');
   if (sec !== 'look') preMode = false;
+  if (sec === 'settings') { $('#setFind').value = ''; findSet(); renderSet(); drawPresets(); updPushLbl(); }
   if (sec !== 'portfolio') folders?.reset();
   if (sec !== 'finance') fin?.reset();
   love?.home(); // back to its widgets
@@ -272,7 +279,7 @@ function render() {
   const on = fOn();
   $('#fDot').hidden = !on; $('#fBar').hidden = !on; $('#fBarC').hidden = !on;
   if (S.sec === 'tasks') renderTasks(); else if (S.sec === 'calendar') renderCal(); else if (S.sec === 'friends') renderFriends();
-  else if (S.sec === 'portfolio') folders?.render(); else if (S.sec === 'finance') fin?.render(); else if (S.sec === 'plans') trips?.render(); else if (S.sec === 'look') drawLook(); else if (S.sec !== 'inbox') love?.render();
+  else if (S.sec === 'portfolio') folders?.render(); else if (S.sec === 'finance') fin?.render(); else if (S.sec === 'plans') trips?.render(); else if (S.sec === 'look') drawLook(); else if (S.sec === 'today') day?.render(); else if (S.sec === 'love') love?.render();
   ibx?.render(); // the Inbox page, or just its badge in the top bar
   drawPages(); // the sidebar's own parts (with the Finance and Plans boxes) are drawn by sb.render() only while it's open
   if (S.sec !== 'love') love?.render(); // keeps the partner's page listener in step even when the page is closed
@@ -485,7 +492,7 @@ function dcard({ o, d, done }) {
   if (o.src === 'trp') return trips.dcard(o); // a trip or one of its plans: read only here
   if (o.src === 'cls') { // a class time from a Course folder: read only
     const f = folders.byId(o.fd);
-    return `<article class="dcard cls"><h3>📚 ${esc(o.t.name)}</h3>${folders.badge({ folder: o.fd })}<p>Class: ${fmtTime(o.t.time)} – ${fmtTime(o.t.clsTo)}</p>`
+    return `<article class="dcard cls"><h3>📚 ${esc(o.t.name)}</h3>${folders.badge({ folder: o.fd })}<p>Class: ${fmtTime(o.t.time)} – ${fmtTime(o.t.clsTo)}${o.t.location ? ' · ' + esc(o.t.location) : ''}</p>${f?.teacher ? `<p>Professor: ${esc(f.teacher)}</p>` : ''}`
       + `<p class="ev-note">From your ${esc(f?.type || 'Course')} folder · change it in Portfolio</p><button class="btn sm" data-fopen="${esc(o.fd)}">Open folder</button></article>`;
   }
   const t = o.t, k = keyOf(o), occ = d ? ymd(d) : '', mine = o.src !== 'fr', me = S.user?.uid;
@@ -635,7 +642,7 @@ $('#dayPick').innerHTML = DOW.map((d, i) => `<button type="button" class="chip" 
 function typeOptions(extra, cur = '') {
   const saved = [...store.types]; if (extra && !saved.some(c => low(c.name) === low(extra.name))) saved.push(extra);
   const hid = new Set(store.prefs.hideTypes || []), on = (name, v) => !hid.has(name) || v === cur;
-  F.type.innerHTML = '<option value="" disabled hidden>Type of task</option>'
+  F.type.innerHTML = '<option value="">Type: Auto (from the name)</option>'
     + TYPES.filter(x => on(x, x)).map(x => `<option>${x}</option>`).join('')
     + (on('Birthday', '__b') ? '<option value="__b">Birthday</option>' : '') + (on('Holiday', '__h') ? '<option value="__h">Holiday</option>' : '')
     + saved.map(c => `<option value="c:${esc(c.name)}">${esc(c.name)}</option>`).join('') + '<option value="__c">Custom…</option>';
@@ -825,14 +832,15 @@ function openForm(o = null, date = '', opts = {}) {
   $$('.f', form).forEach(el => el.classList.remove('bad'));
   syncType(); syncRepeat();
   // Extra fields stay folded unless something in them is already filled in (or a share/folder was preset)
-  setMore(moreCount() > 0 && !!(t || opts.share?.length || opts.preset?.folder));
+  setMore((moreCount() > 0 && !!(t || opts.share?.length || opts.preset?.folder)) || F.repeat.value !== 'never' || F.type.value === '__c');
   show(itemDlg);
 }
-// "More options": location, folder, sharing, subtasks, notes, links, files
+// The form asks for a name, date and time. "More options": type, repeat, priority, folder, location, sharing, subtasks, notes, links, files
 const moreCount = () => [F.folder.value, F.location.value.trim(), !F.markable.checked, shareSel.size, subEd.length, F.notes.value.trim(), F.links.value.trim(), fileEd.keep.length + fileEd.add.length].filter(Boolean).length;
 function setMore(open) {
   $('#moreBox').hidden = !open; $('#moreT').setAttribute('aria-expanded', String(open));
-  const n = moreCount(); $('#moreN').textContent = !open && n ? `${n} filled` : '';
+  const n = moreCount(), ty = F.type.value; // what's folded away, in a few words
+  $('#moreSum').textContent = open ? '' : [ty ? F.type.selectedOptions[0]?.textContent : '', F.repeat.value !== 'never' && F.repeat.selectedOptions[0].textContent.replace('Repeat: ', ''), F.priority.value && F.priority.selectedOptions[0].textContent.replace('Priority: ', '') + ' priority', n && `${n} filled`].filter(Boolean).join(' · ') || 'type, repeat, folder, notes…';
 }
 $('#moreT').onclick = () => setMore($('#moreBox').hidden);
 // Sections of the picked folder
@@ -870,22 +878,26 @@ async function moveFiles(from, to, files, cat) {
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
-  const ty = F.type.value, r = F.repeat.value, picked = r === 'dates' ? mc.dates() : [];
+  let ty = F.type.value;
+  if (!ty) { // Auto: "math quiz" is a Quiz, "Ana's birthday" a Birthday, anything else an Activity
+    ty = parseQuick(F.name.value, T.today).type || 'Activity';
+    if (ty === 'Birthday' || ty === 'Holiday') { if (ty === 'Birthday' && F.repeat.value === 'never' && ISO.test(F.due.value)) F.repeat.value = 'yearly'; F.markable.checked = false; ty = ty === 'Birthday' ? '__b' : '__h'; }
+  }
+  const r = F.repeat.value, picked = r === 'dates' ? mc.dates() : [];
   // Pick dates: the deadline is the first picked day and the last one ends the repeats
   const d = r === 'dates' ? mc.first() : /^\d{4}-\d{2}-\d{2}$/.test(F.due.value) ? F.due.value : '';
   const until = r === 'dates' ? mc.last() : r !== 'never' && /^\d{4}-\d{2}-\d{2}$/.test(F.until.value) ? F.until.value : '';
   const bad = [];
   if (!F.name.value.trim()) bad.push(F.name);
-  if (!ty) bad.push(F.type);
   if (ty === '__c' && !F.typeC.value.trim()) bad.push(F.typeC);
   if (r === 'dates' && !d) { bad.push($('#mcal')); $('#repHint').textContent = 'Pick at least one day on the calendar.'; $('#repHint').hidden = false; }
-  else if (r !== 'never' && !d) { bad.push(F.due); $('#repHint').textContent = 'Repeats need a deadline.'; $('#repHint').hidden = false; }
+  else if (r !== 'never' && !d) { bad.push(F.due); $('#repHint').textContent = 'Repeats need a date.'; $('#repHint').hidden = false; }
   if (until && d && until < d) bad.push($('#mcal'));
   const tm = HM.test(F.time.value) ? F.time.value : '', en = tm && HM.test(F.end.value) ? F.end.value : '';
   if (en && en === tm) { bad.push(F.end); $('#endHint').textContent = 'The end time must be different from the start time.'; $('#endHint').hidden = false; }
   $$('.f', form).forEach(el => el.classList.toggle('bad', bad.includes(el)));
   $('#mcal').classList.toggle('bad', bad.includes($('#mcal')));
-  if (bad.length) { const b = bad[0]; return b.id === 'mcal' ? (b.querySelector('.mc-d[tabindex="0"]') || b).focus() : b.focus(); }
+  if (bad.length) { const b = bad[0]; if (b !== F.name) setMore(true); return b.id === 'mcal' ? (b.querySelector('.mc-d[tabindex="0"]') || b).focus() : b.focus(); }
   // An end before the start: run past midnight, or did they mean the times the other way round?
   let dur = en && en !== tm ? durFrom(tm, en) : 0;
   if (en && en < tm) {
@@ -1448,37 +1460,40 @@ $('#rlBtn').onclick = async () => {
   location.reload();
 };
 
-// Bottom bar: pick which buttons it holds and their order (the + button). Pages first; shortcuts open things directly.
+// Bottom bar: Today, Calendar, +, Tasks and More to start with. Which buttons it holds and their order can be changed (More → Customize). Pages first; shortcuts open things directly.
 const NAVS = {
-  calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'], finance: ['Finance', 'i-coin'], plans: ['Plans', 'i-bag'], look: ['Theme Editor', 'i-brush'],
-  add: ['New task', 'i-plus', () => openForm()], timer: ['Focus timer', 'i-clock', () => $('#tmFsGo').click()],
+  today: ['Today', 'i-home'], calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'], finance: ['Finance', 'i-coin'], plans: ['Plans', 'i-bag'], look: ['Theme Editor', 'i-brush'], settings: ['Settings', 'i-gear'],
+  timer: ['Focus timer', 'i-clock', () => $('#tmFsGo').click()],
   search: ['Search', 'i-search', () => srch.open()], side: ['Sidebar', 'i-menu', () => $('#logoBtn').click()],
 };
-const NAV_DEF = ['calendar', 'tasks', 'portfolio', 'friends'];
+const NAV_DEF = ['today', 'calendar', 'tasks'];
 const PHONE_Q = '(max-width: 700px), (max-height: 500px)'; // a phone held sideways is wide but short: it still gets the phone's 4-button bar
 const navMax = () => (matchMedia(PHONE_Q).matches ? 4 : 7);
 let navSel = load('doo.nav', null), navPend = '';
+if (!load('doo.nav.v2', false)) { if (navSel) keep('doo.nav.old', navSel); navSel = null; keep('doo.nav', NAV_DEF); keep('doo.nav.v2', true); } // the simpler bar starts out the same for everyone, once
 if (!Array.isArray(navSel) || !navSel.length) navSel = NAV_DEF;
 navSel = navSel.filter(k => NAVS[k]);
+if (!navSel.length) navSel = NAV_DEF;
 function drawNav() {
-  const on = navSel.slice(0, navMax());
-  for (const b of $$('.bnav .sec[data-sec]')) { const i = on.indexOf(b.dataset.sec); b.hidden = i < 0; b.style.order = i; }
+  const on = navSel.slice(0, navMax()), half = Math.ceil(on.length / 2);
+  $('#addAny').style.order = half * 2 - 1; // the + sits in the middle
+  for (const b of $$('.bnav .sec[data-sec]')) { const i = on.indexOf(b.dataset.sec); b.hidden = i < 0; b.style.order = i * 2; }
   $$('.bnav .nqa').forEach(b => b.remove());
   on.forEach((k, i) => {
     if (!NAVS[k][2]) return;
-    bnav.insertAdjacentHTML('beforeend', `<button class="sec nqa" type="button" data-qa="${k}" aria-label="${NAVS[k][0]}" title="${NAVS[k][0]}" style="order:${i}"><svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg></button>`);
+    bnav.insertAdjacentHTML('beforeend', `<button class="sec nqa" type="button" data-qa="${k}" aria-label="${NAVS[k][0]}" title="${NAVS[k][0]}" style="order:${i * 2}"><svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg><span class="nl">${NAVS[k][0].replace('Focus timer', 'Timer')}</span></button>`);
   });
   $('#navAdd').style.order = 50; bnav.classList.toggle('many', on.length > 5);
-  // a dot on the grid button when a page that isn't on the bar has something waiting (an invite, a request)
+  // a dot on More when a page that isn't on the bar has something waiting (an invite, a request)
   const off = Object.keys(PAGE_DOT).filter(k => !on.includes(k) && pageDot(k));
   $('#moreN').hidden = !off.length;
-  $('#navAdd').setAttribute('aria-label', off.length ? `All pages (${off.map(k => NAVS[k][0]).join(', ')} ${off.length === 1 ? 'has' : 'have'} something new)` : 'All pages');
+  $('#navAdd').setAttribute('aria-label', off.length ? `More (${off.map(k => NAVS[k][0]).join(', ')} ${off.length === 1 ? 'has' : 'have'} something new)` : 'More');
 }
 bnav.addEventListener('click', e => { const b = e.target.closest('[data-qa]'); if (b) NAVS[b.dataset.qa][2](); });
 const saveNav = () => { keep('doo.nav', navSel); drawNav(); drawNavDlg(); };
 function drawNavDlg() {
   const max = navMax(), n = navSel.length, full = n >= max;
-  $('#navSub').textContent = `Up to ${max} buttons on ${max === 4 ? 'phones' : 'computers'}. Pages that aren't on the bar are always in the grid button's All pages list.`;
+  $('#navSub').textContent = `Up to ${max} buttons on ${max === 4 ? 'phones' : 'computers'}. The rest are always under More.`;
   const icon = k => `<svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg>`;
   $('#navList').innerHTML = navSel.map((k, i) => `<div class="nv-row${i >= max ? ' off' : ''}${navPend ? ' pick' : ''}" data-k="${k}">`
     + (navPend ? `<button type="button" class="plain nv-swap" data-swap="${k}">${icon(k)}<span>${NAVS[k][0]}</span><small>Replace</small></button>`
@@ -1493,22 +1508,21 @@ function drawNavDlg() {
   $('#navHint').hidden = !navPend && !full;
   $('#navHint').textContent = navPend ? `Tap a button above to replace it with ${NAVS[navPend][0]}.` : `The bar is full (${max}). Pick a button below, then choose which one it replaces.`;
 }
-// All pages: every page and shortcut, one tap away (the grid button at the end of the bar, a long press on any
+// More: every page and shortcut, one tap away (the button at the end of the bar, a long press on any
 // bar button, a right click on the bar, or the Pages widget in the sidebar)
 const PAGE_DOT = { friends: '#reqN', love: '#lvN', finance: '#finN', plans: '#tpN' };
 const pageDot = k => { const b = PAGE_DOT[k] && $(PAGE_DOT[k]); return b && !b.hidden ? +b.textContent || 1 : 0; };
-const PAGE_D = { calendar: 'Your month at a glance', tasks: 'Everything to do', portfolio: 'Folders, courses, files', friends: 'Friends and Set tasks', love: 'Your page as a couple', finance: 'Funds, budget, bills', plans: 'Trips, day by day', look: 'Style, color and background' };
+const PAGE_D = { today: 'What’s next and what’s left', settings: 'Account, look, notifications', calendar: 'Your month at a glance', tasks: 'Everything to do', portfolio: 'Folders, courses, files', friends: 'Friends and Set tasks', love: 'Your page as a couple', finance: 'Funds, budget, bills', plans: 'Trips, day by day', look: 'Style, color and background' };
 function pagesHtml(short) {
-  const on = navSel.slice(0, navMax());
   return Object.keys(NAVS).filter(k => !NAVS[k][2] === !short).map(k => {
     const n = pageDot(k), cur = !short && S.sec === k;
     return `<button type="button" class="plain pg-t${cur ? ' on' : ''}" data-pg="${k}"${cur ? ' aria-current="page"' : ''}><span class="pg-i"><svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg>${n ? `<b class="dotn">${n}</b>` : ''}</span>`
-      + `<span class="pg-n"><b>${NAVS[k][0]}</b>${short ? '' : `<small>${cur ? 'You are here' : on.includes(k) ? PAGE_D[k] : 'Not on the bar · ' + PAGE_D[k].toLowerCase()}</small>`}</span></button>`;
+      + `<span class="pg-n"><b>${NAVS[k][0]}</b>${short ? '' : `<small>${cur ? 'You are here' : PAGE_D[k]}</small>`}</span></button>`;
   }).join('');
 }
 function drawPages() {
-  const here = !!NAVS[S.sec] && !navSel.slice(0, navMax()).includes(S.sec); // on a page that isn't on the bar: the grid button stands in for it
-  $('#navAdd').classList.toggle('here', here); $('#navAdd').title = here ? `${NAVS[S.sec]?.[0] || 'This page'} · All pages` : 'All pages (or press and hold any button)';
+  const here = !!NAVS[S.sec] && !navSel.slice(0, navMax()).includes(S.sec); // on a page that isn't on the bar: More stands in for it
+  $('#navAdd').classList.toggle('here', here); $('#navAdd').title = here ? `${NAVS[S.sec]?.[0] || 'This page'} · More` : 'More pages (or press and hold any button)';
   const w = $('#pgW'); if (w && !$('#sp').hidden) w.innerHTML = pagesHtml(false);
   if ($('#pgDlg').open) { $('#pgGrid').innerHTML = pagesHtml(false); $('#pgShort').innerHTML = pagesHtml(true); }
 }
@@ -1522,17 +1536,37 @@ $('#pgDlg').addEventListener('click', e => { const b = e.target.closest('[data-p
 $('#pgW').addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (!b) return; sb.close(); setTimeout(() => goPage(b.dataset.pg), NAVS[b.dataset.pg][2] ? 280 : 0); });
 $('#pgCustom').onclick = () => { close($('#pgDlg')); navPend = ''; drawNavDlg(); setTimeout(() => show($('#navDlg')), 170); };
 $('#navAdd').onclick = e => { e.stopPropagation(); openPages(); };
+// Add anything: the + in the bar. What fits the page you're on comes first
+const ADDS = {
+  task: ['Task', 'i-list', 'Homework, a quiz, an errand', () => openForm(null, S.sec === 'today' || (S.sec === 'tasks' && S.range === 'day') ? ymd(S.sec === 'today' ? T.today : S.dd) : '')],
+  load: ['Class or study load', 'i-cap', 'From a picture, or typed in', () => api.studyLoad.open()],
+  spend: ['Expense', 'i-coin', 'What you spent', () => fin.addEntry()],
+  rem: ['Reminder', 'i-bell', 'Every hour, day, week…', () => rems.add()],
+  trip: ['Trip', 'i-bag', 'Plan it day by day', () => trips.add()],
+  photo: ['Photo', 'i-photo', 'This month’s photobooth', () => { setSec('love'); love.addPhoto(); }],
+  folder: ['Folder', 'i-folder', 'Collect tasks in one place', () => folders.add()],
+};
+const ADD_1ST = { portfolio: 'load', finance: 'spend', plans: 'trip', love: 'photo' };
+const adDlg = $('#adDlg');
+function openAdd() {
+  const f = ADD_1ST[S.sec] || 'task', ok = Object.keys(ADDS).filter(k => k !== 'photo' || love.paired()), first = ok.includes(f) ? f : 'task';
+  $('#adGrid').innerHTML = [first, ...ok.filter(k => k !== first)].map((k, i) => `<button type="button" class="plain pg-t${i ? '' : ' ad-1'}" data-ad="${k}"><span class="pg-i"><svg aria-hidden="true"><use href="#${ADDS[k][1]}"/></svg></span><span class="pg-n"><b>${ADDS[k][0]}</b><small>${ADDS[k][2]}</small></span></button>`).join('');
+  $('#adQa').reset(); $('#adPrev').hidden = true; show(adDlg);
+  if (matchMedia('(pointer: fine)').matches) $('#adQa').q.focus(); // not on phones, where the keyboard would cover the choices
+}
+$('#addAny').onclick = openAdd;
+$('#adGrid').addEventListener('click', e => { const b = e.target.closest('[data-ad]'); if (!b) return; close(adDlg); setTimeout(ADDS[b.dataset.ad][3], 170); });
 { // press and hold (or right click) a bar button
   let lp = null, fired = 0;
   const stop = () => { clearTimeout(lp?.t); lp = null; };
   bnav.addEventListener('pointerdown', e => {
-    const b = e.target.closest('.sec, .nadd'); if (!b || e.button > 0) return;
+    const b = e.target.closest('.sec'); if (!b || e.button > 0) return;
     stop(); lp = { x: e.clientX, y: e.clientY, t: setTimeout(() => { lp = null; fired = Date.now(); navigator.vibrate?.(12); openPages(); }, 480) };
   });
   bnav.addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) stop(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => bnav.addEventListener(t, stop));
   bnav.addEventListener('click', e => { if (Date.now() - fired < 700) { e.stopPropagation(); e.preventDefault(); } }, true); // the press already opened the list
-  bnav.addEventListener('contextmenu', e => { if (!e.target.closest('.sec, .nadd')) return; e.preventDefault(); stop(); if (Date.now() - fired > 700) openPages(); });
+  bnav.addEventListener('contextmenu', e => { if (!e.target.closest('.sec')) return; e.preventDefault(); stop(); if (Date.now() - fired > 700) openPages(); });
 }
 $('#navDlg').addEventListener('click', e => {
   const row = e.target.closest('.nv-row'), k = row?.dataset.k, i = navSel.indexOf(k);
@@ -1654,7 +1688,7 @@ function renderMe() {
   $('#meAv').innerHTML = avS(u);
   $('#menuAv').innerHTML = avS(u, 'lg');
   $('#menuName').textContent = u.nick || u.name;
-  if ($('#setDlg').open) renderSet();
+  if (S.sec === 'settings') renderSet();
   $('#syncMode').textContent = store.mode === 'firebase' ? 'Synced across your devices' : 'This device only';
   $('#miInvite').hidden = !social.on;
   syncStatus($('#stBox'));
@@ -1687,7 +1721,7 @@ async function updPushLbl() {
   return st;
 }
 function openMenu() {
-  delete $('#stBox .stc').dataset.open; renderMe(); drawPresets(); menu.hidden = false; menu.classList.remove('closing'); meBtn.setAttribute('aria-expanded', 'true');
+  delete $('#stBox .stc').dataset.open; renderMe(); menu.hidden = false; menu.classList.remove('closing'); meBtn.setAttribute('aria-expanded', 'true');
   menu.style.top = $('.hdr').getBoundingClientRect().bottom + 6 + 'px';
 }
 function closeMenu(focus) {
@@ -1703,8 +1737,8 @@ menu.addEventListener('click', e => {
   const a = b.dataset.act; if (a !== 'push') closeMenu();
   doAct(a, b);
 });
-// Profile Management: the account and app settings, behind the gear beside your photo
-const setDlg = $('#setDlg');
+// Settings: one page for the account, notifications, look, tools and data (the gear, your photo's menu, or More)
+const setV = $('#settings');
 function renderSet() {
   const u = S.user; if (!u) return;
   $('#setAv').innerHTML = avS(u, 'lg');
@@ -1712,14 +1746,23 @@ function renderSet() {
   $('#setUser').textContent = '@' + u.name;
   $('#setSync').textContent = store.mode === 'firebase' ? 'Synced across your devices' : 'This device only';
   $('#miInvite').hidden = !social.on;
-  $('#setDlg [data-act=nick]').hidden = !social.on;
+  $('#settings [data-act=nick]').hidden = !social.on;
+  $('#setLux').textContent = lux() ? 'Switch to light mode' : 'Switch to dark mode';
+  findSet();
 }
-$('#setBtn').onclick = () => { closeMenu(); renderSet(); updPushLbl(); show(setDlg); };
-setDlg.addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b) return;
-  const a = b.dataset.act; if (a === 'out' || a === 'tour') close(setDlg);
-  doAct(a, b);
-});
+// Search: a setting matches by its name or by words people might look for (data-q)
+function findSet() {
+  const q = low($('#setFind').value).split(/\s+/).filter(Boolean); let n = 0;
+  for (const g of $$('.set-g', setV)) {
+    const head = low($('h3', g).textContent); let on = 0;
+    for (const r of $$('.mi, .set-s', g)) { const t = low(`${head} ${r.dataset.act ? r.textContent : r.firstElementChild.textContent} ${r.dataset.q || ''}`), hit = q.every(w => t.includes(w)); r.classList.toggle('no', !hit); if (hit && !r.hidden) on++; }
+    g.hidden = !on; n += on;
+  }
+  $('#setNone').hidden = !!n;
+}
+$('#setFind').addEventListener('input', findSet);
+$('#setBtn').onclick = () => { closeMenu(); setSec('settings'); };
+setV.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) doAct(b.dataset.act, b); });
 $('#nickForm').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, v = f.nick.value.replace(/\s+/g, ' ').trim();
@@ -1744,7 +1787,11 @@ function doAct(a, b) {
     $('#delForm').reset(); $('#delForm .err').textContent = ''; $('#delShared').hidden = !social.on; show($('#delDlg'));
   }
   else if (a === 'full') toggleFull();
-  else if (a === 'prof') setTimeout(() => $('#setBtn').click(), 120); // phones: the gear lives here
+  else if (a === 'settings') setSec('settings');
+  else if (a === 'lux') reveal(b, () => { setLux(!lux()); renderSet(); });
+  else if (a === 'nav') { navPend = ''; drawNavDlg(); show($('#navDlg')); }
+  else if (a === 'tools') $('#spAddW').click();
+  else if (a === 'load') api.studyLoad.open();
   else if (a === 'reload') $('#rlBtn').click();
   else if (a === 'tour') tour.open();
   else if (a === 'types') types.open();
@@ -2219,7 +2266,7 @@ function glassFilters() {
 $('#styleSel').addEventListener('change', e => reveal(e.target, () => setStyle(e.target.value)));
 setStyle(document.documentElement.dataset.style); setFont(document.documentElement.dataset.font || '');
 // Look presets: a saved style + color theme + background. They live in your synced prefs (users/{uid}/meta/prefs), so every device shares them.
-// The Preset dropdown (profile menu and the full-screen timer's Edit card) applies one, and ends with New / Edit or delete.
+// The Preset dropdown (Settings and the full-screen timer's Edit card) applies one, and ends with New / Edit or delete.
 const PRE_MAX = 12, RAD = { original: 10, clean: 8, pixel: 0, square: 3, fancy: 14, glass: 14, brutal: 8, industrial: 6, clay: 16, notebook: 5, terminal: 0, magazine: 0, robotic: 4, futuristic: 3, neon: 12, gothic: 2, manga: 6 };
 function presets() {
   const ps = store.prefs.looks ?? load('doo.presets', []); // older presets were saved on the device only
@@ -2243,7 +2290,7 @@ function drawPresets() {
   if (S.sec === 'look') drawLook();
 }
 function applyPreset(p, el) { reveal(el, () => { setStyle(p.s); if (p.f != null) setFont(p.f); setTheme(p.t); setBg(p.b); }); toast(`Preset “${p.n}” on`); }
-// Edit or delete: the cards in the Theme Editor start rocking, each with a trash and a pencil (from the profile menu or the timer, go there first)
+// Edit or delete: the cards in the Theme Editor start rocking, each with a trash and a pencil (from Settings or the timer, go there first)
 function openPresets() {
   closeMenu(); for (const x of ['#tmFsX', '#ckFsX']) if (!$(x).closest('.tmfs').hidden) $(x).click();
   if (S.sec !== 'look') setSec('look'); setPreMode(true); $('#tePre').scrollIntoView({ block: 'center' }); $('#tePre .te-man')?.focus({ preventScroll: true });
@@ -2339,7 +2386,7 @@ function drawTePre(c) {
   $('#teSave').disabled = ps.length >= PRE_MAX; $('#teSave').title = ps.length >= PRE_MAX ? `You can keep up to ${PRE_MAX} presets` : 'Save the look you have on now';
   if (!ps.length) preMode = false;
   const row = $('#tePre'), on = p => sameLook(p, c), ic = k => `<svg aria-hidden="true"><use href="#i-${k}"/></svg>`;
-  const html = !ps.length ? '<p class="hint left te-none">No presets yet. Make a look below, then save it to switch back in one tap (from here or the profile menu).</p>'
+  const html = !ps.length ? '<p class="hint left te-none">No presets yet. Make a look below, then save it to switch back in one tap (from here or Settings).</p>'
     : ps.map((p, i) => (preMode
       ? `<div class="te-p te-ped" role="group" aria-label="${esc(p.n)}" data-i="${i}"><button type="button" class="ic te-pb" data-pdel="${i}" aria-label="Delete ${esc(p.n)}" title="Delete">${ic('trash')}</button>`
         + `<button type="button" class="ic te-pb" data-pedit="${i}" aria-label="Edit ${esc(p.n)}" title="Edit">${ic('pen')}</button>`
@@ -2556,7 +2603,7 @@ async function handleOpen(o = opening) {
     $('#fSearch').q.value = o.add; search(o.add); return;
   }
   if (o.open === 'friends' || o.open === 'nudges') { setSec('friends'); return popups(); }
-  if (o.open === 'today') return goDay(T.today);
+  if (o.open === 'today') return setSec('today');
   if (o.open === 'finance') { setSec('finance'); return fin?.openId(o.id || null); }
   if (o.open === 'love') return setSec('love');
   if (o.open === 'reminders') return rems.open();
@@ -2621,7 +2668,7 @@ function logFocus(min, id) {
 
 // Feature modules
 const api = {
-  S, pool, archived, pager, swipe, keyOf, byKey, byId, items, fPass, setFilters, openTask, askDone, goDay, signOut, toast, oops, render, setSec,
+  S, pool, archived, pager, swipe, keyOf, byKey, byId, items, fPass, setFilters, openTask, askDone, setDone, goDay, openAdd, signOut, toast, oops, render, setSec,
   saveTask, setArchived, openForm, newTask, fname, isFriend, circles, cirRow, cirPool, cirName, show, close, busy, logFocus, autoStatus, notify, others, bgfx,
   setShow: (fid, show) => saveNote(fid, { show }, show ? `Showing ${fname(fid)}'s tasks` : `${fname(fid)}'s tasks hidden`),
   quiet: () => QUIET.includes(S.user?.status),
@@ -2634,7 +2681,7 @@ const api = {
 };
 api.drag = initDrag(api);
 api.crop = initCrop(api);
-const types = initTypes(api); // Task types window (profile menu + Tasks toolbar)
+const types = initTypes(api); // Task types window (Settings + Tasks toolbar)
 $('#tyBtn').onclick = () => types.open();
 const sb = initSidebar(api);
 api.sb = sb;
@@ -2645,9 +2692,13 @@ folders = initFolders(api);
 love = initLove(api);
 fin = initFinance(api);
 api.fin = fin;
+api.folders = folders;
 rems = initReminders(api);
+api.rems = rems;
 trips = initTrips(api);
 api.trips = trips;
+api.studyLoad = initStudyLoad(api);
+day = initToday(api);
 ibx = initInbox(api);
 // Search everything: pages and a few settings come from here, the rest from each page's own find()
 srch = initSearch(api, {
@@ -2655,13 +2706,10 @@ srch = initSearch(api, {
   pages: () => [
     ...Object.keys(NAVS).filter(k => k !== 'search').map(k => ({ key: 'pg:' + k, svg: NAVS[k][1], t: NAVS[k][0], sub: NAVS[k][2] ? 'Shortcut' : 'Page · ' + PAGE_D[k], go: () => goPage(k) })),
     { key: 'pg:inbox', svg: 'i-inbox', t: 'Inbox', sub: 'Page · Invites, requests and nudges', go: () => setSec('inbox') },
-    { key: 'set:prof', svg: 'i-gear', t: 'Profile management', sub: 'Settings · name, picture, password, notifications', go: () => $('#setBtn').click() },
-    { key: 'set:nav', svg: 'i-menu', t: 'Customize bottom bar', sub: 'Settings · pick and order its buttons', go: () => { navPend = ''; drawNavDlg(); show($('#navDlg')); } },
+    { key: 'do:add', svg: 'i-plus', t: 'Add something', sub: 'Task, class, expense, reminder…', go: openAdd },
+    ...$$('#settings [data-act]').filter(b => !b.hidden && b.dataset.act !== 'lux').map(b => ({ key: 'set:' + b.dataset.act, svg: $('use', b).getAttribute('href').slice(1), t: b.textContent.trim(), sub: `Settings · ${b.closest('.set-g').querySelector('h3').textContent}`, words: b.dataset.q, go: () => doAct(b.dataset.act, b) })),
     { key: 'set:lux', svg: lux() ? 'i-sun' : 'i-moon', t: lux() ? 'Switch to light mode' : 'Switch to dark mode', sub: 'Settings · light or dark mode, whole app', go: () => reveal(null, () => setLux(!lux())) },
     { key: 'set:font', svg: 'i-brush', t: 'Font', sub: 'Theme Editor · the type used in the whole app', go: () => { setSec('look'); teSetTab('f'); } },
-    { key: 'set:rems', svg: 'i-bell', t: 'Reminders', sub: 'Settings · your own notifications, like “Brush teeth”', go: () => rems.open() },
-    { key: 'set:types', svg: 'i-list', t: 'Task types', sub: 'Settings · add, rename or remove types', go: () => types.open() },
-    { key: 'set:rl', svg: 'i-reload', t: 'Check for updates', sub: 'Reload the app', go: () => $('#rlBtn').click() },
   ],
 });
 api.search = srch;
@@ -2707,13 +2755,13 @@ function socBadges() {
   $('#lvN').hidden = !lv; $('#lvN').textContent = lv;
   const fv = fin?.badge() || 0; $('#finN').hidden = !fv; $('#finN').textContent = fv; // fund invites waiting
   const tv = trips?.badge() || 0; $('#tpN').hidden = !tv; $('#tpN').textContent = tv; // trip invites waiting
-  drawNav(); // the grid button shows a dot when a page that isn't on the bar has something waiting
+  drawNav(); // More shows a dot when a page that isn't on the bar has something waiting
   renderNav();
 }
 setMode('login');
 auth.restore().then(u => (u ? enter(u) : setAuth('out'))).catch(e => { console.warn('[Doo]', e); setAuth('out'); });
 
-const tick = () => { const t = mid(new Date()); if (+t !== +T.today) { if (+S.dd === +T.today) S.dd = t; T.today = t; greet(); render(); } else if (S.sec === 'friends') renderFriends(); remind(); };
+const tick = () => { const t = mid(new Date()); if (+t !== +T.today) { if (+S.dd === +T.today) S.dd = t; T.today = t; greet(); render(); } else if (S.sec === 'friends') renderFriends(); else if (S.sec === 'today') day.render(); remind(); };
 setInterval(tick, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 

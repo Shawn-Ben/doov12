@@ -6,5 +6,6 @@ const running = async () => Date.now() - ((await admin().db.doc('server/cron').g
 
 export default async function handler(req, res) {
   const cron = hasPush() ? await running().catch(() => false) : false;
-  send(res, 200, { server: hasAdmin(), push: hasPush(), cron, vapid: hasPush() ? process.env.VAPID_PUBLIC_KEY : '' });
+  // read: can pictures of study loads be read? (api/studyload.js)
+  send(res, 200, { server: hasAdmin(), push: hasPush(), cron, read: hasAdmin() && !!process.env.GEMINI_API_KEY, vapid: hasPush() ? process.env.VAPID_PUBLIC_KEY : '' });
 }

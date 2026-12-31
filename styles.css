@@ -1519,10 +1519,8 @@ html:has(body.tmfs-on),body.tmfs-on{overflow:hidden}
 body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #navMin:not(:focus-visible){opacity:0;pointer-events:none}
 @media (hover:hover) and (pointer:fine){ .bnav:hover #navMin,.hdr:hover #hdrMin{opacity:1;pointer-events:auto} }
 /* The + button that customizes the bottom bar */
-.nadd{order:50;display:grid;place-items:center;width:42px;height:42px;align-self:center;border-radius:50%;padding:0;border:2px dashed color-mix(in srgb,currentColor 45%,transparent);background:none;color:inherit;box-shadow:none}
-.nadd svg{width:22px;height:22px;fill:currentColor}
+.nmore{order:50}
 .bnav .sec,.bnav .npins{order:0}
-.bnav.mini .nadd{display:none}
 .nv-list{display:flex;flex-direction:column;gap:6px}
 .nv-row{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent)}
 .nv-row.off{opacity:.55}
@@ -1815,7 +1813,7 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
    theme's light metal instead (dark text stays readable), and selected buttons light up orange */
 :root[data-theme=industrial][data-lux=light]:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav){background:color-mix(in srgb,#B3AFAA var(--fd),transparent)}
 :root[data-theme=industrial][data-lux=light]:is([data-style=fancy],[data-style=glass]) :is(.dlg-body,.menu,.sp,.bnav) button:not(.plain):is([aria-selected=true],[aria-pressed=true]){background:var(--k-sel);color:#111}
-:root[data-theme=industrial][data-lux=light]:is([data-style=fancy],[data-style=glass]) .bnav :is(.sec,.nadd):not([aria-selected=true]){background:color-mix(in srgb,#E2DFDA 60%,transparent);color:#141414}
+:root[data-theme=industrial][data-lux=light]:is([data-style=fancy],[data-style=glass]) .bnav .sec:not([aria-selected=true]){background:color-mix(in srgb,#E2DFDA 60%,transparent);color:#141414}
 /* Month / year arrows: the glyph sits dead center in its button (all styles) */
 .pa{display:grid;place-items:center;line-height:1}
 /* Industrial: arrow keys seated inside their housing, with a small shadow and even 4px margins all round */
@@ -1861,14 +1859,13 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 .fc-user{opacity:.75}
 #fcDlg .dlg-actions .btn{display:inline-flex;align-items:center;gap:8px}
 #fcDlg .dlg-actions svg{width:18px;height:18px}
-/* Look presets in the profile menu */
-/* Profile Management */
+/* Look presets in Settings */
+/* Settings */
 .set-btn{margin-right:2px}
-.set-body{gap:8px}
 .set-me{padding:4px 0 6px}
 .set-me small{opacity:.75}
 .set-list{display:flex;flex-direction:column;gap:2px}
-.set-body .mi small{opacity:.7;font-weight:400}
+.set-v .mi small{opacity:.7;font-weight:400}
 /* Look presets: manage card, editor and swatches. Text inherits the card's ink and tints use currentColor, so every theme stays readable */
 .pre-body,.pre-ed{gap:10px}
 .pre-new{width:100%;justify-content:center}
@@ -1944,7 +1941,7 @@ body:not(.near-t,.peek) #hdrMin:not(:focus-visible),body:not(.near-b,.peek) #nav
 .tmfs.bare :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z,.tmfs-who){opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s ease,visibility 0s linear .35s}
 @media (prefers-reduced-motion:reduce){.fs-eye,.tmfs :is(.tmfs-x,.tmfs-m,.tmfs-b,.tmfs-p,.ckfs-z,.tmfs-who){transition:none}}
 
-/* Desktop quick access: full screen beside reload in the top bar (phones keep it in the profile menu) */
+/* Desktop quick access: full screen beside reload in the top bar (phones have it in Settings) */
 .fs-btn{display:none}
 @media (hover:hover) and (pointer:fine) and (min-width:700px){.fs-btn{display:grid}.menu .lux-m{display:none}}
 /* Light or dark: a sun or a moon, in the top bar on computers and in the profile menu everywhere else */
@@ -2381,12 +2378,11 @@ body.nav-mini .ddock{bottom:calc(44px + env(safe-area-inset-bottom))}
 .tp-kinds .chip{display:inline-flex;align-items:center;gap:4px}
 .tp-wi{flex:none;width:34px;text-align:center;font-size:20px}
 
-/* All pages: the bottom bar's grid button, a long press on the bar, and the sidebar's Pages widget */
-.nadd{position:relative}
-.bnav .nadd.here{border:2px solid var(--k-sel-edge);background:linear-gradient(180deg,var(--k-sel-top),var(--k-sel));color:var(--k-sel-ink)}
-:root:is([data-style=fancy],[data-style=glass]) .bnav .nadd.here{background:var(--modal-ink);color:var(--hdr);border-color:transparent}
-.nadd .dotn{top:-7px;right:-9px;min-width:12px;height:12px;padding:0;font-size:0}
-.pg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px}
+/* More: the bottom bar's More button, a long press on the bar, and the sidebar's Pages widget */
+.bnav .nmore.here{border:2px solid var(--k-sel-edge);background:linear-gradient(180deg,var(--k-sel-top),var(--k-sel));color:var(--k-sel-ink)}
+:root:is([data-style=fancy],[data-style=glass]) .bnav .nmore.here{background:var(--modal-ink);color:var(--hdr);border-color:transparent}
+.nmore .dotn{top:-7px;right:-9px;min-width:12px;height:12px;padding:0;font-size:0}
+.pg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,142px),1fr));gap:8px}
 .pg-grid.sm{grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr))}
 .pg-t{display:flex;align-items:center;gap:12px;width:100%;margin:0!important;padding:12px;border-radius:16px;text-align:left;color:inherit;background:color-mix(in srgb,currentColor 8%,transparent);transition:background .15s}
 .pg-t:hover,.pg-t:focus-visible{background:color-mix(in srgb,currentColor 15%,transparent)}
@@ -2501,11 +2497,9 @@ body.nav-mini .ddock{bottom:calc(44px + env(safe-area-inset-bottom))}
 @keyframes sheetIn{from{transform:translateY(100%)}}
 @keyframes sheetOut{to{transform:translateY(100%)}}
 
-/* ---------- Phones: a calmer top bar. Reload and Profile management move to the top of the profile menu ---------- */
-.mi-top{display:none}
+/* ---------- Phones: a calmer top bar. Reload and Settings are in the profile menu and under More ---------- */
 @media (max-width:700px),(max-height:500px){
   .hdr .rl-btn:is(#rlBtn,.set-btn){display:none}
-  .mi-top{display:block;padding-bottom:6px;margin-bottom:2px;border-bottom:1px solid color-mix(in srgb,var(--modal-ink) 15%,transparent)}
 }
 
 /* ---------- Swipe left on a task card: Tomorrow / Edit / Delete behind it (app.js) ---------- */
@@ -3012,8 +3006,8 @@ main{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 :root[data-style=gothic] button:where(:not(.card,.day,.plain)),:root[data-style=gothic] :is(.num,.pill,.tchip,a.btn,.ctr-new){border:1px solid color-mix(in srgb,var(--k-text) 62%,transparent);border-radius:2px;background:var(--k-top);color:var(--k-text);font-weight:600;box-shadow:inset 0 0 0 2px var(--k-top),inset 0 0 0 3px color-mix(in srgb,var(--k-text) 26%,transparent);transition:background .2s,color .2s}
 :root[data-style=gothic] button:where(:not(.card,.day,.plain)):hover{filter:none;background:color-mix(in srgb,var(--k-text) 12%,var(--k-top))}
 :root[data-style=gothic] button:where(:not(.card,.day,.plain)):active{transform:none;opacity:.85}
-:root[data-style=gothic] .bnav .sec,:root[data-style=gothic] .bnav .nadd{border-radius:50% 50% 2px 2px/64% 64% 2px 2px}
-@supports (corner-shape:superellipse(.6)){:root[data-style=gothic] .bnav .sec,:root[data-style=gothic] .bnav .nadd{border-radius:50% 50% 2px 2px/82% 82% 2px 2px;corner-shape:superellipse(.62) superellipse(.62) round round}}
+:root[data-style=gothic] .bnav .sec{border-radius:50% 50% 2px 2px/64% 64% 2px 2px}
+@supports (corner-shape:superellipse(.6)){:root[data-style=gothic] .bnav .sec{border-radius:50% 50% 2px 2px/82% 82% 2px 2px;corner-shape:superellipse(.62) superellipse(.62) round round}}
 :root[data-style=gothic]:root:root button:not(.plain):is([aria-selected=true],[aria-pressed=true]){background:var(--k-sel);color:var(--k-sel-ink);border-color:var(--k-sel-ink);box-shadow:inset 0 0 0 2px var(--k-sel),inset 0 0 0 3px color-mix(in srgb,var(--k-sel-ink) 45%,transparent)}
 :root[data-style=gothic] :is(.card,.dcard,.ctr-card){border:1px solid rgba(0,0,0,.45);border-radius:2px;outline:1px solid color-mix(in srgb,currentColor 32%,transparent);outline-offset:-5px;box-shadow:0 8px 16px -10px rgba(0,0,0,.6)!important}
 :root[data-style=gothic] .f{border:1px solid color-mix(in srgb,var(--field-ink) 50%,transparent);border-radius:2px;box-shadow:none}
@@ -3297,3 +3291,128 @@ main{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .bw-save{position:relative;z-index:2;margin-top:10px;padding:13px 28px;border-radius:99px;background:var(--ink);color:var(--base);font-weight:600}
 @media (prefers-reduced-motion:no-preference){.bw-strip{animation:bwDrop .55s cubic-bezier(.2,.9,.3,1.15) both}.bw-in,.bw-poster{animation:fade .5s ease both}}
 @keyframes bwDrop{from{transform:translateY(-60vh) rotate(-9deg)}}
+
+/* ---------- Bottom bar: names under the icons, and the + in the middle ---------- */
+.nl{display:block;margin-top:3px;font-size:11px;line-height:1.1;letter-spacing:0;white-space:nowrap}
+.bnav{gap:clamp(8px,2vw,22px)}
+.bnav .sec{align-content:center;width:92px;padding:.4em .3em}
+.nplus{flex:none;display:grid;place-items:center;align-self:center;width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,var(--k-sel-top),var(--k-sel));color:var(--k-sel-ink);border:2px solid var(--k-sel-edge);box-shadow:0 3px 0 var(--ledge),0 6px 14px rgba(10,16,40,.22);transition:transform .15s var(--ease)}
+.nplus svg{width:30px;height:30px;fill:currentColor}
+.nplus:active{transform:scale(.93)}
+.nplus:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+:root:is([data-style=fancy],[data-style=glass]) .nplus{background:var(--toast);color:var(--toast-ink);border-color:transparent}
+.bnav.many .sec{width:84px;padding:.4em .2em}
+@media (max-width:700px),(max-height:500px){
+  .bnav,.bnav.pinned{gap:clamp(2px,1.2vw,8px);padding:7px 9px}
+  .bnav .sec{width:clamp(50px,17.5vw,72px);min-width:0;padding:6px 2px;font-size:14px}
+  .bnav .sec svg{width:22px;height:22px}
+  .nl{font-size:10.5px}
+  .nplus{width:50px;height:50px}
+}
+@media (max-width:380px){.bnav .sec svg{width:20px;height:20px}.nl{font-size:10px}.bnav.many .nl{font-size:9px}.nplus{width:44px;height:44px}}
+/* the Tasks page's own + is only needed while the bar is minimized */
+#addBtn{display:none}
+body:has(.bnav.mini) #addBtn{display:block}
+
+/* ---------- The + menu ---------- */
+.ad-qa{padding:0}
+.ad-qa .btn{margin:0}
+#adDlg .qa-prev{padding:0 2px;color:inherit}
+#adDlg .qa-prev b{color:inherit}
+.ad-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ad-grid .ad-1,.ad-grid>:last-child:nth-child(even){grid-column:1/-1}
+.ad-1{background:color-mix(in srgb,currentColor 16%,transparent)}
+
+/* ---------- Today ---------- */
+.td{width:min(1120px,100%);margin:0 auto;padding:clamp(16px,3vw,30px) clamp(12px,3vw,28px)}
+.td .td-top{flex-flow:row wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:16px}
+.td-top .pf-name{font-weight:400;font-size:clamp(26px,3.6vw,38px);line-height:1.1}
+.td-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.td-cols>div{display:grid;gap:16px;min-width:0}
+@media (min-width:860px){.td-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.td .fin-card{display:flex;flex-direction:column;gap:8px}
+.td .fin-card h3,.set-g h3{margin:0 0 4px;font-weight:400;font-size:1.15em}
+.td-next{width:100%;text-align:left;gap:4px!important}
+.td-next small{font-size:.9em;color:var(--muted)}
+.td-next b{font-weight:400;font-size:1.6em;line-height:1.15;overflow-wrap:anywhere}
+.td-next span{color:var(--muted)}
+.td-next:focus-visible,.td-row :focus-visible,.td-chip:focus-visible{outline:3px solid var(--today);outline-offset:2px}
+.td .td-row{gap:10px;padding:9px 8px 9px 12px;background:color-mix(in srgb,var(--ink) 6%,transparent);box-shadow:none;min-height:52px;touch-action:auto}
+.td-row .pf-t{gap:2px;text-align:left;color:inherit;min-height:34px;justify-content:center}
+.td-row .pf-t b{font-weight:400}
+.td-row.past{opacity:.55}
+.td-time{flex:none;width:68px;font-size:.86em;color:var(--muted);font-variant-numeric:tabular-nums}
+.td-ck{flex:none;position:relative;display:grid;place-items:center;width:30px;height:30px;margin:0 4px;border-radius:50%;border:2px solid var(--muted);color:transparent}
+.td-ck::after{content:'';position:absolute;inset:-9px}
+.td-ck svg{width:18px;height:18px;fill:currentColor}
+.td-ck[aria-pressed=true]{background:#2E9E57;border-color:#2E9E57;color:#fff}
+@media (hover:hover){.td-ck:hover{color:var(--muted)}.td-ck[aria-pressed=true]:hover{color:#fff}}
+.td-free{display:flex;align-items:center;gap:10px;margin:0;padding:5px 12px;font-size:.92em;color:var(--muted)}
+.td-free::after{content:'';flex:1;border-top:2px dotted color-mix(in srgb,currentColor 45%,transparent)}
+.td-none{margin:0;color:var(--muted)}
+.td-late{font-style:normal;color:var(--err)}
+.td-all{display:flex;flex-wrap:wrap;gap:6px}
+.td-chip{padding:6px 12px;border-radius:99px;font-size:.92em;background:color-mix(in srgb,var(--ink) 9%,transparent);color:inherit}
+.td-more{align-self:flex-start}
+.td-new{margin-bottom:16px}
+.td-new p{margin:0}
+.td-new>div{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+
+/* Folder page: long course names get the full line on phones, and the details sit on a card so any background is fine */
+.pf-info{display:flex;flex-direction:column;gap:6px}
+:root:root .fin-card :is(.pf-name,.pf-sub,.pf-sched){background:none;padding:0;text-shadow:none!important}
+@media (max-width:640px){.pf-top:has(#pfBack){flex-wrap:wrap}.pf-top:has(#pfBack) .pf-name{order:9;flex:0 0 100%;font-size:1.45em}.pf-top:has(#pfBack) .pf-type{margin-right:auto}}
+
+/* ---------- Settings page ---------- */
+.set-v{width:min(1120px,100%);margin:0 auto;padding:clamp(16px,3vw,30px) clamp(12px,3vw,28px)}
+.set-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px}
+.set-top .pf-name{flex:none;font-weight:400;font-size:clamp(26px,3.6vw,38px)}
+.set-h{margin-bottom:16px}
+.set-find{margin:12px 0 0;text-align:left;text-align-last:left}
+.set-grid{columns:3 300px;column-gap:16px}
+.set-g{break-inside:avoid;margin-bottom:16px;display:flow-root}
+.set-g .mi{font-size:16px;min-height:46px}
+.set-g .mi>span{min-width:0;overflow-wrap:anywhere}
+.set-s{display:flex;align-items:center;gap:12px;padding:3px 0 3px 1em;font-size:16px}
+.set-s>span{flex:none;width:6.2em}
+.set-s .f{flex:1;margin:0;padding:0 12px;font-size:15px}
+.set-v .no,.set-g[hidden]{display:none}
+
+/* ---------- Study load ---------- */
+.sl-step{display:flex;flex-direction:column;gap:12px}
+.sl-step[hidden]{display:none}
+.sl-drop{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:30px 16px;border-radius:18px;border:2px dashed color-mix(in srgb,currentColor 45%,transparent);color:inherit}
+.sl-drop[hidden]{display:none}
+.sl-drop:hover,.sl-drop:focus-visible{background:color-mix(in srgb,currentColor 9%,transparent)}
+.sl-drop svg{width:38px;height:38px;fill:currentColor}
+.sl-drop b{font-weight:400;font-size:1.2em}
+.sl-wait{align-items:center;text-align:center;padding:26px 0}
+.sl-wait p{margin:0}
+.sl-spin{width:38px;height:38px;border-radius:50%;border:4px solid color-mix(in srgb,currentColor 22%,transparent);border-top-color:currentColor;animation:spin .9s linear infinite}
+.sl-list{display:flex;flex-direction:column;gap:10px}
+.sl-c,.sl-box{display:flex;flex-direction:column;gap:5px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,currentColor 8%,transparent)}
+.sl-c.on{gap:10px}
+.sl-c p{margin:0}
+.sl-h{display:flex;align-items:center;gap:10px}
+.sl-h b{flex:1;font-weight:400;font-size:1.15em;overflow-wrap:anywhere}
+.sl-h small{opacity:.8}
+.sl-s{font-size:.93em;line-height:1.4;opacity:.88;overflow-wrap:anywhere}
+.sl-w{opacity:1}
+.sl-r{display:flex;gap:8px}
+.sl-r>.f{flex:2}.sl-r>.f+.f{flex:1}
+.sl-r .sl-d{flex:1;min-width:0}
+.sl-d{display:flex;flex-direction:column;gap:5px;font-size:.95em}
+.sl-c .f,.sl-box .f,.fd-sched .f{height:46px;font-size:16px;padding:0 10px}
+.sl-slots{display:flex;flex-direction:column;gap:10px}
+.sl-slots .chips.days,.fd-slot .chips.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.sl-slots .chips.days .chip,.fd-slot .chips.days .chip{padding:.55em 0;font-size:14px;min-width:0}
+.sl-act{display:flex;flex-wrap:wrap;gap:8px}
+.sl-act .ok{margin-left:auto}
+#slOver{margin-right:auto}
+.sl-box .fd-tog{padding:8px 10px}
+.sl-c input[type=time]{padding:0 4px 0 8px;font-size:15px}
+.sl-c input[type=time]::-webkit-calendar-picker-indicator{margin-left:0}
+#slDates{display:grid;gap:8px}
+#slDates[hidden]{display:none}
+@media (max-width:640px){.sl-act .btn{padding-inline:.8em}.pf-top #pfLoad{padding-inline:.8em}}
+@media (prefers-reduced-motion:reduce){.sl-spin{animation-duration:2.5s}}

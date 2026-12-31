@@ -11,7 +11,7 @@ export function initPlan(api) {
   const { S, toast, oops, show, close, busy } = api;
 
   /* ---------- Quick add ---------- */
-  const qa = $('#qaForm'), qprev = $('#qaPrev');
+  const quick = (qa, qprev, after) => {
   qa.q.addEventListener('input', () => {
     const v = qa.q.value.trim();
     if (!v) return (qprev.hidden = true);
@@ -25,15 +25,18 @@ export function initPlan(api) {
     const q = parseQuick(v, T.today);
     if (!q.name) return toast('Add a name, like "math quiz fri 3pm"');
     const ev = q.type === 'Birthday' ? 'birthday' : q.type === 'Holiday' ? 'holiday' : '';
-    const due = q.due || (S.range === 'day' ? ymd(S.dd) : '');
+    const due = q.due || (S.sec === 'today' ? ymd(T.today) : S.sec === 'tasks' && S.range === 'day' ? ymd(S.dd) : '');
     const t = api.newTask({
       name: q.name.slice(0, 80), type: q.type || 'Activity', event: ev, due, time: q.time,
       repeat: due ? (ev === 'birthday' && q.repeat === 'never' ? 'yearly' : q.repeat) : 'never', days: q.days, every: q.every, priority: q.priority,
     });
     store.put(t);
-    qa.reset(); qprev.hidden = true;
+    qa.reset(); qprev.hidden = true; after?.();
     toast(`Added "${t.name}"${due ? ' · ' + fmt(parse(due), SHORT) : ''}`, { label: 'Edit', fn: () => { const o = api.byId(t.id); if (o) api.openForm(o); } });
   });
+  };
+  quick($('#qaForm'), $('#qaPrev'));
+  quick($('#adQa'), $('#adPrev'), () => api.close($('#adDlg'))); // the + menu
 
   /* ---------- Week time grid ---------- */
   const HH = 46, DAY = 1440; // HH: px per hour

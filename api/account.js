@@ -59,5 +59,5 @@ export async function erase(db, uid) {
   // Everything that's only mine, then my name
   await db.recursiveDelete(db.doc(`users/${uid}`));
   const names = await db.collection('usernames').where('uid', '==', uid).get();
-  await Promise.all([...names.docs.map(n => n.ref.delete()), ...['profiles', 'cards', 'recovery', 'ratelimits'].map(c => db.doc(`${c}/${uid}`).delete())]);
+  await Promise.all([...names.docs.map(n => n.ref.delete()), ...[`profiles/${uid}`, `cards/${uid}`, `recovery/${uid}`, `ratelimits/${uid}`, `ratelimits/${uid}_sl`].map(d => db.doc(d).delete())]);
 }

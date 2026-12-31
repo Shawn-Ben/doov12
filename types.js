@@ -1,6 +1,6 @@
 // Task types window: every type in one place. Built-ins can be hidden from the type picker;
 // custom types can be added, renamed, recolored or removed (their tasks follow, or keep the label).
-// Opened from the profile menu and the Tasks toolbar.
+// Opened from Settings and the Tasks toolbar.
 import { store } from './store.js';
 import { $, esc, low, TYPES, EVC, HEX, catOf, ask } from './util.js';
 

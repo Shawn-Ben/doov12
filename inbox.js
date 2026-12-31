@@ -101,7 +101,7 @@ export function initInbox(api) {
     wasOpen = true;
     if (!social.on) {
       view.innerHTML = `<div class="panel fpanel ibx"><div class="panel-top"><h2>Inbox</h2></div>
-        <div class="ibx-empty"><span aria-hidden="true">📭</span><b>The Inbox needs sync</b><p>Invites, requests and nudges come from your friends, so Bukas needs Firebase to connect you. Turn on sync in Profile management.</p></div></div>`;
+        <div class="ibx-empty"><span aria-hidden="true">📭</span><b>The Inbox needs sync</b><p>Invites, requests and nudges come from your friends, so Bukas needs Firebase to connect you. Turn on sync in Settings.</p></div></div>`;
       return;
     }
     const all = items(); markSeen(all);

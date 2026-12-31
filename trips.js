@@ -591,5 +591,6 @@ export function initTrips(api) {
       return out;
     },
     names: () => sorted(),
+    add: () => openTrip(null), // the + menu
   };
 }
