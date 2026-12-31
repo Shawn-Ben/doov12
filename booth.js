@@ -32,19 +32,27 @@ export function initBooth(api, love) {
 
   // ---------- The strip wall ----------
   function wall() {
+    fonts(); velvetVar();
     const have = year(), n = have.size, end = T.today.getFullYear();
     const arrow = (d, l) => `<button type="button" class="ic" data-by="${d}" aria-label="${l} year"${(d > 0 ? y >= end : y <= 2000) ? ' disabled' : ''}><svg class="arw${d < 0 ? ' l' : ''}" aria-hidden="true"><use href="#i-arw"/></svg></button>`;
     const cell = m => {
       const x = have.get(m), id = `${y}-${pad(m + 1)}`;
-      if (x) return `<li><button type="button" class="plain bt-s" data-bt="${id}" style="--r:${TILT[m % 6]}deg" aria-label="${mName(m)} ${y}, see the photo"><img src="${x.photo}" alt=""><b>${mShort(m)}</b></button></li>`;
-      const later = id > nowM();
-      return `<li><button type="button" class="plain bt-s no${id === nowM() ? ' now' : ''}" data-bt="${id}"${later ? ' disabled' : ''} aria-label="${later ? `${mName(m)} ${y} isn't here yet` : `Add the photo for ${mName(m)} ${y}`}"><span aria-hidden="true">${later ? '' : '＋'}</span><b>${mShort(m)}</b></button></li>`;
+      const tilt = `--r:${TILT[m % 6]}deg`;
+      if (x) return `<li><button type="button" class="plain bt-s" data-bt="${id}" style="${tilt}" aria-label="${mName(m)} ${y}, see the photo"><img src="${x.photo}" alt=""><b>${mShort(m)}</b></button></li>`;
+      // No photo yet: an empty strip with four blank frames
+      const later = id > nowM(), now = id === nowM();
+      return `<li><button type="button" class="plain bt-s no${now ? ' now' : ''}" data-bt="${id}" style="${tilt}"${later ? ' disabled' : ''} aria-label="${later ? `${mName(m)} ${y} isn't here yet` : `Add the photo for ${mName(m)} ${y}`}"><span class="bt-f" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${later ? '' : '<span class="bt-add" aria-hidden="true">+</span>'}<b>${mShort(m)}</b></button></li>`;
     };
-    return `<section class="lv-card bt" data-kind="booth"><div class="lv-ct"><h3>📸 Photobooth of the month</h3><b class="bt-n" aria-label="${n} of 12 months">${n}/12</b></div>
+    // Twelve bulbs, one per month: a month's bulb lights up once it has a photo
+    const bulbs = MONTHS.map((_, m) => `<i class="${have.has(m) ? 'on' : ''}" style="--d:${(1 - ((m - 5.5) / 6) ** 2).toFixed(3)}"></i>`).join('');
+    return `<section class="lv-card bt" data-kind="booth">
+      <div class="bt-lights" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 0Q50 200 100 0" fill="none" vector-effect="non-scaling-stroke"/></svg>${bulbs}</div>
+      <h3>Photobooth of the month</h3>
       <div class="lv-wrn">${arrow(-1, 'Previous')}<b aria-live="polite">${y}</b>${arrow(1, 'Next')}</div>
+      <p class="bt-n" aria-label="${n} of 12 months"><b>${n}</b>/12</p>
       <ul class="bt-wall">${MONTHS.map((_, m) => cell(m)).join('')}</ul>
-      <button type="button" class="btn sm wide" data-bw${n ? '' : ' disabled'}>🎞️ Photobooth Wrapped ${y}</button>
-      <p class="hint">${n ? n === 12 ? 'All 12 months. What a year 💕' : 'A month counts once it has a photo.' : 'Tap a month to hang your first strip. A month counts once it has a photo.'}</p></section>`;
+      <button type="button" class="plain bt-tkt" data-bw${n ? '' : ' disabled'}><b>Photobooth Wrapped</b><span>${n ? `Admit two · ${y}` : 'Opens with your first photo'}</span></button>
+      <p class="hint">${n === 12 ? 'All 12 lights are on. What a year 💕' : n ? 'Each photo lights up a bulb.' : 'Tap a month to hang your first strip. Each photo lights up a bulb.'}</p></section>`;
   }
 
   // Clicks on the Love page. true: it was for the photobooth
@@ -164,9 +172,17 @@ function fonts() {
   return Promise.race([all, new Promise(r => setTimeout(r, 3000))]);
 }
 // k: size of the folds and lights (1 = a 1080 px wide poster) · top: how far down the lights hang
-function curtain(g, W, H, k, top) {
+function velvet(g, W, H, k) {
   const step = Math.max(1, Math.round(3 * k));
   for (let i = 0; i < W; i += step) { const x = i / k, t = Math.sin(x / 21) + .35 * Math.sin(x / 8.5 + 1); g.fillStyle = `hsl(347 ${62 - t * 3}% ${17 + t * 5.2}%)`; g.fillRect(i, 0, step, H); }
+}
+// The wall's curtain is a thin slice of the same folds, stretched down by CSS
+function velvetVar() {
+  const r = document.documentElement.style; if (r.getPropertyValue('--velvet')) return;
+  const c = document.createElement('canvas'); c.width = 800; c.height = 4; velvet(c.getContext('2d'), 800, 4, .62); r.setProperty('--velvet', `url(${c.toDataURL()})`);
+}
+function curtain(g, W, H, k, top) {
+  velvet(g, W, H, k);
   const v = g.createRadialGradient(W / 2, H * .47, Math.min(W, H) * .28, W / 2, H * .5, Math.hypot(W, H) * .57);
   v.addColorStop(0, 'rgba(255,170,140,.16)'); v.addColorStop(.5, 'rgba(20,0,8,.12)'); v.addColorStop(1, 'rgba(12,0,6,.78)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
   const sag = x => top + 92 * k * (1 - ((x - W / 2) / (W / 2)) ** 2), n = Math.max(6, Math.round(W / (85 * k)));
