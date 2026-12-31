@@ -796,11 +796,31 @@
     <div class="dlg-top"><h2 id="btTitle">Photobooth</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <button type="button" class="plain bt-prev" id="btPrev"></button>
     <input type="file" id="btIn" accept="image/*" hidden>
-    <button type="button" class="btn sm bt-pick" id="btPick">Choose a photo</button>
+    <div class="bt-pick"><button type="button" class="btn sm" id="btPick">Choose a photo</button><button type="button" class="btn sm" id="btCrop" hidden>Crop</button></div>
     <label class="lv-date"><span class="lbl">Date</span><input class="f" id="btDate" type="date"></label>
     <textarea class="f" id="btNote" placeholder="A little note (optional)" maxlength="200" aria-label="Note"></textarea>
     <p class="err" id="btErr" role="alert"></p>
     <div class="dlg-actions"><button type="button" class="btn danger" id="btDel" hidden>Take down</button><button type="submit" class="btn" id="btSave">Save</button></div>
+  </form>
+</dialog>
+<dialog class="dlg mid" id="bhDlg" aria-labelledby="bhT">
+  <form class="dlg-body" id="bhForm" novalidate>
+    <div class="dlg-top"><h2 id="bhT">Photobooth theme</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="bh-main">
+      <canvas class="bh-prev" id="bhPrev" width="540" height="960" role="img" aria-label="Preview of the poster in this theme"></canvas>
+      <div class="bh-side">
+        <div class="bh-list" id="bhList" role="group" aria-label="Themes"></div>
+        <div class="bp-f" id="bhMono" hidden><span class="lbl">Color</span><div class="bh-cols"><span id="bhCols" role="group" aria-label="Colors"></span><label class="bh-own">Your own<input type="color" id="bhCol"></label></div></div>
+        <div class="bp-f" id="bhPhoto" hidden>
+          <input type="file" id="bhIn" accept="image/*" hidden>
+          <div class="bh-btns"><button type="button" class="btn sm" id="bhPick">Choose a photo</button><button type="button" class="btn sm" id="bhCrop" hidden>Crop</button></div>
+          <div id="bhDimRow" hidden><label class="lbl" for="bhDim">Darken <output id="bhDimV"></output></label><input type="range" class="bp-dim" id="bhDim" min="0" max="80" step="5"></div>
+        </div>
+      </div>
+    </div>
+    <p class="hint left">You'll both see this theme.</p>
+    <p class="err" id="bhErr" role="alert"></p>
+    <div class="dlg-actions"><button type="submit" class="btn" id="bhOk">Use this theme</button></div>
   </form>
 </dialog>
 <dialog class="bw" id="btWr" aria-label="Photobooth Wrapped">
@@ -836,7 +856,7 @@
     <div class="lv-photo" id="lvPhotoRow" hidden>
       <div id="lvPhotoPrev"></div>
       <input type="file" id="lvPhotoIn" accept="image/*" hidden>
-      <button type="button" class="btn sm" id="lvPhoto"><svg><use href="#i-photo"/></svg>Photo</button><button type="button" class="btn sm" id="lvPhotoX" hidden>Remove photo</button>
+      <button type="button" class="btn sm" id="lvPhoto"><svg><use href="#i-photo"/></svg>Photo</button><button type="button" class="btn sm" id="lvCrop" hidden>Crop</button><button type="button" class="btn sm" id="lvPhotoX" hidden>Remove photo</button>
     </div>
     <p class="err" id="lvErr" role="alert"></p>
     <div class="dlg-actions"><button type="button" class="btn danger" id="lvDel" hidden>Delete</button><button type="submit" class="btn">Save</button></div>
@@ -969,7 +989,7 @@
 <dialog class="dlg mid" id="bpDlg" aria-labelledby="bpT">
   <form class="dlg-body" id="bpForm" novalidate>
     <div class="dlg-top"><h2 id="bpT">My picture</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
-    <div class="bp-stage" id="bpStage"><img id="bpImg" alt="" draggable="false" hidden><div class="bp-box" id="bpBox" tabindex="0" role="group" aria-label="Crop area. Arrow keys move it, Shift and arrow keys resize it" hidden><b></b><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><i data-h="n"></i><i data-h="s"></i><i data-h="w"></i><i data-h="e"></i></div><p id="bpHint">Choose a picture, then crop it to the part you want</p></div>
+    <div class="bp-stage sh-noswipe" id="bpStage"><img id="bpImg" alt="" draggable="false" hidden><div class="bp-box" id="bpBox" tabindex="0" role="group" aria-label="Crop area. Arrow keys move it, Shift and arrow keys resize it" hidden><b></b><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><i data-h="n"></i><i data-h="s"></i><i data-h="w"></i><i data-h="e"></i></div><p id="bpHint">Choose a picture, then crop it to the part you want</p></div>
     <input type="file" id="bpFile" accept="image/*" hidden>
     <div id="bpCtl" class="bp-ctl" hidden>
       <div class="bp-f"><span class="lbl" id="bpShapeL">Crop shape</span><div class="chips" id="bpShape" role="group" aria-labelledby="bpShapeL"></div></div>
@@ -1109,7 +1129,7 @@
       <p class="lbl">Theme</p>
       <div class="cd-themes" id="cdTheme"></div>
       <p class="lbl">Background photo</p>
-      <div class="dlg-actions wrap"><button type="button" class="btn sm" id="cdPhoto">Choose photo</button><button type="button" class="btn sm danger" id="cdPhotoX">Remove photo</button></div>
+      <div class="dlg-actions wrap"><button type="button" class="btn sm" id="cdPhoto">Choose photo</button><button type="button" class="btn sm" id="cdCrop" hidden>Crop</button><button type="button" class="btn sm danger" id="cdPhotoX">Remove photo</button></div>
       <input type="file" id="cdPhotoIn" accept="image/*" hidden>
       <p class="lbl">Photos on the card</p>
       <div class="seg" id="cdAvs"><button type="button" data-v="one">Their photo</button><button type="button" data-v="both">Both of us</button></div>
@@ -1247,6 +1267,15 @@
   </div>
 </dialog>
 
+<dialog class="dlg mid" id="crDlg" aria-labelledby="crT">
+  <form class="dlg-body" id="crForm" novalidate>
+    <div class="dlg-top"><h2 id="crT">Crop photo</h2><button type="button" class="ic x" data-close aria-label="Cancel">&times;</button></div>
+    <div class="bp-stage sh-noswipe" id="crStage"><canvas id="crImg" width="1" height="1"></canvas><div class="bp-box" id="crBox" tabindex="0" role="group" aria-label="Crop area. Arrow keys move it, Shift and arrow keys resize it"><b></b><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><i data-h="n"></i><i data-h="s"></i><i data-h="w"></i><i data-h="e"></i></div></div>
+    <div class="chips sm" id="crShape" role="group" aria-label="Crop shape"></div>
+    <p class="hint left" id="crNote"></p>
+    <div class="dlg-actions wrap"><button type="button" class="btn" id="crTurn">Rotate</button><button type="button" class="btn" id="crAll">Reset</button><button type="submit" class="btn" id="crOk">Done</button></div>
+  </form>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tmfs" id="tmFs" role="dialog" aria-modal="true" aria-label="Focus timer, full screen" hidden>
   <button class="ic x tmfs-x" id="tmFsX" type="button" aria-label="Exit full screen">&times;</button>

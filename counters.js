@@ -2,6 +2,7 @@
 // Stored in counters/{id}: private (members = [owner]) or shared with the friend (both can edit).
 import { social } from './social.js';
 import { specialDays } from './remind.js';
+import { squeeze } from './crop.js';
 import {
   $, $$, esc, avS, ymd, parse, fmt, T, newId, LONG, IMG, ctrInfo, ctrCount, monthsary, ordinal, CTR,
  ask} from './util.js';
@@ -181,7 +182,7 @@ export function initCounters(api) {
     const mem = [...(D.memories || [])].sort((a, b) => a.date.localeCompare(b.date));
     $('#cdMems').innerHTML = mem.length ? mem.map(m => `<div class="cd-mem"><b>${esc(m.text)}</b><small>${fmt(parse(m.date), LONG)}</small><button type="button" class="ic x" data-mrm="${esc(m.id)}" aria-label="Remove ${esc(m.text)}">&times;</button></div>`).join('') : '<p class="hint left">No memories yet. Add your first date, first trip…</p>';
     $$('#cdTheme [data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (D.theme || 'auto'))));
-    $('#cdPhotoX').hidden = !D.photo;
+    $('#cdPhotoX').hidden = $('#cdCrop').hidden = !D.photo;
     $$('#cdAvs [data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (D.avatars || 'one'))));
     $$('#cdFx [data-fx]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fx === (D.effect || ''))));
     $('#cdFxEmoRow').hidden = D.effect !== 'emoji'; if (act !== $('#cdFxEmo')) $('#cdFxEmo').value = D.fxEmoji || '';
@@ -222,19 +223,17 @@ export function initCounters(api) {
   $('#cdFx').addEventListener('click', e => { const b = e.target.closest('[data-fx]'); if (b) { set({ effect: b.dataset.fx }); if (b.dataset.fx === 'emoji' && !D.fxEmoji) $('#cdFxEmo').focus(); } });
   $('#cdFxEmo').oninput = e => set({ fxEmoji: firstChar(e.target.value.trim()) });
   $('#cdShare').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b && D.owner === me()) set({ members: b.dataset.v === '1' ? [D.owner, D.friend] : [D.owner] }); });
-  // Background photo: cover-cropped to 900×500, JPEG
+  // Background photo: cropped to the card's shape, at most 900×500, JPEG
+  let pic = null; // { src, cut } of the photo just added, so it can be cropped again from the original
+  async function cropPic(src, cut) {
+    const mine = D?.id;
+    try { const r = await api.crop(src, { shapes: ['card'], cut, title: 'Crop for the card' }); if (r && D?.id === mine) { pic = { src, cut: r.cut, id: mine }; set({ photo: squeeze(r.canvas, 380000, [[900, .78], [900, .6], [800, .5]]) }); } }
+    catch (x) { console.warn(x); toast("That photo couldn't be opened. Try a JPG or PNG."); }
+  }
   $('#cdPhoto').onclick = () => $('#cdPhotoIn').click();
-  $('#cdPhotoX').onclick = () => set({ photo: '' });
-  $('#cdPhotoIn').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try {
-      const img = await createImageBitmap(f), W = 900, H = 500, k = Math.max(W / img.width, H / img.height), c = document.createElement('canvas');
-      c.width = W; c.height = H; c.getContext('2d').drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k);
-      let q = 0.78, data = c.toDataURL('image/jpeg', q);
-      while (data.length > 380000 && q > 0.4) data = c.toDataURL('image/jpeg', (q -= 0.1));
-      set({ photo: data });
-    } catch { toast("That photo couldn't be opened. Try a JPG or PNG."); }
-  };
+  $('#cdPhotoX').onclick = () => { pic = null; set({ photo: '' }); };
+  $('#cdPhotoIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) cropPic(f); };
+  $('#cdCrop').onclick = () => (pic?.id === D.id ? cropPic(pic.src, pic.cut) : cropPic(D.photo));
   $('#cdSave').onclick = () => {
     if (D.kind === 'custom' && !D.label) { tab('count'); $('#cdLbl').focus(); return ($('#cdErr').textContent = 'Write what you are counting, e.g. "since we met".'); }
     if (D.effect === 'emoji' && !D.fxEmoji) { tab('fx'); return ($('#cdErr').textContent = 'Pick an emoji to rain.'); }

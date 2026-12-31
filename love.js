@@ -11,6 +11,7 @@ import { social } from './social.js';
 import { store } from './store.js';
 import { initGrid } from './widgets.js';
 import { initBooth } from './booth.js';
+import { squeeze } from './crop.js';
 import { $, $$, esc, newId, ymd, parse, fmt, LONG, MONTHS, T, avS, safeUrl, hostOf, ask, diff, IMG } from './util.js';
 
 const HEARTS = '<svg class="lv-logo" viewBox="0 0 64 48" aria-hidden="true"><path d="M22 44C10 34 3 27 3 17A10 10 0 0 1 22 12a10 10 0 0 1 19 5c0 10-7 17-19 27z" fill="#F06292"/><path d="M42 44C30 34 23 27 23 17a10 10 0 0 1 19-5 10 10 0 0 1 19 5c0 10-7 17-19 27z" fill="none" stroke="#E2336B" stroke-width="3.5"/></svg>';
@@ -335,7 +336,7 @@ export function initLove(api) {
   });
 
   const booth = initBooth(api, {
-    items: () => entries('booth'), save, render: () => render(), names: () => `${S.user?.name || 'Me'} & ${social.s?.profiles.get(partner(active() || { members: [] }))?.name || 'you'}`,
+    items: () => entries('booth'), look: () => items.find(x => x.id === 'booth-look'), save, render: () => render(), names: () => `${S.user?.name || 'Me'} & ${social.s?.profiles.get(partner(active() || { members: [] }))?.name || 'you'}`,
     del: async id => { const p = active(); if (!p) return false; try { await social.delLoveItem(p.id, id); return true; } catch (y) { console.warn(y); oops(); return false; } },
   });
 
@@ -407,25 +408,24 @@ export function initLove(api) {
     $('#lvNote').value = ed.note || ''; $('#lvUrl').value = ed.url || ''; $('#lvUrl').placeholder = c.link ? 'Map or menu link (optional)' : 'https://docs.google.com/…';
     if (c.tabs) $$('#lvStatus [data-v]').forEach((b, i) => { b.textContent = c.tabs[i]; b.setAttribute('aria-pressed', String(b.dataset.v === (ed.status === 'want' ? 'want' : 'seen'))); });
     $$('#lvRate [data-v]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v <= (ed.rating || 0))));
-    $('#lvPhotoX').hidden = !ed.photo; $('#lvPhotoPrev').innerHTML = ed.photo ? `<img src="${esc(ed.photo)}" alt="">` : '';
+    pic = null; drawPhoto();
     $('#lvDel').textContent = 'Delete';
     show(dlg);
   }
   $('#lvStatus').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; ed.status = b.dataset.v === 'want' ? 'want' : 'seen'; $$('#lvStatus [data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   $('#lvRate').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; ed.rating = ed.rating === +b.dataset.v ? 0 : +b.dataset.v; $$('#lvRate [data-v]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.v <= ed.rating))); });
-  // Photos are shrunk to about 640 px so they fit in the database
+  // Photos are cropped, then shrunk to about 640 px so they fit in the database
+  let pic = null; // { src, cut } of the photo just added, so it can be cropped again from the original
+  const drawPhoto = () => { $('#lvPhotoX').hidden = $('#lvCrop').hidden = !ed.photo; $('#lvPhotoPrev').innerHTML = ed.photo ? `<img src="${esc(ed.photo)}" alt="">` : ''; };
+  async function cropPic(src, cut) {
+    const mine = ed;
+    try { const r = await api.crop(src, { cut }); if (r && mine === ed) { ed.photo = squeeze(r.canvas, 390000, [[640, .72], [560, .6]]); pic = { src, cut: r.cut }; drawPhoto(); } }
+    catch (x) { console.warn(x); toast("Couldn't read that photo"); }
+  }
+  $('#lvCrop').onclick = () => (pic ? cropPic(pic.src, pic.cut) : cropPic(ed.photo));
   $('#lvPhoto').onclick = () => $('#lvPhotoIn').click();
-  $('#lvPhotoIn').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f || !f.type.startsWith('image/')) return;
-    try {
-      const img = await createImageBitmap(f), s = Math.min(1, 640 / Math.max(img.width, img.height));
-      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      ed.photo = c.toDataURL('image/jpeg', 0.72);
-      $('#lvPhotoPrev').innerHTML = `<img src="${ed.photo}" alt="">`; $('#lvPhotoX').hidden = false;
-    } catch { toast("Couldn't read that photo"); }
-  };
-  $('#lvPhotoX').onclick = () => { ed.photo = ''; $('#lvPhotoPrev').innerHTML = ''; $('#lvPhotoX').hidden = true; };
+  $('#lvPhotoIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && (!f.type || f.type.startsWith('image/'))) cropPic(f); };
+  $('#lvPhotoX').onclick = () => { ed.photo = ''; pic = null; drawPhoto(); };
   $('#lvForm').addEventListener('submit', e => {
     e.preventDefault();
     const p = active(); if (!p) return close(dlg);

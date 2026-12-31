@@ -2,6 +2,7 @@
 import { $, $$, esc, ask } from './util.js';
 import { store } from './store.js';
 import { pic } from './pic.js';
+import { resizeBox, shiftBox } from './crop.js';
 import { HEX6, toHsv, fromHsv, toHsl, hsl, themeId, themeOf, palette, GOTH, isGoth } from './colors.js';
 
 export function initLook(api, { reveal, setTheme, setBg, bgBase, bgAcc, curLook }) {
@@ -90,23 +91,12 @@ export function initLook(api, { reveal, setTheme, setBg, bgBase, bgAcc, curLook 
     $$('#bpShape [data-shape]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.shape === st.shape))); $$('#bpFit [data-fit]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fit === st.fit)));
   }
   // Drag inside to move; drag a handle to resize (the shape is kept unless it's Free)
-  function resize(s, h, dx, dy) {
-    const M = .08, r = ar(); let { x, y, w, h: hh } = s, x2 = x + w, y2 = y + hh;
-    if (h.includes('w')) x = clamp(x + dx, 0, x2 - M); if (h.includes('e')) x2 = clamp(x2 + dx, x + M, 1); if (h.includes('n')) y = clamp(y + dy, 0, y2 - M); if (h.includes('s')) y2 = clamp(y2 + dy, y + M, 1);
-    w = x2 - x; hh = y2 - y;
-    if (r) { // the opposite corner (or the middle of the opposite side) stays where it is
-      const ax = h.includes('w') ? 1 : h.includes('e') ? 0 : .5, ay = h.includes('n') ? 1 : h.includes('s') ? 0 : .5, px = s.x + s.w * ax, py = s.y + s.h * ay;
-      let nw = h === 'n' || h === 's' ? hh * r : h === 'e' || h === 'w' ? w : Math.max(w, hh * r);
-      const mw = ax === .5 ? 2 * Math.min(px, 1 - px) : ax ? px : 1 - px, mh = ay === .5 ? 2 * Math.min(py, 1 - py) : ay ? py : 1 - py; nw = Math.max(Math.min(nw, mw, mh * r), Math.min(M, mw, mh * r)); w = nw; hh = nw / r; x = px - w * ax; y = py - hh * ay;
-    }
-    return { x: clamp(x, 0, 1), y: clamp(y, 0, 1), w: Math.min(w, 1), h: Math.min(hh, 1) };
-  }
-  const shift = (s, dx, dy) => ({ ...s, x: clamp(s.x + dx, 0, 1 - s.w), y: clamp(s.y + dy, 0, 1 - s.h) });
+  const resize = (s, h, dx, dy) => resizeBox(s, h, dx, dy, ar());
   let g = null;
   box.addEventListener('pointerdown', e => { if (!st || e.button > 0 || g) return; e.preventDefault(); box.focus({ preventScroll: true }); box.setPointerCapture(e.pointerId); g = { id: e.pointerId, x: e.clientX, y: e.clientY, s: st.crop, h: e.target.dataset.h || '' }; });
-  box.addEventListener('pointermove', e => { if (!g || e.pointerId !== g.id) return; const dx = (e.clientX - g.x) / img.offsetWidth, dy = (e.clientY - g.y) / img.offsetHeight; st.crop = g.h ? resize(g.s, g.h, dx, dy) : shift(g.s, dx, dy); drawBox(); });
+  box.addEventListener('pointermove', e => { if (!g || e.pointerId !== g.id) return; const dx = (e.clientX - g.x) / img.offsetWidth, dy = (e.clientY - g.y) / img.offsetHeight; st.crop = g.h ? resize(g.s, g.h, dx, dy) : shiftBox(g.s, dx, dy); drawBox(); });
   for (const t of ['pointerup', 'pointercancel']) box.addEventListener(t, () => { g = null; });
-  box.addEventListener('keydown', e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || !st) return; e.preventDefault(); st.crop = e.shiftKey ? resize(st.crop, d[0] ? 'e' : 's', d[0] * .03, d[1] * .03) : shift(st.crop, d[0] * .02, d[1] * .02); drawBox(); });
+  box.addEventListener('keydown', e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || !st) return; e.preventDefault(); st.crop = e.shiftKey ? resize(st.crop, d[0] ? 'e' : 's', d[0] * .03, d[1] * .03) : shiftBox(st.crop, d[0] * .02, d[1] * .02); drawBox(); });
   new ResizeObserver(() => bd.open && drawBox()).observe(stage);
   $('#bpShape').addEventListener('click', e => { const b = e.target.closest('[data-shape]'); if (b && st) { st.shape = b.dataset.shape; reshape(); drawBox(); } });
   $('#bpFit').addEventListener('click', e => { const b = e.target.closest('[data-fit]'); if (b && st) { st.fit = b.dataset.fit; drawBox(); } });

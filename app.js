@@ -27,6 +27,7 @@ import { SCENES, startScene } from './scenes.js';
 import { pic } from './pic.js';
 import { initLook } from './look.js';
 import { initUpdate } from './update.js';
+import { initCrop } from './crop.js';
 
 // Constants
 const PLURAL = { Activity: 'activities', Homework: 'homework', Quiz: 'quizzes', Study: 'study sessions', Defence: 'defences', Personal: 'personal tasks' };
@@ -2632,6 +2633,7 @@ const api = {
   sbBoxes: () => { fin?.widget(); trips?.widget(); drawPages(); }, // the sidebar's Pages, Finance and Plans boxes
 };
 api.drag = initDrag(api);
+api.crop = initCrop(api);
 const types = initTypes(api); // Task types window (profile menu + Tasks toolbar)
 $('#tyBtn').onclick = () => types.open();
 const sb = initSidebar(api);
