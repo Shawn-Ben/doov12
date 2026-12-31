@@ -1460,7 +1460,7 @@ $('#rlBtn').onclick = async () => {
   location.reload();
 };
 
-// Bottom bar: Today, Calendar, +, Tasks and More to start with. Which buttons it holds and their order can be changed (More → Customize). Pages first; shortcuts open things directly.
+// Bottom bar: Today, Calendar, Tasks, More and + to start with. Which buttons it holds and their order can be changed (More → Customize). Pages first; shortcuts open things directly.
 const NAVS = {
   today: ['Today', 'i-home'], calendar: ['Calendar', 'i-cal'], tasks: ['Tasks', 'i-list'], portfolio: ['Portfolio', 'i-book'], friends: ['Friends', 'i-users'], love: ['Love', 'i-hearts'], finance: ['Finance', 'i-coin'], plans: ['Plans', 'i-bag'], look: ['Theme Editor', 'i-brush'], settings: ['Settings', 'i-gear'],
   timer: ['Focus timer', 'i-clock', () => $('#tmFsGo').click()],
@@ -1475,15 +1475,14 @@ if (!Array.isArray(navSel) || !navSel.length) navSel = NAV_DEF;
 navSel = navSel.filter(k => NAVS[k]);
 if (!navSel.length) navSel = NAV_DEF;
 function drawNav() {
-  const on = navSel.slice(0, navMax()), half = Math.ceil(on.length / 2);
-  $('#addAny').style.order = half * 2 - 1; // the + sits in the middle
+  const on = navSel.slice(0, navMax()), on6 = on.length > 5;
   for (const b of $$('.bnav .sec[data-sec]')) { const i = on.indexOf(b.dataset.sec); b.hidden = i < 0; b.style.order = i * 2; }
   $$('.bnav .nqa').forEach(b => b.remove());
   on.forEach((k, i) => {
     if (!NAVS[k][2]) return;
-    bnav.insertAdjacentHTML('beforeend', `<button class="sec nqa" type="button" data-qa="${k}" aria-label="${NAVS[k][0]}" title="${NAVS[k][0]}" style="order:${i * 2}"><svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg><span class="nl">${NAVS[k][0].replace('Focus timer', 'Timer')}</span></button>`);
+    bnav.insertAdjacentHTML('beforeend', `<button class="sec nqa" type="button" data-qa="${k}" aria-label="${NAVS[k][0]}" title="${NAVS[k][0]}" style="order:${i * 2}"><svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg></button>`);
   });
-  $('#navAdd').style.order = 50; bnav.classList.toggle('many', on.length > 5);
+  $('#navAdd').style.order = 50; $('#addAny').style.order = 60; bnav.classList.toggle('many', on6); // the + is always last, by the thumb
   // a dot on More when a page that isn't on the bar has something waiting (an invite, a request)
   const off = Object.keys(PAGE_DOT).filter(k => !on.includes(k) && pageDot(k));
   $('#moreN').hidden = !off.length;
@@ -1536,7 +1535,7 @@ $('#pgDlg').addEventListener('click', e => { const b = e.target.closest('[data-p
 $('#pgW').addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (!b) return; sb.close(); setTimeout(() => goPage(b.dataset.pg), NAVS[b.dataset.pg][2] ? 280 : 0); });
 $('#pgCustom').onclick = () => { close($('#pgDlg')); navPend = ''; drawNavDlg(); setTimeout(() => show($('#navDlg')), 170); };
 $('#navAdd').onclick = e => { e.stopPropagation(); openPages(); };
-// Add anything: the + in the bar. What fits the page you're on comes first
+// Add anything: the + at the end of the bar opens a menu that grows out of it. What fits the page you're on comes first
 const ADDS = {
   task: ['Task', 'i-list', 'Homework, a quiz, an errand', () => openForm(null, S.sec === 'today' || (S.sec === 'tasks' && S.range === 'day') ? ymd(S.sec === 'today' ? T.today : S.dd) : '')],
   load: ['Class or study load', 'i-cap', 'From a picture, or typed in', () => api.studyLoad.open()],
@@ -1550,11 +1549,17 @@ const ADD_1ST = { portfolio: 'load', finance: 'spend', plans: 'trip', love: 'pho
 const adDlg = $('#adDlg');
 function openAdd() {
   const f = ADD_1ST[S.sec] || 'task', ok = Object.keys(ADDS).filter(k => k !== 'photo' || love.paired()), first = ok.includes(f) ? f : 'task';
-  $('#adGrid').innerHTML = [first, ...ok.filter(k => k !== first)].map((k, i) => `<button type="button" class="plain pg-t${i ? '' : ' ad-1'}" data-ad="${k}"><span class="pg-i"><svg aria-hidden="true"><use href="#${ADDS[k][1]}"/></svg></span><span class="pg-n"><b>${ADDS[k][0]}</b><small>${ADDS[k][2]}</small></span></button>`).join('');
-  $('#adQa').reset(); $('#adPrev').hidden = true; show(adDlg);
+  $('#adGrid').innerHTML = [first, ...ok.filter(k => k !== first)].map((k, i) => `<button type="button" class="plain pg-t${i ? '' : ' ad-1'}" style="--n:${ok.length - 1 - i}" data-ad="${k}"><span class="pg-i"><svg aria-hidden="true"><use href="#${ADDS[k][1]}"/></svg></span><span class="pg-n"><b>${ADDS[k][0]}</b><small>${ADDS[k][2]}</small></span></button>`).join('');
+  $('#adQa').reset(); $('#adPrev').hidden = true;
+  // The menu's own × lies exactly on the +, so the button seems to turn into it. No + on screen (minimized bar): the corner it'd be in
+  const r = $('#addAny').getBoundingClientRect(), s = r.width || 48;
+  const x = r.width ? innerWidth - r.right : 16, y = r.width ? innerHeight - r.bottom : 24;
+  for (const [k, v] of [['--ax', x], ['--ay', y], ['--as', s]]) adDlg.style.setProperty(k, v + 'px');
+  navigator.vibrate?.(8); show(adDlg); $('.dlg-body', adDlg).scrollTop = 0;
   if (matchMedia('(pointer: fine)').matches) $('#adQa').q.focus(); // not on phones, where the keyboard would cover the choices
 }
 $('#addAny').onclick = openAdd;
+addEventListener('resize', () => { if (adDlg.open && $('#addAny').offsetWidth) { const r = $('#addAny').getBoundingClientRect(); adDlg.style.setProperty('--ax', innerWidth - r.right + 'px'); adDlg.style.setProperty('--ay', Math.max(0, innerHeight - r.bottom) + 'px'); } });
 $('#adGrid').addEventListener('click', e => { const b = e.target.closest('[data-ad]'); if (!b) return; close(adDlg); setTimeout(ADDS[b.dataset.ad][3], 170); });
 { // press and hold (or right click) a bar button
   let lp = null, fired = 0;

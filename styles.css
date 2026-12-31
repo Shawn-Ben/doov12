@@ -946,7 +946,7 @@ button.ctr-card:hover{filter:brightness(1.04)}button.ctr-card:active{transform:s
 .card.sw-go::after{opacity:1}
 /* Bottom bar minimize */
 .nmin{position:absolute;left:50%;top:-15px;transform:translateX(-50%);width:34px;height:20px;border-radius:12px 12px 6px 6px;display:grid;place-items:center;padding:0;background:var(--nav-g);border:2px solid var(--nav-edge);border-bottom:0;color:inherit;box-shadow:0 -3px 8px rgba(10,16,40,.15)}
-.nmin svg{width:20px;height:20px;fill:currentColor;transition:transform .25s var(--ease)}
+.nmin svg{display:block;width:20px;height:16px;fill:currentColor;transition:transform .25s var(--ease)}
 .bnav.mini{gap:0;padding:0;width:150px;height:8px;border-radius:8px;cursor:pointer;animation:none;transition:none;box-shadow:0 4px 14px rgba(10,16,40,.25)}
 .bnav.mini > :not(.nmin){display:none}
 .bnav.mini .nmin{top:-34px;width:40px;height:40px;border-radius:50%;border:2px solid var(--nav-edge);box-shadow:0 6px 16px rgba(10,16,40,.28);animation:pop .3s var(--ease)}
@@ -2480,7 +2480,6 @@ body.nav-mini .ddock{bottom:calc(44px + env(safe-area-inset-bottom))}
   .dlg:not(.tour,.srch){inset:env(safe-area-inset-top) 0 0;margin:auto 0 0;width:100%;max-width:none;max-height:calc(100dvh - env(safe-area-inset-top) - 10px)}
   :root .dlg:not(.tour,.srch) > .dlg-body{max-height:calc(100dvh - env(safe-area-inset-top) - 10px);border-bottom-width:0;border-bottom-left-radius:0;border-bottom-right-radius:0;
     padding-top:30px;padding-bottom:calc(18px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(0,0,0,.32)!important}
-  :root:is([data-style=original],[data-style=clean]) .dlg:not(.tour,.srch) > .dlg-body{border-top-left-radius:26px;border-top-right-radius:26px}
   .dlg:not(.tour,.srch)[open]{animation:sheetIn .34s cubic-bezier(.2,.9,.25,1)}
   .dlg:not(.tour,.srch).closing{animation:sheetOut .2s cubic-bezier(.4,0,.8,.4) forwards}
   .dlg:not(.tour,.srch)::backdrop{opacity:var(--bd,1)}
@@ -3303,36 +3302,62 @@ main{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 @media (prefers-reduced-motion:no-preference){.bw-strip{animation:bwDrop .55s cubic-bezier(.2,.9,.3,1.15) both}.bw-in,.bw-poster{animation:fade .5s ease both}}
 @keyframes bwDrop{from{transform:translateY(-60vh) rotate(-9deg)}}
 
-/* ---------- Bottom bar: names under the icons, and the + in the middle ---------- */
-.nl{display:block;margin-top:3px;font-size:11px;line-height:1.1;letter-spacing:0;white-space:nowrap}
-.bnav{gap:clamp(8px,2vw,22px)}
-.bnav .sec{align-content:center;width:92px;padding:.4em .3em}
-.nplus{flex:none;display:grid;place-items:center;align-self:center;width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,var(--k-sel-top),var(--k-sel));color:var(--k-sel-ink);border:2px solid var(--k-sel-edge);box-shadow:0 3px 0 var(--ledge),0 6px 14px rgba(10,16,40,.22);transition:transform .15s var(--ease)}
-.nplus svg{width:30px;height:30px;fill:currentColor}
-.nplus:active{transform:scale(.93)}
+/* ---------- Bottom bar: same-size icon buttons with the + at the end, and the same padding on every side ---------- */
+.bnav,.bnav.pinned,.bnav.many{--bw:84px;--bh:56px;--np:12px;--ng:clamp(8px,1.6vw,18px);gap:var(--ng);padding:var(--np)}
+.bnav .sec,.bnav.many .sec,.bnav.pinned .sec{display:grid;place-items:center;place-content:center;width:var(--bw);height:var(--bh);min-width:0;padding:0;font-size:16px;line-height:0}
+.bnav .sec svg{display:block;width:30px;height:30px}
+.nplus{flex:none;display:grid;place-items:center;place-content:center;align-self:center;width:var(--bh);height:var(--bh);border-radius:50%;background:linear-gradient(180deg,var(--k-sel-top),var(--k-sel));color:var(--k-sel-ink);border:2px solid var(--k-sel-edge);box-shadow:0 3px 0 var(--ledge),0 6px 14px rgba(10,16,40,.22)}
+.nplus svg{display:block;width:32px;height:32px;fill:currentColor}
 .nplus:focus-visible{outline:3px solid currentColor;outline-offset:2px}
 :root:is([data-style=fancy],[data-style=glass]) .nplus{background:var(--toast);color:var(--toast-ink);border-color:transparent}
-.bnav.many .sec{width:84px;padding:.4em .2em}
 @media (max-width:700px),(max-height:500px){
-  .bnav,.bnav.pinned{gap:clamp(2px,1.2vw,8px);padding:7px 9px}
-  .bnav .sec{width:clamp(50px,17.5vw,72px);min-width:0;padding:6px 2px;font-size:14px}
-  .bnav .sec svg{width:22px;height:22px}
-  .nl{font-size:10.5px}
-  .nplus{width:50px;height:50px}
+  .bnav,.bnav.pinned,.bnav.many{--bw:clamp(44px,15.5vw,62px);--bh:48px;--np:8px;--ng:clamp(3px,1.6vw,8px)}
+  .bnav .sec svg{width:25px;height:25px}
+  .nplus svg{width:28px;height:28px}
 }
-@media (max-width:380px){.bnav .sec svg{width:20px;height:20px}.nl{font-size:10px}.bnav.many .nl{font-size:9px}.nplus{width:44px;height:44px}}
+.bnav.mini{padding:0;gap:0}
 /* the Tasks page's own + is only needed while the bar is minimized */
 #addBtn{display:none}
 body:has(.bnav.mini) #addBtn{display:block}
 
-/* ---------- The + menu ---------- */
-.ad-qa{padding:0}
-.ad-qa .btn{margin:0}
-#adDlg .qa-prev{padding:0 2px;color:inherit}
-#adDlg .qa-prev b{color:inherit}
-.ad-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.ad-grid .ad-1,.ad-grid>:last-child:nth-child(even){grid-column:1/-1}
-.ad-1{background:color-mix(in srgb,currentColor 16%,transparent)}
+/* ---------- The + menu: grows out of the button, which turns into its × ---------- */
+.adm{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:none;color:var(--modal-ink)}
+.adm::backdrop{background:var(--backdrop)}
+.adm[open]::backdrop{animation:fade .25s ease}
+.adm.closing::backdrop{animation:fade .17s ease reverse forwards}
+#adX{position:absolute;right:var(--ax);bottom:var(--ay);width:var(--as);height:var(--as);z-index:1}
+#adX svg{transform:rotate(45deg)}
+.adm .dlg-body{position:absolute;right:max(12px,calc(var(--ax) - 8px));bottom:calc(var(--ay) + var(--as) + 20px);width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - var(--ay) - var(--as) - 32px - env(safe-area-inset-top));padding:10px;gap:8px;overscroll-behavior:contain;transform-origin:calc(100% - var(--as) / 2 - 8px) calc(100% + 20px + var(--as) / 2)}
+.adm .ad-qa{display:flex;align-items:center;gap:8px;padding:0}
+.adm .ad-qa .f{flex:1;height:48px;padding:0 14px;font-size:16px;text-align:left}
+.adm .ad-qa .btn{margin:0;height:48px;padding:0 16px}
+.adm .qa-prev{padding:0 6px;color:inherit}
+.adm .qa-prev b{color:inherit}
+.ad-grid{display:flex;flex-direction:column;gap:4px}
+.ad-grid .pg-t{min-height:50px;padding:6px;background:none}
+.ad-grid .pg-t.ad-1{background:color-mix(in srgb,currentColor 12%,transparent)}
+.ad-grid .pg-i{width:38px;height:38px}
+.ad-grid .pg-n{flex:1;min-width:0}
+.ad-grid .pg-t:active{background:color-mix(in srgb,currentColor 18%,transparent);transform:scale(.97)}
+.ad-grid .pg-t{transition:transform .3s var(--spring),background .15s}
+@media (max-height:560px){.ad-grid .pg-n small{display:none}.ad-grid .pg-t{min-height:44px;padding:4px}.ad-grid .pg-i{width:36px;height:36px}}
+/* One spring for the bar, the + and its menu: quick, with a small overshoot */
+:root{--spring:cubic-bezier(.3,1.45,.5,1)}
+.nplus{transition:transform .35s var(--spring)}
+.nplus:active{transform:scale(.88);transition-duration:.08s}
+.bnav .sec svg{transition:transform .35s var(--spring)}
+.bnav .sec:active svg{transform:scale(.82);transition-duration:.08s}
+.bnav .sec:active{transform:none}
+.adm[open] #adX svg{animation:adTurn .36s var(--spring) both}
+.adm.closing #adX svg{animation:adBack .16s ease forwards}
+.adm[open] .dlg-body{animation:adUp .36s var(--spring) both}
+.adm.closing .dlg-body{animation:adDown .16s cubic-bezier(.4,0,.8,.4) forwards}
+.adm[open]:not(.closing) .ad-grid>*{animation:adRow .32s var(--spring) backwards;animation-delay:calc(var(--n,0) * 18ms)}
+@keyframes adUp{from{opacity:0;transform:scale(.35)}45%{opacity:1}}
+@keyframes adDown{to{opacity:0;transform:scale(.5)}}
+@keyframes adTurn{from{transform:rotate(0)}}
+@keyframes adBack{to{transform:rotate(0)}}
+@keyframes adRow{from{opacity:0;transform:translateY(14px)}}
 
 /* ---------- Today ---------- */
 .td{width:min(1120px,100%);margin:0 auto;padding:clamp(16px,3vw,30px) clamp(12px,3vw,28px)}
@@ -3427,3 +3452,65 @@ body:has(.bnav.mini) #addBtn{display:block}
 #slDates[hidden]{display:none}
 @media (max-width:640px){.sl-act .btn{padding-inline:.8em}.pf-top #pfLoad{padding-inline:.8em}}
 @media (prefers-reduced-motion:reduce){.sl-spin{animation-duration:2.5s}}
+
+/* ---------- Concentric corners ----------
+   A box's corner = the corner of what sits in it + the padding between them, so both curves share one center.
+   --ri: rows and fields, --rb: buttons, --rc: task cards, --sr1: bar buttons (round unless a style sets it). The sharp styles (pixel, square, terminal, magazine,
+   futuristic, gothic) and the hand-drawn or cut ones (notebook, manga, robotic) keep their own shapes. */
+:root{--ri:var(--fr);--rb:15px;--rc:12px;--sr1:999px}
+:root[data-style=clean]{--rb:12px;--rc:14px;--sr1:14px}
+:root[data-style=fancy],:root[data-style=glass]{--rb:22px;--rc:22px}
+:root[data-style=brutal]{--rb:12px;--rc:14px;--sr1:12px}
+:root[data-style=industrial]{--rb:10px;--rc:18px;--sr1:10px}
+:root[data-style=clay]{--rb:20px;--rc:24px;--sr1:20px}
+:root[data-style=neon]{--rb:22px;--rc:16px}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .bnav:not(.mini){--sr:min(var(--sr1),calc(var(--bh) / 2));border-radius:calc(var(--sr) + var(--np) + 2px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .bnav .sec{border-radius:var(--sr)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .fin-card{border-radius:calc(var(--ri) + clamp(14px,2vw,20px))}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .lv-card:not(.lw){border-radius:calc(var(--ri) + 15px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) :is(.fin-card,.lv-card) :is(.pf-row,.mi,.f,.lv-ctr,.lv-addb){border-radius:var(--ri)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .menu{border-radius:calc(var(--ri) + 16px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .menu .mi{border-radius:var(--ri)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .dlg-body{border-radius:calc(var(--rb) + clamp(14px,1.8vw,22px) + 4px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .dlg-body.srch-b{border-radius:calc(var(--ri) + 14px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .dlg-body .w-row{border-radius:calc(var(--rb) + 3px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) #comDlg .f{border-radius:var(--rb)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .panel{border-radius:calc(var(--rc) + 14px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) :is(.sl-c,.sl-box){border-radius:calc(var(--ri) + 13px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .pg-t{border-radius:calc(var(--rb) + 3px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .pg-i{border-radius:max(4px,calc(var(--rb) - 9px))}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .pg-w .pg-t{border-radius:17px}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .pg-w .pg-i{border-radius:9px}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .te-card{border-radius:calc(var(--r) + 15px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .te .te-t{border-radius:20px}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .te-t .te-sm{border-radius:11px}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .sp{border-radius:0 calc(var(--rb) + 18px) calc(var(--rb) + 18px) 0}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .sp-foot{border-bottom-right-radius:calc(var(--rb) + 16px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .sps{border-radius:calc(var(--ri) + 12px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .sps .btn.wide{border-radius:var(--ri)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .te-cv .mk-2{border-radius:calc(var(--r) - 15px)}
+@media (min-width:701px){:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .panel.te{border-radius:46px}}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .pill .pa{border-radius:calc(var(--rb) - 4px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .mk-card .mk-k{border-radius:max(4px,calc(var(--r) - 15px))}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .lv-go{border-radius:calc(var(--rb) + 10px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .lv-tl .lv-it{border-radius:19px}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .bnav .nplus{border-radius:var(--sr)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) #adX{border-radius:min(var(--sr1),calc(var(--as) / 2))}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .adm .dlg-body{border-radius:calc(var(--ri) + 12px)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .adm :is(.f,.btn,.pg-t){border-radius:var(--ri)}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .adm .pg-i{border-radius:max(4px,calc(var(--ri) - 6px))}
+/* the + in the sharp and hand-drawn styles matches their other buttons */
+:root[data-style=magazine] .nplus{border-radius:0}
+:root[data-style=futuristic] .nplus{border-radius:3px}
+:root[data-style=gothic] .nplus{border-radius:2px}
+:root[data-style=robotic] .nplus{border-radius:3px 9px 3px 9px}
+:root[data-style=notebook] .nplus{border-radius:var(--wob2)}
+:root[data-style=manga] .nplus{border-radius:22px 20px 24px 18px/20px 24px 18px 22px}
+/* see-through styles: the + menu is almost solid, so it reads well even where the blur behind it doesn't draw */
+:root:is([data-style=fancy],[data-style=glass]) .adm .dlg-body{background:color-mix(in srgb,var(--hdr) 94%,transparent)}
+/* sharp and hand-drawn styles: the menu's rows follow their other buttons */
+:root:is([data-style=futuristic],[data-style=gothic],[data-style=robotic]) :is(.pg-t,.pg-i){border-radius:3px}
+:root[data-style=notebook] :is(.pg-t,.pg-i){border-radius:var(--wob2)}
+/* small square icon buttons: no side padding, so the icon sits in the middle on iPhone too */
+.pre-act .ic{padding:0;justify-content:center;align-content:center}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .pre-it{border-radius:19px}

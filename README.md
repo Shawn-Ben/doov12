@@ -63,8 +63,8 @@ Past occurrences of repeating items count as None.
 Undated items show in every Tasks view but never on the calendar. Repeating items (daily / weekly / monthly / yearly / every N days) appear on each occurrence.
 
 ## Getting around
-- **Bottom bar:** Today, Calendar, **+**, Tasks and More. Every other page (Portfolio, Friends, Love, Finance, Plans, Theme Editor, Settings) is under **More**. Swap or reorder buttons in More → Customize.
-- **+** adds a task, a class or study load, an expense, a reminder, a trip, a photo (with a partner) or a folder. What fits the page you're on comes first, and the box on top takes a sentence like `math quiz fri 3pm`.
+- **Bottom bar:** Today, Calendar, Tasks, More and **+**. Every other page (Portfolio, Friends, Love, Finance, Plans, Theme Editor, Settings) is under **More**. Swap or reorder buttons in More → Customize.
+- **+** (at the right end of the bar) opens a menu to add a task, a class or study load, an expense, a reminder, a trip, a photo (with a partner) or a folder. What fits the page you're on comes first, and the box on top takes a sentence like `math quiz fri 3pm`.
 - **Today** is the first screen: what's next, today's schedule with the free time between things, what's left to do, and bills due soon.
 - **Settings** (the gear, your photo → Settings, or More): account, notifications, look, pages and tools, data and help on one page with a search.
 
