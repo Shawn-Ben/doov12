@@ -782,6 +782,37 @@
   </form>
 </dialog>
 
+<dialog class="dlg small2" id="lwDlg" aria-labelledby="lwT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="lwT">Add widget</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <ul class="lw-list" id="lwList"></ul>
+    <p class="hint" id="lwNone" hidden>Every widget is already on your page.</p>
+    <button type="button" class="btn sm wide" id="lwNew">＋ Make your own card</button>
+    <button type="button" class="plain lv-x" id="lwReset">Reset to how it started</button>
+  </div>
+</dialog>
+<dialog class="dlg small2" id="btDlg" aria-labelledby="btTitle">
+  <form class="dlg-body" id="btForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="btTitle">Photobooth</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <button type="button" class="plain bt-prev" id="btPrev"></button>
+    <input type="file" id="btIn" accept="image/*" hidden>
+    <button type="button" class="btn sm bt-pick" id="btPick">Choose a photo</button>
+    <label class="lv-date"><span class="lbl">Date</span><input class="f" id="btDate" type="date"></label>
+    <textarea class="f" id="btNote" placeholder="A little note (optional)" maxlength="200" aria-label="Note"></textarea>
+    <p class="err" id="btErr" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="btDel" hidden>Take down</button><button type="submit" class="btn" id="btSave">Save</button></div>
+  </form>
+</dialog>
+<dialog class="bw" id="btWr" aria-label="Photobooth Wrapped">
+  <div class="bw-body">
+    <div class="bw-bars" id="btBars" aria-hidden="true"></div>
+    <div class="bw-slide" id="btSlide" aria-live="polite"></div>
+    <p class="bw-hint" id="btHint">Tap to continue</p>
+    <button type="button" class="plain bw-tap l" id="btBack" aria-label="Previous"></button><button type="button" class="plain bw-tap r" id="btNext" aria-label="Next"></button>
+    <button type="button" class="plain bw-save" id="btSavePos" hidden>Save poster</button>
+    <button type="button" class="plain bw-x" data-close aria-label="Close">&times;</button>
+  </div>
+</dialog>
 <dialog class="dlg small2" id="lvDlg">
   <form class="dlg-body" id="lvForm" autocomplete="off" novalidate>
     <div class="dlg-top"><h2 id="lvTitle">Add</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>

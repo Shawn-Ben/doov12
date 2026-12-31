@@ -206,6 +206,7 @@ function setSec(sec) {
   if (sec !== 'look') preMode = false;
   if (sec !== 'portfolio') folders?.reset();
   if (sec !== 'finance') fin?.reset();
+  love?.home(); // back to its widgets
   scrollTo(0, 0);
   render();
 }

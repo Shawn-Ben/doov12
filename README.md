@@ -31,6 +31,8 @@ npx serve .        # or: python3 -m http.server
 | `social.js` | Friends: requests, sharing, filters, friends' tasks, Set tasks, nudges (Firebase only) |
 | `sidebar.js` | Sidebar: search, progress, this week's stats, mini calendar, filters, upcoming, overdue, archive, focus timer, friends |
 | `chime.js` | The focus timer's ringtone (made in code, no sound file) |
+| `widgets.js` | Moving widgets around by holding and dragging (Love page) |
+| `booth.js` | Photobooth of the month, Photobooth Wrapped and its poster |
 | `util.js` | Shared helpers: dates, repeats, done state, priority, avatars and status animations |
 | `firebase-config.js` | Paste your Firebase config here |
 | `sw.js` | Offline cache (bump `VERSION` on each deploy) |
@@ -90,6 +92,8 @@ Search, today's progress, **This week** (finished, on-time rate, busiest day, fo
 - **Safety:** in a friend's ⚙ settings, **Mute** their nudges, **Block** (unfriends them; they can't send requests) or **Report** (saved to the `reports` collection for you to review in the Firebase console). Blocked people are listed at the bottom of Friends.
 - **Status** (dropdown in the profile menu or your card in Friends): Free (green ring), Busy (tired eyes), Away (zzz), Vacation (rolling wave), Studying (flipping book), Locked in (fire), Working out (barbell), In class (writing pencil), Gaming (wiggling controller), Listening to music (floating notes), Commuting (bus), Sick (bobbing 🤒), Do not disturb (red ring), Sleeping (moon + stars), or **Custom** (your own emoji + text). Animations are plain CSS, so they work in the installed PWA; they pause if the device has Reduce Motion on.
 - **Bottom bar friends:** in a friend's ⚙ settings choose **Show in bar** (max 3). A 4th asks which one to replace. Tap a pinned photo to open that friend's settings. Pins sync across your devices.
+- **Love page widgets:** everything on the page is a widget that opens its full list. Hold one (or tap Edit) to arrange: drag to move, − to remove, the corner for small, wide or large. Removing one keeps what's in it; **Add widget** brings it back. What's inside is shared; each partner arranges their own page.
+- **Love page → Photobooth of the month:** a wall of 12 photo strips per year. A month counts only once it has a photo. **Photobooth Wrapped** plays the year back like a story and ends on a poster to save.
 - **Love page → To go!** Places you two want to go: the place, and optionally a type of date (Dinner, Beach… or your own), a planned date, a map or menu link and a note. Sort them into folders. **Add to Plans** puts a place in one of your trips or starts a new one; **We went!** moves it to Our dates.
 - **Love page → Year Wrapped:** the places you two went to, as a numbered list per year, split by month. Switch between Year and Month and use the arrows to look back. Each entry has a place, a date and an optional note.
 - **Day counters** (Friends → 💞 Day counters, or a friend's ⚙ settings → Day counters): count days as friends, days as lovers, or anything you name ("🌙 since we met"). You can have several per friend. Tap a card to **Customize**:
