@@ -215,7 +215,7 @@ function setSec(sec) {
   if (sec === 'settings') { $('#setFind').value = ''; findSet(); renderSet(); drawPresets(); updPushLbl(); }
   if (sec !== 'portfolio') folders?.reset();
   if (sec !== 'finance') fin?.reset();
-  love?.home(); // back to its widgets
+  love?.home(); day?.home(); // back to their widgets, not arranging
   scrollTo(0, 0);
   render();
 }
@@ -2673,7 +2673,7 @@ function logFocus(min, id) {
 
 // Feature modules
 const api = {
-  S, pool, archived, pager, swipe, keyOf, byKey, byId, items, fPass, setFilters, openTask, askDone, setDone, goDay, openAdd, signOut, toast, oops, render, setSec,
+  S, pool, archived, pager, swipe, keyOf, byKey, byId, items, fPass, setFilters, openTask, askDone, setDone, goDay, goPage, openAdd, signOut, toast, oops, render, setSec,
   saveTask, setArchived, openForm, newTask, fname, isFriend, circles, cirRow, cirPool, cirName, show, close, busy, logFocus, autoStatus, notify, others, bgfx,
   setShow: (fid, show) => saveNote(fid, { show }, show ? `Showing ${fname(fid)}'s tasks` : `${fname(fid)}'s tasks hidden`),
   quiet: () => QUIET.includes(S.user?.status),

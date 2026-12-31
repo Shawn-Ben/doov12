@@ -318,5 +318,5 @@ export function initCounters(api) {
   $('#msDlg').addEventListener('close', () => { popNow = null; });
 
   function onSocial() { migrate(); if (dlg.open && D && !isNew && !list().some(c => c.id === D.id)) { close(dlg); toast('That counter was removed.'); } }
-  return { with: fid => list().filter(c => other(c) === fid && ctrInfo(c)), render, renderFor, chipsFor, open, check, remind, onSocial, cardHTML };
+  return { all: () => list().filter(c => ctrInfo(c)).map(c => ({ ...c, name: `${ctrInfo(c).emo || '⭐'} ${c.kind === 'countdown' ? 'Countdown ' : ''}${kindLbl(c)} with ${prof(other(c)).name}` })), with: fid => list().filter(c => other(c) === fid && ctrInfo(c)), render, renderFor, chipsFor, open, check, remind, onSocial, cardHTML };
 }

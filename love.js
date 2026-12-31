@@ -1,5 +1,5 @@
 // Love page: shared with one partner (a friend) after they accept. Its widgets open the full cards; what's in them is shared,
-// but each of you arranges your own page: prefs.lov { on: [{ k, s: small | wide | large }], off: [k] }
+// but each of you arranges your own page: prefs.lov { on: [{ k, s: small | medium | large }], off: [k] }
 // The Lovers counter widget shows one of your day counters with your partner (counters.js); prefs.lovCtr: which one
 //   love/{pairId}          members[2], by, ok{uid: true}, at      pairId = both uids sorted, so a pair has one page
 //   love/{pairId}/items/x  kind: movie | game | date | idea | bucket | link   the built-in cards
@@ -10,7 +10,7 @@
 //                          Photobooth strips have sec "booth" (see booth.js)
 import { social } from './social.js';
 import { store } from './store.js';
-import { initGrid } from './widgets.js';
+import { initGrid, SIZES, sizeOf } from './widgets.js';
 import { initBooth } from './booth.js';
 import { squeeze } from './crop.js';
 import { $, $$, esc, newId, ymd, parse, fmt, LONG, MONTHS, T, avS, safeUrl, hostOf, ask, diff, IMG } from './util.js';
@@ -28,9 +28,8 @@ const BUILT = {
   wrap: { t: 'Year Wrapped', i: '🎁', one: 'Place', ph: 'e.g. El Poco Cantina, Taft', as: 'item', date: true, need: true, note: true, own: true }, // own: drawn by wrapped()
 };
 // Widgets: the page to start with, and what the Add widget list says
-const START = [['days', 'wide'], ['ctr', 'wide'], ['booth', 'wide'], ['wrap', 'small'], ['togo', 'small'], ['date', 'wide'], ['movie', 'small'], ['game', 'small'], ['idea', 'small'], ['bucket', 'small'], ['link', 'wide']];
+const START = [['days', 'small'], ['ctr', 'medium'], ['wrap', 'small'], ['booth', 'large'], ['togo', 'small'], ['date', 'medium'], ['movie', 'small'], ['game', 'small'], ['idea', 'small'], ['bucket', 'medium'], ['link', 'medium']];
 const ABOUT = { days: 'How long you two have been together', ctr: 'One of your day counters, with its theme and photo', booth: 'One photo strip a month, 0/12 to 12/12', wrap: 'The places you went to, by year and month', togo: 'Places you want to go', date: 'Your dates, with photos', movie: 'Watched and want to watch', game: 'Played and want to play', idea: 'Date ideas, and one picked for you', bucket: 'Things to do together someday', link: 'Shared docs, playlists and lists' };
-const SIZES = ['small', 'wide', 'large'];
 // Types of date for To go! (a typed one works too). food: goes to Plans as a meal
 const TYPES = { Dinner: '🍽️', Lunch: '🥪', Coffee: '☕', Movie: '🎬', Beach: '🏖️', 'Out of town': '🚗', 'Stay in': '🏠' };
 const PLAN_KIND = { Dinner: 'food', Lunch: 'food', Coffee: 'food', Beach: 'sight', 'Out of town': 'sight' };
@@ -110,12 +109,11 @@ export function initLove(api) {
   // ---------- Widgets ----------
   const names = k => (k === 'days' ? { t: 'Days together', i: '💞' } : k === 'ctr' ? { t: 'Lovers counter', i: '💘' } : k === 'booth' ? { t: 'Photobooth of the month', s: 'Photobooth', i: '📸' } : cfg(k));
   const every = () => [...START.map(([k]) => k), ...cards().map(c => c.id)];
-  const sizes = k => (k === 'days' ? ['small', 'wide'] : SIZES);
   // What's on my page. Widgets I never placed (a new card, or a new kind) go at the end.
   function layout() {
     const p = store.prefs.lov, all = every(), off = p?.off || [], seen = new Set();
-    const on = (p?.on || START.map(([k, s]) => ({ k, s }))).filter(w => w && all.includes(w.k) && !seen.has(w.k) && seen.add(w.k)).map(w => ({ k: w.k, s: sizes(w.k).includes(w.s) ? w.s : 'small' }));
-    for (const k of all) if (!seen.has(k) && !off.includes(k)) on.push({ k, s: k === 'ctr' ? 'wide' : 'small' });
+    const on = (p?.on || START.map(([k, s]) => ({ k, s }))).filter(w => w && all.includes(w.k) && !seen.has(w.k) && seen.add(w.k)).map(w => ({ k: w.k, s: sizeOf(w.s) }));
+    for (const k of all) if (!seen.has(k) && !off.includes(k)) on.push({ k, s: k === 'ctr' ? 'medium' : 'small' });
     return { on, off: off.filter(k => !seen.has(k)) };
   }
   function saveLayout(on, off) {
@@ -151,7 +149,7 @@ export function initLove(api) {
   }
   function daysTile(s) {
     const d = days(); if (!d) return '<span class="lw-s">Tap to set the day you got together</span>';
-    return `<span class="lw-n">${d.n.toLocaleString('en-US')}<i> day${d.n === 1 ? '' : 's'}</i></span><span class="lw-s">${s === 'small' && d.left ? `${d.short} in ${d.left} day${d.left === 1 ? '' : 's'}` : d.next}</span>`;
+    return `${s === 'small' ? '' : `<span class="lw-art" aria-hidden="true">${HEARTS}</span>`}<span class="lw-n">${d.n.toLocaleString('en-US')}<i> day${d.n === 1 ? '' : 's'}</i></span><span class="lw-s">${s === 'small' && d.left ? `${d.short} in ${d.left} day${d.left === 1 ? '' : 's'}` : d.next}</span>`;
   }
   // The number that matters, one line about it, and the newest (or next) entries when there's room
   function listTile(k, c, s) {
@@ -166,7 +164,7 @@ export function initLove(api) {
     else if (k === 'idea') sub = `idea${n === 1 ? '' : 's'} in the jar`;
     else sub = `${k === 'link' ? 'link' : 'item'}${n === 1 ? '' : 's'}`;
     if (s === 'small') return `<span class="lw-n">${n}</span><span class="lw-s">${sub}</span>`;
-    const rows = list.slice(0, s === 'large' ? 7 : 2);
+    const rows = list.slice(0, s === 'large' ? 7 : 5);
     return `<span class="lw-s"><b>${n}</b> ${long || sub}</span><span class="lw-rows">${rows.map(x => `<span>${k === 'date' && IMG.test(x.photo || '') ? `<img src="${x.photo}" alt="">` : ''}<b>${esc(x.title || hostOf(x.url || ''))}</b><small>${sd(x.date)}</small></span>`).join('') || '<span class="lw-s">Tap to add the first one.</span>'}</span>`;
   }
 
@@ -308,7 +306,7 @@ export function initLove(api) {
       return toast(`${names(k).t} removed. What's in it is kept.`, { label: 'Undo', fn: () => { store.setPrefs({ lov: was || null }); render(); } });
     }
     const rs = t.closest('[data-wrs]');
-    if (rs) { const { on, off } = layout(), k = rs.dataset.wrs, z = sizes(k); saveLayout(on.map(w => (w.k === k ? { k, s: z[(z.indexOf(w.s) + 1) % z.length] } : w)), off); return refocus(k, '.rs'); }
+    if (rs) { const { on, off } = layout(), k = rs.dataset.wrs; saveLayout(on.map(w => (w.k === k ? { k, s: SIZES[(SIZES.indexOf(w.s) + 1) % 3] } : w)), off); return refocus(k, '.rs'); }
     const w = t.closest('.lw'); if (w) { if (!editing) openW(w.dataset.k); return; }
     if (booth.click(t)) return;
     const cu = t.closest('[data-cuse]'); if (cu) { useCtr(cu.dataset.cuse); return $(`[data-cuse="${CSS.escape(cu.dataset.cuse)}"]`, view)?.focus({ preventScroll: true }); }

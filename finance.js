@@ -915,6 +915,7 @@ export function initFinance(api) {
 
   return {
     render, dues, dcard, remind, widget,
+    glance: () => funds().map(f => { const x = sum(f); return { id: f.id, name: f.name, pct: x.pct, sub: status(f, x), ring: ring(x.pct, 34, `${x.pct}% saved`) }; }), // the home page's Funds widget
     badge: () => invites().length + binvites().length,
     // funds and bills you and this friend are both in (Friend card)
     together: fid => [

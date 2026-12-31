@@ -35,7 +35,7 @@ npx serve .        # or: python3 -m http.server
 | `booth.js` | Photobooth of the month, Photobooth Wrapped and the theme picker |
 | `boothlook.js` | The photobooth's themes: colors, fonts, painted backgrounds and the poster |
 | `crop.js` | The crop, resize and rotate window for photos |
-| `today.js` | Today page: what's next, the day's schedule with free time, what's left, bills |
+| `today.js` | Today page (home): its widgets, their sizes and settings, and the empty day |
 | `studyload.js` | Study load window: a picture or typing, a check, then calendar and folders |
 | `loads.js` | Cleans up what the picture reader sends back, shared by the app and the server |
 | `update.js` | Refreshes the app by itself after a deploy, at a moment that interrupts nothing |
@@ -65,7 +65,7 @@ Undated items show in every Tasks view but never on the calendar. Repeating item
 ## Getting around
 - **Bottom bar:** Today, Calendar, Tasks, More and **+**. Every other page (Portfolio, Friends, Love, Finance, Plans, Theme Editor, Settings) is under **More**. Swap or reorder buttons in More → Customize.
 - **+** (at the right end of the bar) opens a menu to add a task, a class or study load, an expense, a reminder, a trip, a photo (with a partner) or a folder. What fits the page you're on comes first, and the box on top takes a sentence like `math quiz fri 3pm`.
-- **Today** is the first screen: what's next, today's schedule with the free time between things, what's left to do, and bills due soon.
+- **Today** is the first screen, made of widgets: up next, schedule, to do, done today, money due, coming up, plus a month, focus time, next trip, funds and a day counter to add. Each comes in three sizes: small (half across), medium (half across, twice as tall) and large (all the way across, twice as tall); the Love page uses the same ones. Tap **Edit** (or hold a widget) to move, resize, remove or add them, and tap one while editing for its settings. Your arrangement syncs.
 - **Settings** (the gear, your photo → Settings, or More): account, notifications, look, pages and tools, data and help on one page with a search.
 
 ## Study load

@@ -1,5 +1,9 @@
-// Movable widgets (Love page): press and hold one to start arranging, then drag to move it. Arrow keys work too.
+// Movable widgets (home and Love pages): press and hold one to start arranging, then drag to move it. Arrow keys work too.
 // The page draws .lw-grid with .lw[data-k] tiles inside; this file only moves them and says what the new order is.
+// Three sizes, in halves of the page's width (on a computer the grid is twice as wide): small is one square,
+// medium is as wide and two high, large goes across and is two high.
+export const SIZES = ['small', 'medium', 'large'], ZN = { small: 'Small', medium: 'Medium', large: 'Large' };
+export const sizeOf = s => (s === 'wide' ? 'medium' : SIZES.includes(s) ? s : 'small'); // wide: the short, wide size there was before
 const HOLD = 380, HOLD_ED = 130, SLOP = 9; // ms to hold (shorter while arranging), px a finger may wander
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 

@@ -553,12 +553,16 @@ export function initTrips(api) {
   }
 
   // ---------- Sidebar widget: the next or current trip ----------
+  const soonest = () => sorted().find(x => x.end >= today());
+  function ahead(t) { // the next three plans of a trip
+    const ps = plansOf(t.id).filter(p => inTrip(t, p.day)), now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    return ps.filter(p => p.day > today() || (p.day === today() && (!p.time || +p.time.slice(0, 2) * 60 + +p.time.slice(3) >= nowM))).sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b)).slice(0, 3);
+  }
   function widget() {
     const el = $('#tpW'); if (!el) return;
-    const t = sorted().find(x => x.end >= today());
+    const t = soonest();
     if (!t) { el.innerHTML = '<button type="button" class="plain fin-wb" data-wtrip=""><span><b>No trip coming up</b></span><small>Plan one in Plans</small></button>'; return; }
-    const ps = plansOf(t.id).filter(p => inTrip(t, p.day)), now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
-    const next = ps.filter(p => p.day > today() || (p.day === today() && (!p.time || +p.time.slice(0, 2) * 60 + +p.time.slice(3) >= nowM))).sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b)).slice(0, 3);
+    const next = ahead(t);
     el.innerHTML = `<button type="button" class="plain fin-wb" data-wtrip="${esc(t.id)}"><span><b>🧳 ${esc(t.name)}</b><b>${esc(when(t).replace(' · today', ''))}</b></span><small>${esc(span(t))}${t.dest ? ' · ' + esc(t.dest) : ''}</small></button>`
       + next.map(p => `<button type="button" class="plain fin-wr" data-wtrip="${esc(t.id)}"><span class="tp-wi" aria-hidden="true">${kindOf(p)[0]}</span><span><b>${esc(p.name)}</b><small>Day ${dayNo(t, p.day)}${p.time ? ' · ' + esc(fmtTime(p.time)) : ''}${p.place ? ' · ' + esc(p.place) : ''}</small></span></button>`).join('');
   }
@@ -570,6 +574,8 @@ export function initTrips(api) {
   });
 
   return {
+    // the home page's Next trip widget
+    next() { const t = soonest(); return t ? { id: t.id, name: t.name, when: when(t).replace(' · today', ''), span: span(t), dest: t.dest || '', plans: ahead(t).map(p => ({ i: kindOf(p)[0], name: p.name, sub: `Day ${dayNo(t, p.day)}${p.time ? ' · ' + fmtTime(p.time) : ''}` })) } : null; },
     render, calItems, dcard, widget, byKey, byId, savePlan, addFrom, seePlan, hasPlan: ref => !!byRef(ref),
     badge: () => invites().length,
     // trips you and this friend are both on (Friend card)
