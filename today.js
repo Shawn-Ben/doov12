@@ -1,9 +1,9 @@
 // Today: the home page, made of widgets. Up next, today's schedule with the free time in between, what's left to do and more.
 // It only shows what other pages hold; ticking a circle marks a task done.
-// Your arrangement is synced: prefs.home { on: [{ k, s: small | medium | large, o: { its own settings } }] }
+// Your arrangement is synced: prefs.home { on: [{ k, s: small | wide | medium | large, o: { its own settings } }] }
 import { store } from './store.js';
-import { initGrid, SIZES, sizeOf, ZN } from './widgets.js';
-import { $, $$, esc, addD, T, ymd, occs, doneAt, markable, repeats, fmt, fmtTime, endTime, label, dueText, diff, parse, prio, tone, MONTHS, DOW } from './util.js';
+import { initGrid, nextSize, SIZES, sizeOf, ZN } from './widgets.js';
+import { $, $$, esc, addD, T, ymd, occs, doneAt, markable, repeats, fmt, fmtTime, endTime, label, dueText, diff, parse, prio, tone, weekOf, MONTHS, DOW } from './util.js';
 
 const HM = /^\d{2}:\d{2}$/, DAY0 = 8 * 60, DAY1 = 22 * 60, GAP = 45; // free time counts from 8 AM to 10 PM, in gaps of 45 minutes or more
 const min = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
@@ -11,7 +11,7 @@ const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60)
 const long = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`);
 const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-// The widgets, each in three sizes (widgets.js). d: what it does · o: its settings, [name, what it's called, choices or 'tog' (on unless turned off)]
+// The widgets, each in four sizes (widgets.js). d: what it does · o: its settings, [name, what it's called, choices or 'tog' (on unless turned off)]
 const DAYS = (...n) => n.map(x => [x, x + ' days']);
 const W = {
   next: { t: 'Up next', i: '⏭️', d: 'What\'s on now, or what comes next' },
@@ -40,6 +40,9 @@ export function freeTime(busy, now) {
 const SUN = '<svg class="td-sun" viewBox="0 0 200 104" aria-hidden="true"><defs><clipPath id="tdSea"><path d="M0 0h200v72H0z"/></clipPath></defs>'
   + '<g clip-path="url(#tdSea)"><g class="td-sun-up"><path class="ray" d="M100 14V4M71 22l-5-9M129 22l5-9M50 43l-9-5M150 43l9-5"/><circle cx="100" cy="66" r="38"/></g></g>'
   + '<path class="sea" d="M22 72h156"/><path class="sea a" d="M56 84h88"/><path class="sea b" d="M78 96h44"/></svg>';
+
+const SUNLET = '<svg class="td-sun" viewBox="40 0 120 104" aria-hidden="true"><path class="ray" d="M100 14V4M71 22l-5-9M129 22l5-9M50 43l-9-5M150 43l9-5"/><path class="disc" d="M62 71a38 38 0 0 1 76 0z"/><path class="sea" d="M44 72h112"/><path class="sea a" d="M66 84h68"/><path class="sea b" d="M82 96h36"/></svg>';
+const NOTHING = 'Nothing listed for now'; // what an empty day, and an empty widget about today, says
 
 export function initToday(api) {
   const { S, show, close, toast } = api, view = $('#today');
@@ -98,41 +101,41 @@ export function initToday(api) {
 
   // ---------- Widgets ----------
   const small = (k, n, sub, extra = '') => `<span class="lw-t">${W[k].t}</span><span class="lw-n">${n}</span>${extra}<span class="lw-s">${sub}</span>`;
-  const none = x => `<p class="td-none">${x}</p>`;
+  const none = x => `<div class="hw-none">${SUNLET}<p>${x}</p></div>`;
   const head = (k, go) => `<button type="button" class="plain hw-h" data-go="${go}"><h3>${W[k].t}</h3><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></button>`;
-  // Medium and large lists: as many rows as fit, then "3 more" (fit)
+  // Lists (every size but small): as many rows as fit, then "3 more" (fit)
   const list = (k, rows, go, empty) => `${head(k, go)}<div class="hw-rows">${rows.join('') || none(empty)}</div><button type="button" class="plain hw-more" data-go="${go}" hidden></button>`;
   const dial = (p, txt) => `<span class="hw-dial"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/>${p > 0 ? `<circle class="on" cx="50" cy="50" r="43" stroke-dasharray="${(270.2 * Math.min(1, p)).toFixed(1)} 270.2" transform="rotate(-90 50 50)"/>` : ''}</svg><span>${txt}</span></span>`;
 
   // Each gives { h: what's inside, go or at: where a tap on the whole widget leads (none: only what's inside can be tapped) }
   const DRAW = {
     next({ t, cur, next, ahead }, z) {
-      const o = cur || next; if (!o) return { h: z === 'small' ? small('next', '✓', 'Nothing else on the clock') : `<h3>Up next</h3>${none('Nothing else on the clock today.')}`, go: 'day' };
+      const o = cur || next; if (!o) return { h: z === 'small' ? small('next', '✓', NOTHING) : `<h3>Up next</h3>${none(NOTHING)}`, go: 'day' };
       const top = cur ? `Now · until ${fmtTime(hm(cur.b))}` : `Next · in ${long(next.a - t)}`, at = `data-open="${esc(key(o))}" data-o="${ymd(T.today)}"`, where = o.t.location ? ' · ' + esc(o.t.location) : '';
       if (z === 'small') return { h: `<span class="lw-t">${top}</span><span class="hw-nm">${esc(o.t.name)}</span><span class="lw-s">${fmtTime(o.t.time)}${where}</span>`, at };
       const main = `<small>${top}</small><b>${esc(o.t.name)}</b><span>${fmtTime(o.t.time)}${+o.t.dur > 0 ? ` – ${fmtTime(endTime(o.t.time, o.t.dur))}` : ''}${where}</span>`, then = ahead.filter(x => x !== o && x.a >= t);
-      if (z === 'medium') return { h: `${main}${then[0] ? `<span class="hw-then">Then ${esc(then[0].t.name)} at ${fmtTime(then[0].t.time)}</span>` : ''}`, at, cls: ' td-next' };
+      if (z !== 'large') return { h: `${main}${then[0] ? `<span class="hw-then">Then ${esc(then[0].t.name)} at ${fmtTime(then[0].t.time)}</span>` : ''}`, at, cls: ' td-next' };
       return { h: `<button type="button" class="plain td-next" ${at}>${main}</button><div class="hw-rows">${then.map(x => row(x, { time: fmtTime(x.t.time), sub: place(x) })).join('')}</div><button type="button" class="plain hw-more" data-go="day" hidden></button>` };
     },
     sched({ t, timed, whole, rems }, z, o) {
       const tm = o.cls === false ? timed.filter(x => !isCls(x)) : timed, ahead = [...tm, ...rems].filter(x => !x.done && x.b >= t).sort((x, y) => x.a - y.a), big = z === 'large';
-      if (z === 'small') return { h: small('sched', ahead.length, ahead.length ? `Next: ${esc(ahead[0].t.name)}, ${fmtTime(ahead[0].t.time)}` : 'Nothing left on the clock'), go: 'day' };
+      if (z === 'small') return { h: small('sched', ahead.length, ahead.length ? `Next: ${esc(ahead[0].t.name)}, ${fmtTime(ahead[0].t.time)}` : NOTHING), go: 'day' };
       const free = o.free !== false && big && tm.length ? freeTime(timed.map(x => [x.a, x.b]), t).map(([a, b]) => ({ free: 1, a, b })) : [];
       const rows = [...ahead, ...free].sort((x, y) => x.a - y.a || x.b - y.b).map(x => (x.free ? `<p class="td-free"><span class="td-time">${fmtTime(hm(x.a))}</span>Free for ${long(x.b - x.a)}</p>`
         : row(x, big ? { time: fmtTime(x.t.time), sub: [place(x), +x.t.dur > 0 && 'until ' + fmtTime(endTime(x.t.time, x.t.dur))].filter(Boolean).join(' · ') } : { sub: fmtTime(x.t.time) + (x.t.location ? ' · ' + esc(x.t.location) : '') })));
       const chips = whole.length ? `<div class="td-all">${whole.map(x => `<button type="button" class="plain td-chip" data-open="${esc(key(x))}" data-o="${ymd(T.today)}">${x.t.event === 'birthday' ? '🎂 ' : ''}${esc(x.t.name)}</button>`).join('')}</div>` : '';
-      return { h: list('sched', chips ? [chips, ...rows] : rows, 'day', tm.length || rems.length ? 'Nothing left on the clock today.' : 'Nothing on the clock today.') };
+      return { h: list('sched', chips ? [chips, ...rows] : rows, 'day', NOTHING) };
     },
-    todo({ todo, late, left }, z, o) {
+    todo({ todo, late }, z, o) {
       const lt = o.late === false ? [] : late, open = [...lt, ...todo.filter(x => !x.done)];
-      if (z === 'small') return { h: small('todo', open.length, open.length ? esc(open[0].t.name) : 'All clear'), go: 'day' };
+      if (z === 'small') return { h: small('todo', open.length, open.length ? esc(open[0].t.name) : todo.length ? 'All done 🎉' : NOTHING), go: 'day' };
       const rows = [...lt.map(x => row(x, { sub: `<em class="td-late">${s(diff(T.today, x.d), 'day')} late</em>${z === 'large' ? ' · ' + esc(label(x.t)) : ''}` })), ...todo.map(x => row(x, { sub: esc(label(x.t)) }))];
-      return { h: list('todo', rows, 'day', left - late.length > 0 ? 'Everything left today has a time.' : 'All clear. Nothing left to do today.') };
+      return { h: list('todo', rows, 'day', NOTHING) };
     },
     done({ ticks }, z) {
-      const n = ticks.length, d = ticks.filter(o => o.done).length, say = !n ? 'Nothing to tick off today' : d === n ? 'All done 🎉' : `${n - d} to go`;
+      const n = ticks.length, d = ticks.filter(o => o.done).length, say = !n ? NOTHING : d === n ? 'All done 🎉' : `${n - d} to go`;
       if (z === 'small') return { h: small('done', `${d}<i> of ${n}</i>`, say, `<span class="fin-bar" aria-hidden="true"><i style="width:${n ? (d / n * 100).toFixed(0) : 0}%"></i></span>`), go: 'day' };
-      const ring = dial(n ? d / n : 0, `<b>${d}</b><small>of ${n}</small>`), rest = ticks.filter(o => !o.done).slice(0, 4);
+      const ring = dial(n ? d / n : 0, `<b>${d}</b><small>of ${n}</small>`), rest = ticks.filter(o => !o.done).slice(0, z === 'wide' ? 2 : 4);
       return { h: z === 'medium' ? `<h3>Done today</h3>${ring}<span class="lw-s">${say}</span>` : `<h3>Done today</h3><span class="hw-split">${ring}<span class="lw-rows"><span><b>${say}</b></span>${rest.map(o => `<span><i aria-hidden="true">○</i><span class="hw-1">${esc(o.t.name)}</span></span>`).join('')}</span></span>`, go: 'day', cls: ' hw-done' };
     },
     money(_, z, o) {
@@ -152,6 +155,11 @@ export function initToday(api) {
       const y = T.today.getFullYear(), m = T.today.getMonth(), a = new Date(y, m, 1), b = new Date(y, m + 1, 0), n = {}, tk = ymd(T.today), big = z === 'large';
       for (const o of [...all.filter(x => !x.t.done), ...others()]) for (const d of occs(o.t, a, b, 40)) n[ymd(d)] = (n[ymd(d)] || 0) + 1;
       if (z === 'small') return { h: `<span class="lw-t">${fmt(T.today, { weekday: 'long' })}</span><span class="lw-n hw-dt">${T.today.getDate()}</span><span class="lw-s">${MONTHS[m]} · ${n[tk] ? s(n[tk], 'item') : 'nothing'} today</span>`, go: 'calendar' };
+      if (z === 'wide') {
+        const wk = Array.from({ length: 7 }, (_, i) => addD(weekOf(T.today)[0], i)), src = [...all.filter(x => !x.t.done), ...others()];
+        return { h: head('month', 'calendar').replace('>Month<', `>${MONTHS[m]}<`) + `<div class="hw-wk">${wk.map(d => { const k = ymd(d), c = src.reduce((a, x) => a + occs(x.t, d, d, 1).length, 0);
+          return `<button type="button" class="plain${k === tk ? ' now' : ''}${c ? ' has' : ''}" data-day="${k}"${k === tk ? ' aria-current="date"' : ''} aria-label="${fmt(d, { weekday: 'long', month: 'long', day: 'numeric' })}, ${c ? s(c, 'item') : 'nothing'}"><small>${DOW[d.getDay()]}</small>${d.getDate()}</button>`; }).join('')}</div>` };
+      }
       const cells = Array.from({ length: b.getDate() }, (_, i) => { const d = new Date(y, m, i + 1), k = ymd(d), now = k === tk, c = `${now ? ' now' : ''}${n[k] ? ' has' : ''}`;
         return big ? `<button type="button" class="plain${c}" data-day="${k}"${now ? ' aria-current="date"' : ''} aria-label="${fmt(d, { month: 'long', day: 'numeric' })}, ${n[k] ? s(n[k], 'item') : 'nothing'}">${i + 1}</button>` : `<span class="${c}">${i + 1}</span>`; }).join('');
       const grid = `<${big ? 'div' : 'span'} class="hw-mo"${big ? '' : ' aria-hidden="true"'}>${DOW.map(d => `<i aria-hidden="true">${big ? d : d[0]}</i>`).join('')}${'<span></span>'.repeat(a.getDay())}${cells}</${big ? 'div' : 'span'}>`;
@@ -160,14 +168,14 @@ export function initToday(api) {
     focus(_, z) {
       const f = store.prefs.focus || {}, days = Array.from({ length: 7 }, (_, i) => { const d = addD(T.today, i - 6); return [d, Math.round(f[ymd(d)] || 0)]; }), n = days[6][1], wk = days.reduce((a, [, x]) => a + x, 0), top = Math.max(...days.map(x => x[1]), 1);
       const sub = wk ? `${long(wk)} in 7 days` : 'Tap to start the timer', num = `<span class="lw-n">${n}<i> min today</i></span>`;
-      return { h: z === 'small' ? small('focus', `${n}<i> min today</i>`, sub) : `<h3>Focus</h3>${num}<span class="lw-s">${sub}</span><span class="hw-bars" aria-hidden="true">${days.map(([d, x]) => `<i><b style="height:${Math.max(5, x / top * 100).toFixed(0)}%"></b>${fmt(d, { weekday: 'narrow' })}</i>`).join('')}</span>`, go: 'timer' };
+      return { h: z === 'small' ? small('focus', `${n}<i> min today</i>`, sub) : `<h3>Focus</h3><span class="hw-tx">${num}<span class="lw-s">${sub}</span></span><span class="hw-bars" aria-hidden="true">${days.map(([d, x]) => `<i><b style="height:${Math.max(5, x / top * 100).toFixed(0)}%"></b>${fmt(d, { weekday: 'narrow' })}</i>`).join('')}</span>`, go: 'timer', cls: ' hw-two' };
     },
     trip(_, z) {
       const t = api.trips.next();
       if (!t) return { h: z === 'small' ? small('trip', '🧳', 'No trip yet. Tap to plan one') : `<h3>Next trip</h3>${none('No trip coming up. Tap to plan one.')}`, go: 'plans' };
       const at = `data-trip="${esc(t.id)}"`, nm = `<span class="hw-nm">${esc(t.name)}</span>`;
       if (z === 'small') return { h: `<span class="lw-t">Next trip</span>${nm}<span class="lw-s">${esc(t.when)}</span>`, at };
-      return { h: `<h3>🧳 Next trip</h3>${nm}<span class="lw-s">${esc(t.when)}</span><span class="lw-s">${esc([t.span, z === 'large' && t.dest].filter(Boolean).join(' · '))}</span>${t.plans.length ? `<span class="lw-rows">${t.plans.map(p => `<span><i aria-hidden="true">${p.i}</i><b>${esc(p.name)}</b>${z === 'large' ? `<small>${esc(p.sub)}</small>` : ''}</span>`).join('')}</span>` : ''}`, at, cls: ' hw-trip' };
+      return { h: `<h3>🧳 Next trip</h3><span class="hw-tx">${nm}<span class="lw-s">${esc(t.when)}</span><span class="lw-s">${esc([t.span, z === 'large' && t.dest].filter(Boolean).join(' · '))}</span></span>${t.plans.length ? `<span class="lw-rows">${t.plans.map(p => `<span><i aria-hidden="true">${p.i}</i><b>${esc(p.name)}</b>${z === 'large' ? `<small>${esc(p.sub)}</small>` : ''}</span>`).join('')}</span>` : ''}`, at, cls: ' hw-two' };
     },
     fund(_, z) {
       const l = api.fin.glance();
@@ -194,7 +202,7 @@ export function initToday(api) {
     for (const r of $$('.hw-rows', view)) {
       const m = r.nextElementSibling, rows = [...r.children]; if (!m) continue;
       rows.forEach(x => { x.hidden = false; }); m.hidden = true;
-      if (r.scrollHeight <= r.clientHeight + 1) continue;
+      if (r.scrollHeight <= r.clientHeight + 1 || rows[0]?.matches('.hw-none')) continue; // the empty message always shows
       m.hidden = false; let n = 0;
       while (rows.length > n && r.scrollHeight > r.clientHeight + 1) rows[rows.length - ++n].hidden = true;
       m.textContent = `${n} more`;
@@ -213,7 +221,7 @@ export function initToday(api) {
     const tiles = l.filter(w => !free || !(FOLD.includes(w.k) || (D.fresh && !store.prefs.home))).map(w => tile(w, D)).join('');
     const html = `<div class="lw-home td-home${editing ? ' editing' : ''}"><header class="fin-card td-top"><div><h2 class="pf-name">Today</h2><p class="pf-sub">${[D.left ? `${D.left} to do` : 'Nothing to do', classes && `${classes} class${classes === 1 ? '' : 'es'}`].filter(Boolean).join(' · ')}</p></div><button type="button" class="btn sm" id="hwEdit" aria-pressed="${editing}">${editing ? 'Done' : 'Edit'}</button></header>`
       + '<p class="hint lw-tip">Hold and drag to move. Tap a widget to change it, − removes it. The corner changes its size.</p>'
-      + (free ? `<section class="fin-card td-new td-empty">${SUN}<h3>${D.fresh ? 'Start with one thing' : 'A free day'}</h3><p>${D.fresh ? start : 'No classes, no tasks and nothing late. Enjoy it, or plan something.'}</p>${acts}</section>`
+      + (free ? `<section class="fin-card td-new td-empty">${SUN}<h3>${D.fresh ? 'Start with one thing' : NOTHING}</h3><p>${D.fresh ? start : 'No classes, tasks or reminders today. Add something and it shows up here.'}</p>${acts}</section>`
         : D.fresh && !editing ? `<div class="fin-card td-new"><h3>Start with one thing</h3><p>${start}</p>${acts}</div>` : '')
       + (tiles ? `<div class="lw-grid">${tiles}</div>` : l.length ? '' : `<p class="td-none td-bare">No widgets here. ${editing ? 'Add one below.' : 'Tap Edit, then Add widget.'}</p>`) + '<button type="button" class="lv-newcard lw-add" id="hwAdd">＋ Add widget</button></div>';
     const same = html.replace(/(data-live[^>]*>)[^<]*/g, '$1'); // a live clock ticks by itself
@@ -266,7 +274,7 @@ export function initToday(api) {
     if (b.id === 'hwEdit') return setEdit(!editing);
     if (b.id === 'hwAdd') { drawLib(); return show(lib); }
     if (d.wrm) return remove(d.wrm);
-    if (d.wrs) { const w = layout().find(x => x.k === d.wrs); navigator.vibrate?.(8); return change(d.wrs, { s: SIZES[(SIZES.indexOf(w.s) + 1) % 3] }); }
+    if (d.wrs) { const w = layout().find(x => x.k === d.wrs); navigator.vibrate?.(8); return change(d.wrs, { s: nextSize(w.s) }); }
     if (d.wed) { edK = d.wed; drawEd(); return show(ed); }
     if (editing && b.closest('.hw')) return;
     if (d.tick) { const o = find(d.tick); if (o) { navigator.vibrate?.(10); api.setDone(o, d.o, b.getAttribute('aria-pressed') !== 'true'); } } // a repeating task: just this day

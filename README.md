@@ -65,7 +65,7 @@ Undated items show in every Tasks view but never on the calendar. Repeating item
 ## Getting around
 - **Bottom bar:** Today, Calendar, Tasks, More and **+**. Every other page (Portfolio, Friends, Love, Finance, Plans, Theme Editor, Settings) is under **More**. Swap or reorder buttons in More → Customize.
 - **+** (at the right end of the bar) opens a menu to add a task, a class or study load, an expense, a reminder, a trip, a photo (with a partner) or a folder. What fits the page you're on comes first, and the box on top takes a sentence like `math quiz fri 3pm`.
-- **Today** is the first screen, made of widgets: up next, schedule, to do, done today, money due, coming up, plus a month, focus time, next trip, funds and a day counter to add. Each comes in three sizes: small (half across), medium (half across, twice as tall) and large (all the way across, twice as tall); the Love page uses the same ones. Tap **Edit** (or hold a widget) to move, resize, remove or add them, and tap one while editing for its settings. Your arrangement syncs.
+- **Today** is the first screen, made of widgets: up next, schedule, to do, done today, money due, coming up, plus a month, focus time, next trip, funds and a day counter to add. Each comes in four sizes: small (half across), wide (all the way across, one high), medium (half across, twice as tall) and large (all the way across, twice as tall); the Love page uses the same ones. Tap **Edit** (or hold a widget) to move, resize, remove or add them, and tap one while editing for its settings. Your arrangement syncs.
 - **Settings** (the gear, your photo → Settings, or More): account, notifications, look, pages and tools, data and help on one page with a search.
 
 ## Study load

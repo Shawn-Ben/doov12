@@ -1,5 +1,5 @@
 // Love page: shared with one partner (a friend) after they accept. Its widgets open the full cards; what's in them is shared,
-// but each of you arranges your own page: prefs.lov { on: [{ k, s: small | medium | large }], off: [k] }
+// but each of you arranges your own page: prefs.lov { on: [{ k, s: small | wide | medium | large }], off: [k] }
 // The Lovers counter widget shows one of your day counters with your partner (counters.js); prefs.lovCtr: which one
 //   love/{pairId}          members[2], by, ok{uid: true}, at      pairId = both uids sorted, so a pair has one page
 //   love/{pairId}/items/x  kind: movie | game | date | idea | bucket | link   the built-in cards
@@ -10,7 +10,7 @@
 //                          Photobooth strips have sec "booth" (see booth.js)
 import { social } from './social.js';
 import { store } from './store.js';
-import { initGrid, SIZES, sizeOf } from './widgets.js';
+import { initGrid, nextSize, sizeOf } from './widgets.js';
 import { initBooth } from './booth.js';
 import { squeeze } from './crop.js';
 import { $, $$, esc, newId, ymd, parse, fmt, LONG, MONTHS, T, avS, safeUrl, hostOf, ask, diff, IMG } from './util.js';
@@ -164,7 +164,7 @@ export function initLove(api) {
     else if (k === 'idea') sub = `idea${n === 1 ? '' : 's'} in the jar`;
     else sub = `${k === 'link' ? 'link' : 'item'}${n === 1 ? '' : 's'}`;
     if (s === 'small') return `<span class="lw-n">${n}</span><span class="lw-s">${sub}</span>`;
-    const rows = list.slice(0, s === 'large' ? 7 : 5);
+    const rows = list.slice(0, { wide: 2, medium: 5, large: 7 }[s]);
     return `<span class="lw-s"><b>${n}</b> ${long || sub}</span><span class="lw-rows">${rows.map(x => `<span>${k === 'date' && IMG.test(x.photo || '') ? `<img src="${x.photo}" alt="">` : ''}<b>${esc(x.title || hostOf(x.url || ''))}</b><small>${sd(x.date)}</small></span>`).join('') || '<span class="lw-s">Tap to add the first one.</span>'}</span>`;
   }
 
@@ -306,7 +306,7 @@ export function initLove(api) {
       return toast(`${names(k).t} removed. What's in it is kept.`, { label: 'Undo', fn: () => { store.setPrefs({ lov: was || null }); render(); } });
     }
     const rs = t.closest('[data-wrs]');
-    if (rs) { const { on, off } = layout(), k = rs.dataset.wrs; saveLayout(on.map(w => (w.k === k ? { k, s: SIZES[(SIZES.indexOf(w.s) + 1) % 3] } : w)), off); return refocus(k, '.rs'); }
+    if (rs) { const { on, off } = layout(), k = rs.dataset.wrs; saveLayout(on.map(w => (w.k === k ? { k, s: nextSize(w.s) } : w)), off); return refocus(k, '.rs'); }
     const w = t.closest('.lw'); if (w) { if (!editing) openW(w.dataset.k); return; }
     if (booth.click(t)) return;
     const cu = t.closest('[data-cuse]'); if (cu) { useCtr(cu.dataset.cuse); return $(`[data-cuse="${CSS.escape(cu.dataset.cuse)}"]`, view)?.focus({ preventScroll: true }); }
