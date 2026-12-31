@@ -1,5 +1,6 @@
 // Love page: shared with one partner (a friend) after they accept. Its widgets open the full cards; what's in them is shared,
 // but each of you arranges your own page: prefs.lov { on: [{ k, s: small | wide | large }], off: [k] }
+// The Lovers counter widget shows one of your day counters with your partner (counters.js); prefs.lovCtr: which one
 //   love/{pairId}          members[2], by, ok{uid: true}, at      pairId = both uids sorted, so a pair has one page
 //   love/{pairId}/items/x  kind: movie | game | date | idea | bucket | link   the built-in cards
 //                                item (sec = a custom card's id) | card (a custom card) | folder (sec = its card) | meta (id "meta": since)
@@ -27,8 +28,8 @@ const BUILT = {
   wrap: { t: 'Year Wrapped', i: '🎁', one: 'Place', ph: 'e.g. El Poco Cantina, Taft', as: 'item', date: true, need: true, note: true, own: true }, // own: drawn by wrapped()
 };
 // Widgets: the page to start with, and what the Add widget list says
-const START = [['days', 'wide'], ['booth', 'wide'], ['wrap', 'small'], ['togo', 'small'], ['date', 'wide'], ['movie', 'small'], ['game', 'small'], ['idea', 'small'], ['bucket', 'small'], ['link', 'wide']];
-const ABOUT = { days: 'How long you two have been together', booth: 'One photo strip a month, 0/12 to 12/12', wrap: 'The places you went to, by year and month', togo: 'Places you want to go', date: 'Your dates, with photos', movie: 'Watched and want to watch', game: 'Played and want to play', idea: 'Date ideas, and one picked for you', bucket: 'Things to do together someday', link: 'Shared docs, playlists and lists' };
+const START = [['days', 'wide'], ['ctr', 'wide'], ['booth', 'wide'], ['wrap', 'small'], ['togo', 'small'], ['date', 'wide'], ['movie', 'small'], ['game', 'small'], ['idea', 'small'], ['bucket', 'small'], ['link', 'wide']];
+const ABOUT = { days: 'How long you two have been together', ctr: 'One of your day counters, with its theme and photo', booth: 'One photo strip a month, 0/12 to 12/12', wrap: 'The places you went to, by year and month', togo: 'Places you want to go', date: 'Your dates, with photos', movie: 'Watched and want to watch', game: 'Played and want to play', idea: 'Date ideas, and one picked for you', bucket: 'Things to do together someday', link: 'Shared docs, playlists and lists' };
 const SIZES = ['small', 'wide', 'large'];
 // Types of date for To go! (a typed one works too). food: goes to Plans as a meal
 const TYPES = { Dinner: '🍽️', Lunch: '🥪', Coffee: '☕', Movie: '🎬', Beach: '🏖️', 'Out of town': '🚗', 'Stay in': '🏠' };
@@ -82,7 +83,7 @@ export function initLove(api) {
   }
 
   // ---------- Render ----------
-  const paint = html => { if (html !== last || !view.firstChild) { view.innerHTML = html; last = html; return true; } }; // unchanged: leave it, so photos don't flicker
+  const paint = html => { const now = html.replace(/(data-live[^>]*>)[^<]*/g, '$1'); if (now !== last || !view.firstChild) { view.innerHTML = html; last = now; return true; } }; // unchanged: leave it, so photos don't flicker (a live clock ticks by itself, so it doesn't count)
   function render() {
     watch();
     if (view.hidden) { openK = ''; editing = false; return; }
@@ -93,7 +94,7 @@ export function initLove(api) {
     if (openK && !names(openK)) openK = ''; // your partner deleted that card
     if (openK) {
       const at = $('.lv-wrl', view), was = at?.dataset.p, top = at?.scrollTop;
-      if (paint(`<div class="lw-back"><button type="button" class="btn sm" id="lwBack"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg> Love</button></div><div class="lw-open">${openK === 'booth' ? booth.wall() : openK === 'wrap' ? wrapped() : card(openK)}</div>`)) {
+      if (paint(`<div class="lw-back"><button type="button" class="btn sm" id="lwBack"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg> Love</button></div><div class="lw-open">${openK === 'ctr' ? ctrPage() : openK === 'booth' ? booth.wall() : openK === 'wrap' ? wrapped() : card(openK)}</div>`)) {
         const now = $('.lv-wrl', view); if (now && now.dataset.p === was) now.scrollTop = top; // stay in place after an edit
       }
       return;
@@ -107,14 +108,14 @@ export function initLove(api) {
   }
 
   // ---------- Widgets ----------
-  const names = k => (k === 'days' ? { t: 'Days together', i: '💞' } : k === 'booth' ? { t: 'Photobooth of the month', s: 'Photobooth', i: '📸' } : cfg(k));
+  const names = k => (k === 'days' ? { t: 'Days together', i: '💞' } : k === 'ctr' ? { t: 'Lovers counter', i: '💘' } : k === 'booth' ? { t: 'Photobooth of the month', s: 'Photobooth', i: '📸' } : cfg(k));
   const every = () => [...START.map(([k]) => k), ...cards().map(c => c.id)];
   const sizes = k => (k === 'days' ? ['small', 'wide'] : SIZES);
   // What's on my page. Widgets I never placed (a new card, or a new kind) go at the end.
   function layout() {
     const p = store.prefs.lov, all = every(), off = p?.off || [], seen = new Set();
     const on = (p?.on || START.map(([k, s]) => ({ k, s }))).filter(w => w && all.includes(w.k) && !seen.has(w.k) && seen.add(w.k)).map(w => ({ k: w.k, s: sizes(w.k).includes(w.s) ? w.s : 'small' }));
-    for (const k of all) if (!seen.has(k) && !off.includes(k)) on.push({ k, s: 'small' });
+    for (const k of all) if (!seen.has(k) && !off.includes(k)) on.push({ k, s: k === 'ctr' ? 'wide' : 'small' });
     return { on, off: off.filter(k => !seen.has(k)) };
   }
   function saveLayout(on, off) {
@@ -130,9 +131,23 @@ export function initLove(api) {
   });
 
   function tile({ k, s }) {
-    const c = names(k), t = esc(s === 'small' ? c.s || c.t : c.t);
-    return `<div class="lw lv-card ${s}${k === 'days' ? ' pink' : ''}" data-k="${esc(k)}"><button type="button" class="plain lw-in"><span class="lw-t"><span aria-hidden="true">${esc(c.i)}</span> ${t}</span>${k === 'days' ? daysTile(s) : k === 'booth' ? booth.tile(s) : listTile(k, c, s)}</button>
+    const c = names(k), ct = k === 'ctr' && ctr(), t = esc(s === 'small' ? c.s || c.t : c.t);
+    return `<div class="lw lv-card ${s}${k === 'days' ? ' pink' : ct ? ' cx' : ''}" data-k="${esc(k)}"><button type="button" class="plain lw-in">${ct ? api.counters.cardHTML(ct, 'span') : `<span class="lw-t"><span aria-hidden="true">${esc(c.i)}</span> ${t}</span>`}${ct ? '' : k === 'ctr' ? `<span class="lw-s">${ctrs().length ? 'Tap to pick one of your counters' : 'Tap to add one'}</span>` : k === 'days' ? daysTile(s) : k === 'booth' ? booth.tile(s) : listTile(k, c, s)}</button>
       <button type="button" class="plain lw-tool rm" data-wrm="${esc(k)}" aria-label="Remove ${esc(c.t)}"><i aria-hidden="true">−</i></button><button type="button" class="plain lw-tool rs" data-wrs="${esc(k)}" aria-label="Change the size of ${esc(c.t)}, now ${s}"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button></div>`;
+  }
+  // Lovers counter: the day counter you picked. Until you pick, your "as lovers" one with your partner, if there is one
+  const ctrs = () => { const p = active(); return p ? api.counters.with(partner(p)).sort((a, b) => (b.kind === 'lovers') - (a.kind === 'lovers') || a.since.localeCompare(b.since)) : []; };
+  const ctr = () => { const l = ctrs(); return l.find(c => c.id === store.prefs.lovCtr) || l.find(c => c.kind === 'lovers'); };
+  const useCtr = id => { store.setPrefs({ lovCtr: id }); render(); };
+  function ctrPage() {
+    const cur = ctr(), l = ctrs(), nm = esc(fname(partner(active())));
+    return `<section class="lv-card lv-cx" data-kind="ctr"><div class="lv-ct"><h3>💘 Lovers counter</h3></div>${cur ? api.counters.cardHTML(cur, 'div') + `<button type="button" class="btn sm" data-cedt="${esc(cur.id)}">Customize</button>` : ''}
+      ${l.length > 1 || (l.length && !cur) ? `<div class="lv-ctrs"><p class="lbl">Use one of your counters with ${nm}</p>${l.map(c => ctrBtn(c, `data-cuse="${esc(c.id)}"`, c === cur)).join('')}</div>` : l.length ? '' : `<p class="lv-none">No day counters with ${nm} yet. Make one and it shows here and on the Friends page.</p>`}
+      <button type="button" class="lv-addb" data-cnew>＋ New lovers counter</button></section>`;
+  }
+  function ctrBtn(c, attr, on) {
+    const cd = c.kind === 'countdown', what = c.kind === 'custom' ? c.label || 'Custom' : cd ? c.label || 'Countdown' : c.kind === 'lovers' ? 'Days as lovers' : 'Days as friends';
+    return `<button type="button" class="lv-ctr" ${attr} aria-pressed="${on}"><span>${esc(c.emoji || (cd ? '⏳' : c.kind === 'lovers' ? '💞' : c.kind === 'friends' ? '🤝' : '⭐'))}</span><b>${esc(what)}</b><small>with ${esc(fname(c.owner === me() ? c.friend : c.owner) || '…')} · ${cd ? 'on' : 'since'} ${esc(fmt(parse(c.since), { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
   }
   function daysTile(s) {
     const d = days(); if (!d) return '<span class="lw-s">Tap to set the day you got together</span>';
@@ -296,6 +311,9 @@ export function initLove(api) {
     if (rs) { const { on, off } = layout(), k = rs.dataset.wrs, z = sizes(k); saveLayout(on.map(w => (w.k === k ? { k, s: z[(z.indexOf(w.s) + 1) % z.length] } : w)), off); return refocus(k, '.rs'); }
     const w = t.closest('.lw'); if (w) { if (!editing) openW(w.dataset.k); return; }
     if (booth.click(t)) return;
+    const cu = t.closest('[data-cuse]'); if (cu) { useCtr(cu.dataset.cuse); return $(`[data-cuse="${CSS.escape(cu.dataset.cuse)}"]`, view)?.focus({ preventScroll: true }); }
+    const cc = t.closest('[data-cedt]'); if (cc) return api.counters.open(cc.dataset.cedt);
+    if (t.closest('[data-cnew]')) { const p = active(); return p && api.counters.open(null, partner(p), { kind: 'lovers', since: meta()?.since, done: useCtr }); }
     const ce = t.closest('[data-cedit]'); if (ce) return edit('card', items.find(x => x.id === ce.dataset.cedit));
     const wv = t.closest('[data-wv]'); if (wv) { wr.by = wv.dataset.wv; render(); return $(`[data-wv=${wr.by}]`, view)?.focus(); }
     const wn = t.closest('[data-wn]');
@@ -377,10 +395,7 @@ export function initLove(api) {
       const cs = (social.s?.counters || []).filter(c => c.kind !== 'countdown' && /^\d{4}-\d{2}-\d{2}$/.test(c.since || '') && c.since <= ymd(T.today))
         .sort((a, b) => (other(b) === pid) - (other(a) === pid) || a.since.localeCompare(b.since));
       $('#lvCtrs').hidden = !cs.length;
-      $('#lvCtrs').innerHTML = cs.length ? '<p class="lbl">Or use a day counter</p>' + cs.map(c => {
-        const what = c.kind === 'custom' ? c.label || 'Custom' : c.kind === 'lovers' ? 'Days as lovers' : 'Days as friends';
-        return `<button type="button" class="lv-ctr" data-since="${esc(c.since)}" aria-pressed="${c.since === ed.since}"><span>${esc(c.emoji || (c.kind === 'lovers' ? '💞' : c.kind === 'friends' ? '🤝' : '⭐'))}</span><b>${esc(what)}</b><small>with ${esc(fname(other(c)) || '…')} · since ${esc(fmt(parse(c.since), { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
-      }).join('') : '';
+      $('#lvCtrs').innerHTML = cs.length ? '<p class="lbl">Or use a day counter</p>' + cs.map(c => ctrBtn(c, `data-since="${esc(c.since)}"`, c.since === ed.since)).join('') : '';
       $('#lvDel').hidden = true; return show(dlg);
     }
     $('#lvDate').removeAttribute('max');

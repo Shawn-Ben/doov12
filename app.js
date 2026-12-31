@@ -2688,6 +2688,7 @@ api.sb = sb;
 const plan = initPlan(api);
 const people = initPeople(api);
 const counters = initCounters(api);
+api.counters = counters;
 folders = initFolders(api);
 love = initLove(api);
 fin = initFinance(api);

@@ -3139,7 +3139,7 @@ main{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .lw-rows b{flex:1;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lw-rows small{flex:none;font-size:.82em;opacity:.85}
 .lw-rows img{flex:none;width:26px;height:26px;border-radius:7px;object-fit:cover}
-.lw.pink,:root:is([data-style=fancy],[data-style=glass]) .lw.pink{background:linear-gradient(135deg,#FFE3EE,#FFC2D6);color:#7A1F45}
+.lw.pink,:root:is([data-style=fancy],[data-style=glass]) .lw.pink{background:linear-gradient(135deg,#FFE3EE,#FFC2D6)!important;color:#7A1F45}
 .lw.pink .lw-s{color:#7A1F45}
 .lw-strips{flex:1;min-height:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin-top:5px}
 .lw.large .lw-strips{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
@@ -3166,6 +3166,17 @@ main{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .lw-list li > span{font-size:24px}
 .lw-list div{flex:1;min-width:0}.lw-list b{display:block;overflow-wrap:anywhere}.lw-list small{opacity:.9}
 #lwReset{align-self:center;color:inherit}
+/* Lovers counter: the day counter card fills the widget */
+.lw.cx .lw-in{padding:0}
+:root:root:root .lw.cx .ctr-card{flex:1;min-height:0;border:0!important;outline:0;border-radius:inherit;box-shadow:none!important;animation:none}
+.lw.cx .ctr-card small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.lw.cx:not(.large) :is(.ctr-tl,.ctr-sh){display:none}
+.lw.cx .ctr-l{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.lw.cx.small .ctr-avs,.lw.cx.small .ctr-card>.avw{display:none}
+.lw.cx.small .ctr-n{font-size:20px}.lw.cx.small .ctr-l{font-size:13.5px}
+.lw.cx.large .ctr-card{flex-direction:column;justify-content:center;text-align:center}
+.lw.cx.large .ctr-i{flex:none;max-width:100%}.lw.cx.large .ctr-n{font-size:clamp(28px,5vw,38px)}.lw.cx.large .ctr-sh{justify-self:center}
+.lv-cx>.btn{align-self:flex-start}
 @media (min-width:760px){.lw-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:150px}}
 
 /* Photobooth of the month (booth.js). Its colors and fonts come from the picked theme (boothlook.js), whatever the app's theme is:

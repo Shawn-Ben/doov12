@@ -140,24 +140,25 @@ export function initCounters(api) {
 
   /* ---------- Customize dialog ---------- */
   const dlg = $('#ctrDlg');
-  let D = null, isNew = false;
+  let D = null, isNew = false, from = null; // from: opened from the Love page ({ kind, since, done })
   const friends = () => [...(social.s?.friends || [])].filter(([, f]) => f.status === 'friends').map(([fid]) => fid).sort((a, b) => fname(a).localeCompare(fname(b)));
   $('#cdStyle').innerHTML = STYLES.map(([v, l]) => `<button type="button" class="chip" data-v="${v}">${l}</button>`).join('');
   $('#cdTheme').innerHTML = THEMES.map(([v, l]) => `<button type="button" class="plain cd-th th-${v}" data-v="${v}" aria-label="${l} theme"><span>${l}</span></button>`).join('');
   $('#cdFx').innerHTML = `<div class="chips"><button type="button" class="chip" data-fx="">None</button></div>`
     + GROUPS.map(g => `<p class="lbl">${g}</p><div class="chips">${Object.entries(FX).filter(([, f]) => f.g === g).map(([k, f]) => `<button type="button" class="chip" data-fx="${k}">${f.i} ${f.l}</button>`).join('')}</div>`).join('');
 
-  function open(id, fid = '') {
+  function open(id, fid = '', opts = null) {
     if (!social.on) return toast('Day counters need sync turned on.');
     const c = id ? list().find(x => x.id === id) : null;
     if (id && !c) return toast("That counter isn't here anymore.");
     const fr = friends(); if (!c && !fr.length) return toast('Add a friend first.');
-    isNew = !c;
+    isNew = !c; from = opts;
     const f0 = fid || fr[0];
     D = c ? JSON.parse(JSON.stringify(c)) : {
       id: newId().replace(/[^A-Za-z0-9]/g, '').slice(0, 20), owner: me(), friend: f0, members: [me()], kind: 'friends',
       since: S.soc?.friends.get(f0)?.since ? ymd(new Date(S.soc.friends.get(f0).since)) : ymd(T.today),
       label: '', emoji: '', style: 'auto', monthsary: false, memories: [], theme: 'auto', photo: '', avatars: 'one', effect: '', fxEmoji: '',
+      ...(from ? { kind: from.kind, since: from.since || ymd(T.today), members: [me(), f0], avatars: 'both' } : {}), // a new one for the two of you
     };
     $('#cdTitle').textContent = isNew ? 'New day counter' : 'Customize counter';
     $('#cdWith').innerHTML = fr.map(x => `<option value="${esc(x)}">With ${esc(fname(x))}</option>`).join('');
@@ -166,7 +167,7 @@ export function initCounters(api) {
   }
   function fill() {
     const act = document.activeElement;
-    $('#cdWithRow').hidden = !isNew; $('#cdWith').value = D.friend;
+    $('#cdWithRow').hidden = !isNew || !!from; $('#cdWith').value = D.friend;
     const cd = D.kind === 'countdown';
     $('#cdKind').value = D.kind; $('#cdCustom').hidden = D.kind !== 'custom' && !cd;
     $('#cdLbl').placeholder = cd ? 'Counting down to? e.g. our trip' : 'What are you counting? e.g. since we met';
@@ -238,7 +239,7 @@ export function initCounters(api) {
     if (D.kind === 'custom' && !D.label) { tab('count'); $('#cdLbl').focus(); return ($('#cdErr').textContent = 'Write what you are counting, e.g. "since we met".'); }
     if (D.effect === 'emoji' && !D.fxEmoji) { tab('fx'); return ($('#cdErr').textContent = 'Pick an emoji to rain.'); }
     busy($('#cdSave'), async () => {
-      try { await social.putCounter(D); close(dlg); toast(isNew ? 'Counter added 💞' : 'Counter saved'); }
+      try { await social.putCounter(D); from?.done?.(D.id); close(dlg); toast(isNew ? 'Counter added 💞' : 'Counter saved'); }
       catch (x) { console.warn(x); $('#cdErr').textContent = "Couldn't save. If this keeps happening, publish the latest firestore.rules."; }
     });
   };
@@ -317,5 +318,5 @@ export function initCounters(api) {
   $('#msDlg').addEventListener('close', () => { popNow = null; });
 
   function onSocial() { migrate(); if (dlg.open && D && !isNew && !list().some(c => c.id === D.id)) { close(dlg); toast('That counter was removed.'); } }
-  return { render, renderFor, chipsFor, open, check, remind, onSocial, cardHTML };
+  return { with: fid => list().filter(c => other(c) === fid && ctrInfo(c)), render, renderFor, chipsFor, open, check, remind, onSocial, cardHTML };
 }
