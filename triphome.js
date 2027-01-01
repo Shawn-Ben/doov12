@@ -64,7 +64,7 @@ export function initTripHome(api, F, view) {
       return { h: list('days', d.plans.map(row), empty, z === 'wide' ? '' : F.tabs(false)).replace('<h3>Days</h3>', `<h3>${z === 'wide' ? `Day ${d.n} · ${d.label}` : 'Days'}</h3>`) };
     },
     count(z) {
-      const c = F.count(), n = `<span class="lw-n">${c.n}${c.u ? `<i> ${c.u}</i>` : ''}</span>`;
+      const c = F.count(), u = z === 'small' ? c.u?.replace(' to go', '') : c.u, n = `<span class="lw-n">${c.n}${u ? `<i> ${u}</i>` : ''}</span>`;
       if (z === 'small') return { h: small('count', n, c.sub), page: 'set' };
       return { h: `<h3>Countdown</h3><div class="tw-big">${n}<span class="lw-s">${c.sub}</span></div>`, page: 'set' };
     },

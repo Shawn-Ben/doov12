@@ -3,7 +3,7 @@
 // Personal trips work without sync (this device); with sync a trip can be shared with friends, and everyone in it edits.
 //   trips/{id}, trips/{id}/plans/{pid} (see social.js) · this device: doo.trips.<uid>, doo.tplans.<uid>
 //   settings in prefs.trp { hide: [tripId] (trips hidden from the calendar), go: [tripId] (trips whose checklist is put away) }
-// A trip opens on its widgets (triphome.js); each one opens a full page here. During the trip it opens on today instead.
+// The page starts with every trip as a card. A trip opens on its widgets (triphome.js), or on today while it's running; each widget opens a full page here.
 import { social } from './social.js';
 import { store } from './store.js';
 import { initTripHome } from './triphome.js';
@@ -35,7 +35,8 @@ export function initTrips(api) {
   const view = $('#plans'), top = $('#tpHead'), main = $('#tpMain'), gwrap = $('#ptgWrap'), pg = $('#ptg'), list = $('#tpList'), low = $('#tpLow');
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-  let sel = load('doo.trp.sel', ''), mode = load('doo.trp.days', 'list') === 'grid' ? 'grid' : 'list';
+  let sel = '', open = false, hold = false, pastAll = false; // the trip that's open (open: false shows every trip); hold: a trip was just picked, so arriving here keeps it open
+  let listY = 0, mode = load('doo.trp.days', 'list') === 'grid' ? 'grid' : 'list';
   let tab = '', fresh = true; // the page that's open ('' = the widgets); fresh: just arrived, so the trip picks its first page
   let dsel = '', all = false, homeY = 0, qText = '', topWas = ''; // the day picked, or every day; how far the widgets were scrolled; what's typed in quick add
 
@@ -66,13 +67,12 @@ export function initTrips(api) {
   const setn = () => ({ hide: [], ...(store.prefs.trp || {}) });
   const hiddenCal = () => new Set(setn().hide || []);
   const byTime = (a, b) => (a.time || '').localeCompare(b.time || '') || (a.at || 0) - (b.at || 0);
-  // The trip shown: the one picked, else the next or current one, else the last one
-  function current() {
-    const l = sorted(); if (!l.length) return null;
-    return l.find(t => t.id === sel) || l.find(t => t.end >= today()) || l[l.length - 1];
-  }
-  const enter = () => { fresh = true; tab = ''; dsel = qText = ''; all = false; homeY = 0; gwrap.dataset.scrolled = ''; home.left(); };
-  const pick = id => { sel = id; keep('doo.trp.sel', id); enter(); };
+  const current = () => (open ? tripById(sel) : null); // the trip that's open
+  const enter = () => { saveNotes(true); fresh = true; tab = ''; dsel = qText = ''; all = false; homeY = 0; gwrap.dataset.scrolled = ''; home.left(); };
+  const pick = id => { enter(); sel = id; open = !!id; hold = open; setTimeout(() => { hold = false; }); };
+  // Coming to Plans from another page: every trip, unless one was just picked (search, Home, the calendar…)
+  const arrive = () => { enter(); if (!hold) { open = false; listY = 0; } };
+  const toAll = () => { pick(''); render(); scrollTo(0, listY); };
 
   // Finance: a plan's cost can be logged as an expense in my own budget (only in my currency)
   const fin = () => api.fin?.money;
@@ -147,15 +147,29 @@ export function initTrips(api) {
   const mapA = p => (p.place || p.to ? `<a class="btn sm tp-map" aria-label="Open ${esc(p.place || p.to)} in Google Maps" href="${esc(mapsUrl(p.place || p.to, p.place && p.to ? p.to : ''))}" target="_blank" rel="noopener">📍 ${p.place && p.to ? 'Route' : 'Maps'}</a>` : '');
   const dayTxt = (t, k) => `Day ${dayNo(t, k)} · ${fmt(parse(k), { weekday: 'short', ...SHORT })}`;
 
-  function headHtml() {
-    const l = sorted(), t = current(), up = l.filter(x => x.end >= today()), past = l.filter(x => x.end < today());
-    const chip = x => `<button type="button" class="chip tp-chip${x.end < today() ? ' past' : ''}" data-tsel="${esc(x.id)}" aria-pressed="${x.id === t?.id}"><span>🧳 ${esc(x.name)}</span><small>${fmt(parse(x.start), SHORT)}</small></button>`;
+  const backBtn = (attr, txt) => `<button type="button" class="btn sm" ${attr}><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg> <span>${txt}</span></button>`;
+  // The main page's title and invites, or the bar above a trip's widgets
+  function headHtml(t) {
+    if (t) return `<div class="fw-top tp-nav">${backBtn('data-tall', 'All trips')}<button type="button" class="btn sm" id="pwEdit" aria-pressed="${home.editing}">${home.editing ? 'Done' : 'Edit'}</button></div>`;
     const inv = invites().map(x => `<div class="fin-inv">${avS(who(x.owner), 'mini')}<span class="fin-inv-t"><span><b>${esc(fname(x.owner))}</b> invited you to <b>${esc(x.name)}</b></span><small>${esc(span(x))}${x.dest ? ' · ' + esc(x.dest) : ''} · ${(x.members || []).length} going</small></span>`
       + `<span class="fin-inv-b"><button type="button" class="btn sm" data-tjoin="${esc(x.id)}">Join</button><button type="button" class="btn sm" data-tdecl="${esc(x.id)}">Decline</button></span></div>`).join('');
-    return `<div class="fin-head"><h2>Plans</h2>${t ? `<button type="button" class="btn sm tp-newb" data-tnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New trip</button><button type="button" class="btn sm" id="pwEdit" aria-pressed="${home.editing}">${home.editing ? 'Done' : 'Edit'}</button>` : ''}</div>${inv}`
-      + (l.length > 1 ? `<div class="tp-trips" role="group" aria-label="Your trips">${up.map(chip).join('')}${past.length ? `<span class="tp-past-l">Past</span>${past.slice().reverse().map(chip).join('')}` : ''}</div>` : '');
+    return `<div class="fin-head"><h2>Plans</h2>${trips().length ? '<button type="button" class="btn sm tp-newb" data-tnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New trip</button>' : ''}</div>${inv}`;
   }
-  const pageHead = t => `<div class="fw-top"><button type="button" class="btn sm" data-thome><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg> <span>${esc(t.name)}</span></button></div>
+  // ---------- Main page: every trip as a card ----------
+  function cardHtml(t) {
+    const ps = plansOf(t.id).filter(p => inTrip(t, p.day)), pack = packOf(t), n = (t.members || []).length, a = diff(parse(t.start), T.today), on = inTrip(t, today()), end = over(t);
+    const big = end ? ['✓', 'done'] : on ? [`Day ${1 - a}`, `of ${daysOf(t).length}`] : [a, a === 1 ? 'day to go' : 'days to go'];
+    const x = on ? nowNext(t) : null, p = on ? x.now || (x.next?.day === today() ? x.next : null) : null, first = !on && !end && ahead(t, 1)[0];
+    const bits = [ps.length ? many(ps.length, 'plan') : end ? '' : 'No plans yet', pack.length && !end ? `${pack.filter(y => y.done).length} of ${pack.length} packed` : '', n > 1 ? `${n} going` : ''].filter(Boolean).join(' · ');
+    return `<article class="fin-card tp-card${on ? ' on' : ''}${end ? ' past' : ''}"><button type="button" class="plain tp-open" data-tsel="${esc(t.id)}"><span class="tp-ct"><b>${esc(t.name)}</b><span>${esc(span(t))}${t.dest ? ' · ' + esc(t.dest) : ''}</span>${bits ? `<small>${bits}</small>` : ''}</span><span class="tp-cd"><b>${big[0]}</b><small>${big[1]}</small></span></button>`
+      + (p ? `<div class="tp-cn"><span><small>${x.now ? 'Happening now' : 'Next up'}</small><b>${kindOf(p)[0]} ${esc(p.name)}</b><small>${x.now ? until(p) : inWhen(t, p)}</small></span>${mapA(p)}</div>` : first ? `<p class="tp-cf">First up: ${kindOf(first)[0]} ${esc(first.name)}${first.time ? `, ${fmtTime(first.time)}` : ''}</p>` : '') + '</article>';
+  }
+  function tripsHtml() {
+    const l = sorted(), on = l.filter(t => inTrip(t, today())), up = l.filter(t => t.start > today()), past = l.filter(t => over(t)).reverse(), few = pastAll ? past : past.slice(0, 3);
+    const sec = (h, x, more = '') => (x.length ? `<section class="tp-sec"><h3>${h}</h3><div class="tp-cards">${x.map(cardHtml).join('')}</div>${more}</section>` : '');
+    return sec('On now', on) + sec('Coming up', up) + sec('Past trips', few, past.length > 3 ? `<button type="button" class="btn sm" data-tpast aria-expanded="${pastAll}">${pastAll ? 'Show fewer' : `Show all ${past.length}`}</button>` : '');
+  }
+  const pageHead = t => `<div class="fw-top">${backBtn('data-thome', esc(t.name))}</div>
     <div class="fin-head"><h2>${PAGES[tab]}</h2>${tab === 'days' ? `<button type="button" class="btn sm" data-tview="${mode === 'grid' ? 'list' : 'grid'}">${mode === 'grid' ? '📋 List' : '🗓 Time grid'}</button>` : tab === 'who' && t.owner === me() && !local() ? '<button type="button" class="btn sm" data-tinv>Invite</button>' : ''}</div>`;
 
   const emptyHtml = () => `<div class="fin-card fin-empty"><p class="fin-big" aria-hidden="true">🧳</p><h3>Where to next?</h3><p>Name a trip and pick its days. Then type your plans, like “lunch 12pm Good Taste”, and each one lands on its day.</p>`
@@ -251,7 +265,7 @@ export function initTrips(api) {
   const inOrder = ps => ps.slice().sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b));
   function notesHtml(t, ps) {
     const b = inOrder(ps.filter(p => p.booked)), todo = inOrder(ps.filter(p => !p.booked && (p.kind === 'stay' || p.kind === 'travel')));
-    return `<section class="fin-card tp-notes"><h4>📝 Notes<small id="tpNotesSt" aria-live="polite"></small></h4><textarea class="f" id="tpNotes" maxlength="2000" rows="6" placeholder="Hotel address, booking codes, emergency contacts…" aria-label="Notes">${esc(t.notes || '')}</textarea></section>`
+    return `<section class="fin-card tp-notes"><h4>📝 Notes<small id="tpNotesSt" aria-live="polite"></small></h4><textarea class="f" id="tpNotes" data-trip="${esc(t.id)}" maxlength="2000" rows="6" placeholder="Hotel address, booking codes, emergency contacts…" aria-label="Notes">${esc(t.notes || '')}</textarea></section>`
       + `<section class="fin-card"><h4>✓ Booked<small>${b.length || 'none yet'}</small></h4>${b.length ? `<ul class="fin-rows">${b.map(p => planLi(t, p, esc(p.note || ''))).join('')}</ul>` : '<p class="fin-none">Open a plan and turn on Booked to see it here.</p>'}</section>`
       + (todo.length ? `<section class="fin-card"><h4>Not booked yet<small>travel and stays</small></h4><ul class="fin-rows">${todo.map(p => planLi(t, p, '')).join('')}</ul></section>` : '');
   }
@@ -310,18 +324,14 @@ export function initTrips(api) {
   function render() {
     if (view.hidden) return;
     const t = ready() ? current() : null;
-    if (t && t.id !== sel) sel = t.id;
     if (t && fresh) { fresh = false; if (inTrip(t, today())) { tab = 'days'; dsel = today(); } } // on the trip: straight to today
     // keep what you're typing and where you are (the page redraws when a trip member changes something)
     const a = document.activeElement, inside = a && view.contains(a), fid = inside && a.id ? a.id : '', fv = fid ? a.value : null, s0 = a?.selectionStart, s1 = a?.selectionEnd;
     const back = inside && !fid && ['tday', 'pk', 'pedit', 'tpage', 'padd', 'tview', 'tsel'].map(k => a.dataset[k] && `[data-${k}="${CSS.escape(a.dataset[k])}"]`).find(Boolean), slide = $('#tpMain > .tp-tabs')?.scrollLeft;
-    const head = t && tab ? pageHead(t) : headHtml(); if (head !== topWas || !top.firstChild) {
-      top.innerHTML = topWas = head; const r = $('.tp-trips', top), c = r && $('[aria-pressed=true]', r); // the trip you're on stays in sight
-      if (c) r.scrollLeft = c.offsetLeft - r.offsetLeft - (r.clientWidth - c.offsetWidth) / 2;
-    }
+    const head = t && tab ? pageHead(t) : headHtml(t); if (head !== topWas || !top.firstChild) top.innerHTML = topWas = head;
     const days = !!t && tab === 'days', grid = days && mode === 'grid';
     gwrap.hidden = !grid; list.hidden = !days || grid; low.innerHTML = '';
-    if (!t) { home.left(); main.innerHTML = ready() ? emptyHtml() : '<p class="fin-load" role="status">Loading your trips…</p>'; return; }
+    if (!t) { home.left(); main.innerHTML = !ready() ? '<p class="fin-load" role="status">Loading your trips…</p>' : trips().length ? tripsHtml() : emptyHtml(); if (back && !a.isConnected) $(back, view)?.focus({ preventScroll: true }); return; }
     const ps = plansOf(t.id);
     if (!tab) home.render(titleHtml(t) + strayHtml(t, ps) + (over(t) ? '' : quickHtml(t)) + goHtml(t, ps));
     else {
@@ -350,12 +360,12 @@ export function initTrips(api) {
   }
   // Move between the widgets and the full pages
   function go(page) {
-    if (!tab) homeY = scrollY;
+    saveNotes(true); if (!tab) homeY = scrollY;
     tab = page; all = false; qText = ''; gwrap.dataset.scrolled = ''; render(); scrollTo(0, page ? 0 : homeY);
   }
   function openDay(t, day) { pick(t.id); if (S.sec !== 'plans') api.setSec('plans'); fresh = false; tab = 'days'; dsel = day; render(); }
-  view.addEventListener('keydown', e => { if (e.key !== 'Escape' || $('dialog[open]')) return; if (home.editing) home.stop(); else if (tab) go(''); });
-  setInterval(() => { const t = !view.hidden && !document.hidden && !$('dialog[open]') && current(); if (t && inTrip(t, today())) render(); }, 60000); // "in 40 min" stays right
+  view.addEventListener('keydown', e => { if (e.key !== 'Escape' || $('dialog[open]')) return; if (home.editing) home.stop(); else if (tab) go(''); else if (open) toAll(); });
+  setInterval(() => { if (!view.hidden && !document.hidden && !$('dialog[open]') && (open ? [current()] : trips()).some(t => t && inTrip(t, today()))) render(); }, 60000); // "in 40 min" stays right
 
   // ---------- Trip window ----------
   const tdlg = $('#tpTripDlg');
@@ -586,7 +596,7 @@ export function initTrips(api) {
   function saveNotes(now) {
     clearTimeout(noteT);
     const go = () => {
-      const t = current(), el = $('#tpNotes'); if (!t || !el) return;
+      const el = $('#tpNotes'), t = el && tripById(el.dataset.trip); if (!t) return;
       const v = el.value.slice(0, 2000); if (v === (t.notes || '')) return;
       $('#tpNotesSt').textContent = 'Saving…';
       ops.patch(t.id, { notes: v }).then(() => { const s = $('#tpNotesSt'); if (s) s.textContent = 'Saved ✓'; }, () => { const s = $('#tpNotesSt'); if (s) s.textContent = "Couldn't save"; });
@@ -610,7 +620,9 @@ export function initTrips(api) {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset, t = current();
     if (t && !tab && home.click(b, d)) return;
-    if (d.tsel) { pick(d.tsel); render(); scrollTo(0, 0); }
+    if (d.tsel) { listY = scrollY; pick(d.tsel); render(); scrollTo(0, 0); }
+    else if ('tall' in d) toAll();
+    else if ('tpast' in d) { pastAll = !pastAll; render(); $('[data-tpast]', view)?.focus({ preventScroll: true }); }
     else if ('tnew' in d) openTrip(null);
     else if (d.tjoin) busy(b, async () => { try { const x = invites().find(y => y.id === d.tjoin); await social.joinTrip(d.tjoin); pick(d.tjoin); render(); toast(`You joined ${x?.name || 'the trip'} 🧳`); } catch (err) { console.warn('[Bukas] trip join', err); oops(); } });
     else if (d.tdecl) { if (await ask('Decline this trip? They can invite you again later.', { ok: 'Decline' })) social.declineTrip(d.tdecl).catch(oops); }
@@ -637,16 +649,16 @@ export function initTrips(api) {
         if (!(await ask(grp ? `Delete “${t.name}” for everyone on it? All its plans go too.` : `Delete “${t.name}” and all its plans?`, { ok: 'Delete', title: 'Delete trip' }))) return;
         try {
           const mine = plansOf(t.id).filter(p => logged(p.id));
-          await ops.del(t.id); pick('');
-          toast(mine.length ? `${t.name} deleted. Costs you logged stay in Finance.` : `${t.name} deleted`); render();
+          await ops.del(t.id); toAll();
+          toast(mine.length ? `${t.name} deleted. Costs you logged stay in Finance.` : `${t.name} deleted`);
         } catch (err) { console.warn('[Bukas] trip', err); oops(); }
       } else {
         if (!(await ask(`Leave “${t.name}”? You can be invited again.`, { ok: 'Leave' }))) return;
-        try { await social.leaveTrip(t.id); pick(''); toast(`You left ${t.name}`); render(); } catch (err) { console.warn('[Bukas] trip', err); oops(); }
+        try { await social.leaveTrip(t.id); toAll(); toast(`You left ${t.name}`); } catch (err) { console.warn('[Bukas] trip', err); oops(); }
       }
     }
     else if (d.pk) { const pack = packOf(t).map(x => (x.id === d.pk ? { ...x, done: !x.done } : x)); setPack(t, pack); }
-    else if (d.pkx) { const pack = packOf(t), x = pack.find(y => y.id === d.pkx); setPack(t, pack.filter(y => y.id !== d.pkx)); if (x) toast(`Removed “${x.t}”`, { label: 'Undo', fn: () => { const n = current(); if (n && !packOf(n).some(y => y.id === x.id)) setPack(n, [...packOf(n), x]); } }); }
+    else if (d.pkx) { const pack = packOf(t), x = pack.find(y => y.id === d.pkx); setPack(t, pack.filter(y => y.id !== d.pkx)); if (x) toast(`Removed “${x.t}”`, { label: 'Undo', fn: () => { const n = tripById(t.id); if (n && !packOf(n).some(y => y.id === x.id)) setPack(n, [...packOf(n), x]); } }); }
     else if (d.pks) addPack(t, d.pks);
   });
   // Time grid: a plan opens its window; an empty spot adds a plan there
@@ -703,7 +715,7 @@ export function initTrips(api) {
   return {
     // the home page's Next trip widget
     next() { const t = soonest(); return t ? { id: t.id, name: t.name, when: when(t).replace(' · today', ''), span: span(t), dest: t.dest || '', plans: ahead(t).map(p => ({ i: kindOf(p)[0], name: p.name, sub: `Day ${dayNo(t, p.day)}${p.time ? ' · ' + fmtTime(p.time) : ''}` })) } : null; },
-    render, home: enter, calItems, dcard, widget, byKey, byId, savePlan, addFrom, seePlan, hasPlan: ref => !!byRef(ref),
+    render, home: arrive, calItems, dcard, widget, byKey, byId, savePlan, addFrom, seePlan, hasPlan: ref => !!byRef(ref),
     badge: () => invites().length,
     // trips you and this friend are both on (Friend card)
     together: fid => sorted().filter(t => (t.members || []).includes(fid) && (t.members || []).includes(me())).map(t => ({ ic: '🧳', t: t.name,
