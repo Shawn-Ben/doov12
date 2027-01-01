@@ -26,6 +26,8 @@ const W = {
   fund: { t: 'Savings goals', i: '🐷', d: 'How far along each goal is' },
   ctr: { t: 'Day counter', i: '💫', d: 'One of your day counters with a friend or partner', o: [['id', 'Which counter', 'ctr']] },
 };
+// What you said you'd use Bukas for (tour.js) adds these to the page to start with
+const USE = { money: ['fund', 'wide'], trips: ['trip', 'wide'], love: ['ctr', 'wide'] };
 const START = [['next', 'small'], ['done', 'small'], ['sched', 'large'], ['todo', 'medium'], ['up', 'medium'], ['money', 'small'], ['focus', 'small']];
 
 // The free time left in a day. busy: [[from, to], …] in minutes; now: the minute it is
@@ -41,6 +43,7 @@ const SUN = '<svg class="td-sun" viewBox="0 0 200 104" aria-hidden="true"><defs>
   + '<g clip-path="url(#tdSea)"><g class="td-sun-up"><path class="ray" d="M100 14V4M71 22l-5-9M129 22l5-9M50 43l-9-5M150 43l9-5"/><circle cx="100" cy="66" r="38"/></g></g>'
   + '<path class="sea" d="M22 72h156"/><path class="sea a" d="M56 84h88"/><path class="sea b" d="M78 96h44"/></svg>';
 
+const FIRST = { school: 'Add my study load', money: 'Add my allowance', trips: 'Plan a trip', friends: 'Find a friend', love: 'Open the Love page' }; // the first button for each use
 const SUNLET = '<svg class="td-sun" viewBox="40 0 120 104" aria-hidden="true"><path class="ray" d="M100 14V4M71 22l-5-9M129 22l5-9M50 43l-9-5M150 43l9-5"/><path class="disc" d="M62 71a38 38 0 0 1 76 0z"/><path class="sea" d="M44 72h112"/><path class="sea a" d="M66 84h68"/><path class="sea b" d="M82 96h36"/></svg>';
 const NOTHING = 'Nothing listed for now'; // what an empty day, and an empty widget about today, says
 
@@ -64,9 +67,11 @@ export function initToday(api) {
   const place = o => [o.src === 'cls' ? 'Class' : label(o.t), o.t.location || (o.src === 'trp' ? o.t.notes : '')].filter(Boolean).map(esc).join(' · ');
 
   // ---------- Your arrangement ----------
+  const uses = () => (Array.isArray(store.prefs.use) ? store.prefs.use : []);
+  const start = () => [...START, ...uses().map(u => USE[u]).filter(Boolean)].map(([k, s]) => ({ k, s }));
   function layout() {
     const seen = new Set();
-    return (store.prefs.home?.on || START.map(([k, s]) => ({ k, s }))).filter(w => w && Object.hasOwn(W, w.k) && !seen.has(w.k) && seen.add(w.k)).map(w => ({ k: w.k, s: sizeOf(w.s), o: w.o || {} }));
+    return (store.prefs.home?.on || start()).filter(w => w && Object.hasOwn(W, w.k) && !seen.has(w.k) && seen.add(w.k)).map(w => ({ k: w.k, s: sizeOf(w.s), o: w.o || {} }));
   }
   const save = l => { store.setPrefs({ home: { on: l.map(({ k, s, o }) => ({ k, s, o })) } }); render(); };
   const change = (k, patch) => save(layout().map(w => (w.k === k ? { ...w, ...patch } : w)));
@@ -204,13 +209,14 @@ export function initToday(api) {
     const D = read(), l = layout(), classes = D.timed.filter(isCls).length;
     // Nothing at all today: one card instead of four empty ones. A brand-new account sees only that card.
     const FOLD = ['next', 'sched', 'todo', 'done'], free = !editing && D.none && ((D.fresh && !store.prefs.home) || l.some(w => FOLD.includes(w.k)));
-    const acts = `<div><button type="button" class="btn sm ok" data-new="add">＋ Add something</button>${D.fresh ? '<button type="button" class="btn sm" data-new="load">Add my study load</button>' : ''}</div>`;
-    const start = 'Add a task like “math quiz fri 3pm”, or put your whole semester in with one picture.';
+    const mine = uses().map(u => FIRST[u] && [u, FIRST[u]]).filter(Boolean).slice(0, 2), firsts = mine.length ? mine : [['school', FIRST.school]];
+    const acts = `<div><button type="button" class="btn sm ok" data-new="add">＋ Add something</button>${D.fresh ? firsts.map(([u, t]) => `<button type="button" class="btn sm" data-new="${u}">${t}</button>`).join('') : ''}</div>`;
+    const hello = 'Add a task like “math quiz fri 3pm”' + (firsts.some(([u]) => u === 'school') ? ', or put your whole semester in with one picture.' : '. It shows up here on its day.');
     const tiles = l.filter(w => !free || !(FOLD.includes(w.k) || (D.fresh && !store.prefs.home))).map(w => tile(w, D)).join('');
     const html = `<div class="lw-home td-home${editing ? ' editing' : ''}"><header class="fin-card td-top"><div><h2 class="pf-name">Today</h2><p class="pf-sub">${[D.left ? `${D.left} to do` : 'Nothing to do', classes && `${classes} class${classes === 1 ? '' : 'es'}`].filter(Boolean).join(' · ')}</p></div><button type="button" class="btn sm" id="hwEdit" aria-pressed="${editing}">${editing ? 'Done' : 'Edit'}</button></header>`
       + '<p class="hint lw-tip">Hold and drag to move. Tap a widget to change it, − removes it. The corner changes its size.</p>'
-      + (free ? `<section class="fin-card td-new td-empty">${SUN}<h3>${D.fresh ? 'Start with one thing' : NOTHING}</h3><p>${D.fresh ? start : 'No classes, tasks or reminders today. Add something and it shows up here.'}</p>${acts}</section>`
-        : D.fresh && !editing ? `<div class="fin-card td-new"><h3>Start with one thing</h3><p>${start}</p>${acts}</div>` : '')
+      + (free ? `<section class="fin-card td-new td-empty">${SUN}<h3>${D.fresh ? 'Start with one thing' : NOTHING}</h3><p>${D.fresh ? hello : 'No classes, tasks or reminders today. Add something and it shows up here.'}</p>${acts}</section>`
+        : D.fresh && !editing ? `<div class="fin-card td-new"><h3>Start with one thing</h3><p>${hello}</p>${acts}</div>` : '')
       + (tiles ? `<div class="lw-grid">${tiles}</div>` : l.length ? '' : `<p class="td-none td-bare">No widgets here. ${editing ? 'Add one below.' : 'Tap Edit, then Add widget.'}</p>`) + '<button type="button" class="lv-newcard lw-add" id="hwAdd">＋ Add widget</button></div>';
     const same = html.replace(/(data-live[^>]*>)[^<]*/g, '$1'); // a live clock ticks by itself
     if (same === last && view.firstChild) return;
@@ -267,7 +273,7 @@ export function initToday(api) {
     if (d.tick) { const o = find(d.tick); if (o) { navigator.vibrate?.(10); api.setDone(o, d.o, b.getAttribute('aria-pressed') !== 'true'); } } // a repeating task: just this day
     else if (d.fin) { api.setSec('finance'); api.fin.openId(d.fin); }
     else if (d.new === 'add') api.openAdd();
-    else if (d.new === 'load') api.studyLoad.open();
+    else if (d.new) api.startWith(d.new);
     else if (d.day) api.goDay(parse(d.day));
     else if (d.trip) { api.trips.openId(d.trip); api.setSec('plans'); }
     else if (d.cop) api.counters.open(d.cop);

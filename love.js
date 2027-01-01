@@ -512,5 +512,24 @@ export function initLove(api) {
   // The + menu: this month's photobooth
   const addPhoto = () => { if (!active()) return; openK = 'booth'; render(); scrollTo(0, 0); booth.now(); };
 
-  return { render, since, paired: () => social.on && !!active(), addPhoto, home() { openK = ''; editing = false; homeY = 0; booth.home(); }, stop() { unsub?.(); unsub = null; pairOn = ''; items = []; openK = ''; editing = false; last = ''; } };
+  // Search: the lists by name, then what's in them (title, note, type, link, its folders and its day)
+  function find(w, all) {
+    if (!social.on || !active()) return [];
+    const open = (k, x) => { api.setSec('love'); openK = k; if (x) { fsel[k] = folders(k).some(f => f.id === x.folder) ? x.folder : ''; tab[k] = x.status === 'want' ? 1 : 0; } last = ''; render(); scrollTo(0, 0); const el = x && $(`[data-it="${CSS.escape(x.id)}"]`, view); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } };
+    const day = d => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? fmt(parse(d), { month: 'short', day: 'numeric', year: 'numeric' }) : ''), out = [];
+    for (const k of every()) if (k !== 'days' && k !== 'ctr') { const c = names(k); if (all(w, c.t, 'love page')) out.push({ key: 'lv:' + k, ic: c.i, t: c.t, sub: 'Love page', rank: 0, go: () => open(k) }); }
+    for (const x of items) {
+      if (x.kind === 'card' || x.kind === 'meta') continue;
+      const k = secOf(x), c = names(k); if (!c) continue;
+      if (x.kind === 'folder') { if (all(w, x.title)) out.push({ key: 'lv:' + x.id, ic: '📁', t: x.title, sub: `Folder in ${c.t}`, rank: 1, go: () => open(k, { folder: x.id }) }); continue; }
+      if (k === 'booth') { const m = day(x.date); if (x.photo && all(w, 'photobooth', x.note, m)) out.push({ key: 'lv:' + x.id, ic: c.i, t: x.note || 'Photobooth', sub: `${c.t} · ${fmt(parse(x.date), { month: 'long', year: 'numeric' })}`, rank: 2, go: () => open(k) }); continue; }
+      const d = day(x.date), fs = trail(k, fById(k, x.folder)).map(f => f.title), t = x.title || hostOf(x.url || '');
+      if (!all(w, t, c.t, x.note, x.type, x.url && hostOf(x.url), d, ...fs)) continue;
+      const sub = [c.tabs && x.status === 'want' ? c.tabs[1] : c.t, d, c.check && x.done ? 'Done' : '', fs.length ? '📁 ' + fs.join(' › ') : ''].filter(Boolean).join(' · ');
+      out.push({ key: 'lv:' + x.id, ic: c.i, t, sub, rank: all(w, t) ? 1 : 2, at: x.date || '', go: () => { if (k === 'wrap') { wr.y = +x.date.slice(0, 4); wr.m = +x.date.slice(5, 7) - 1; } open(k, x); } });
+    }
+    return out.sort((a, b) => a.rank - b.rank || (b.at || '').localeCompare(a.at || ''));
+  }
+
+  return { render, since, find, paired: () => social.on && !!active(), addPhoto, home() { openK = ''; editing = false; homeY = 0; booth.home(); }, stop() { unsub?.(); unsub = null; pairOn = ''; items = []; openK = ''; editing = false; last = ''; } };
 }

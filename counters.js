@@ -109,13 +109,15 @@ export function initCounters(api) {
     return `<${tag}${attrs}${ph}>${fxHTML(c)}${avs}<span class="ctr-i">${badge}<b class="ctr-n"${c.style === 'live' && (i.cd ? i.left > 0 : i.n >= 0) ? ` data-live="${esc(c.since)}"${i.cd ? ' data-cd' : ''}` : ''}>${esc(ctrCount(c, c.style))}</b>`
       + `<span class="ctr-l">${esc(i.emo)} ${i.cd ? (i.left > 0 ? esc(kindLbl(c)) + ' · ' : esc(i.lbl) + ' · ') : i.n < 0 ? '' : esc(kindLbl(c)) + ' '}with ${esc(p.name)}</span><small>${lines.map(esc).join(' · ')}</small>${tl}</span></${tag}>`;
   }
-  // Friends → Day counters section
-  function render(fr) {
-    // Upcoming countdowns first (soonest on top), then counters (longest first)
+  // Upcoming countdowns first (soonest on top), then counters (longest first)
+  function sorted() {
     const key = c => { const i = ctrInfo(c); return !i ? 1e9 : i.cd && i.left >= 0 ? -1e7 + i.left : -i.n; };
-    const cs = list().sort((a, b) => key(a) - key(b));
-    $('#fCtrWrap').hidden = !fr.length;
-    $('#fCtr').innerHTML = cs.map(c => cardHTML(c)).join('')
+    return list().sort((a, b) => key(a) - key(b));
+  }
+  // Friends → Day counters
+  function render(fr) {
+    $('#fCtr').hidden = !fr.length; $('#fCtrNone').hidden = !!fr.length; $('#fCtrHint').hidden = !fr.length || !list().length;
+    $('#fCtr').innerHTML = sorted().map(c => cardHTML(c)).join('')
       + `<button class="plain ctr-new" id="ctrNew" type="button"><b>＋</b> New day counter</button>`;
   }
   // A friend's settings: their counters + add
@@ -318,5 +320,6 @@ export function initCounters(api) {
   $('#msDlg').addEventListener('close', () => { popNow = null; });
 
   function onSocial() { migrate(); if (dlg.open && D && !isNew && !list().some(c => c.id === D.id)) { close(dlg); toast('That counter was removed.'); } }
-  return { all: () => list().filter(c => ctrInfo(c)).map(c => ({ ...c, name: `${ctrInfo(c).emo || '⭐'} ${c.kind === 'countdown' ? 'Countdown ' : ''}${kindLbl(c)} with ${prof(other(c)).name}` })), with: fid => list().filter(c => other(c) === fid && ctrInfo(c)), render, renderFor, chipsFor, open, check, remind, onSocial, cardHTML };
+  return { top: () => sorted().filter(c => ctrInfo(c)).map(c => ({ id: c.id, emo: ctrInfo(c).emo || '⭐', n: ctrCount(c, c.style === 'live' ? 'auto' : c.style), t: `${c.kind === 'countdown' ? '' : kindLbl(c) + ' '}with ${prof(other(c)).name}` })),
+    all: () => list().filter(c => ctrInfo(c)).map(c => ({ ...c, name: `${ctrInfo(c).emo || '⭐'} ${c.kind === 'countdown' ? 'Countdown ' : ''}${kindLbl(c)} with ${prof(other(c)).name}` })), with: fid => list().filter(c => other(c) === fid && ctrInfo(c)), render, renderFor, chipsFor, open, check, remind, onSocial, cardHTML };
 }

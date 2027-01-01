@@ -13,11 +13,11 @@ export function initPeople(api) {
   const APAGE = 5; let apage = 1, apages = 1;
   const goAct = p => { const n = Math.min(Math.max(1, p), apages); if (n === apage) return; apage = n; renderFeed(); };
   api.swipe($('#fAct'), d => goAct(apage + d));
+  const feed = () => [...(social.s?.acts.values() || [])].flat().filter(a => a.owner === S.user.uid || (api.isFriend(a.owner) && !social.s.blocked.has(a.owner))).sort((a, b) => b.at - a.at).slice(0, 20);
   function renderFeed() {
-    const s = social.s; if (!s) return;
-    const all = [...s.acts.values()].flat().filter(a => a.owner === S.user.uid || (api.isFriend(a.owner) && !s.blocked.has(a.owner)))
-      .sort((a, b) => b.at - a.at).slice(0, 20);
-    $('#fActWrap').hidden = !all.length;
+    if (!social.s) return;
+    const all = feed();
+    $('#fActNone').hidden = !!all.length;
     apages = Math.max(1, Math.ceil(all.length / APAGE)); apage = Math.min(apage, apages); // new activity keeps you on the page you're reading
     $('#fAct').innerHTML = all.slice((apage - 1) * APAGE, apage * APAGE).map(a => {
       const mine = a.owner === S.user.uid, p = prof(a.owner), r = a.reacts || {}, my = r[S.user.uid];
@@ -233,5 +233,6 @@ export function initPeople(api) {
   function renderFriendsExtras() { if (!social.s) return; renderFeed(); renderCircles(); renderBlocked(); }
 
   document.addEventListener('bukas:circles', () => { if ($('#sesDlg').open) renderSes(); });
-  return { renderFriendsExtras, block, report, openInvite, openComments, openSession, joinSession, checkSessions, onSocial, openCircle: id => openCircle(id) };
+  return { renderFriendsExtras, block, report, openInvite, openComments, openSession, joinSession, checkSessions, onSocial, openCircle: id => openCircle(id),
+    acts: () => feed().map(a => ({ p: prof(a.owner), who: a.owner === S.user.uid ? 'You' : prof(a.owner).name, t: a.name, when: ago(a.at) })) };
 }

@@ -1,13 +1,13 @@
-// Search everything: tasks, trips and plans, funds and bills, folders, friends, and pages.
+// Search everything: tasks, trips and plans, funds and bills, the Love page, folders, friends, and pages.
 // One panel that drops from the top (the bottom bar's Search, the sidebar's search box, Ctrl+K or /).
 // Each source gives { key, ic, t, sub, go }; go() opens the thing and the panel closes first.
 import { social } from './social.js';
 import { $, esc, low, label, fmt, fmtTime, ymd, pick, addD, T, SHORT, avS } from './util.js';
 
 const PER = 5; // rows per group before "Show all"
-const GROUPS = [['pages', 'Pages'], ['tasks', 'Tasks'], ['plans', 'Plans'], ['fin', 'Finance'], ['folders', 'Portfolio'], ['friends', 'Friends']];
+const GROUPS = [['pages', 'Pages'], ['tasks', 'Tasks'], ['plans', 'Plans'], ['fin', 'Finance'], ['love', 'Love'], ['folders', 'Portfolio'], ['friends', 'Friends']];
 
-export function initSearch(api, { pages, trips, fin, folders }) {
+export function initSearch(api, { pages, trips, fin, love, folders }) {
   const { show, close } = api;
   const dlg = $('#srchDlg'), q = $('#srchQ'), res = $('#srchRes');
   let hits = [], sel = 0, more = new Set();
@@ -18,7 +18,7 @@ export function initSearch(api, { pages, trips, fin, folders }) {
 
   function find(text) {
     const w = low(text).split(/\s+/).filter(Boolean); if (!w.length) return [];
-    const out = { pages: [], tasks: [], plans: [], fin: [], folders: [], friends: [] };
+    const out = { pages: [], tasks: [], plans: [], fin: [], love: [], folders: [], friends: [] };
     // pages: the name counts most; a short query ("a") only matches the start of a word in the name, not the description
     const short = w.join('').length < 3, start = (s, x) => low(s).split(/\s+/).some(y => y.startsWith(x));
     for (const p of pages()) {
@@ -38,6 +38,7 @@ export function initSearch(api, { pages, trips, fin, folders }) {
     out.tasks.sort((a, b) => a.rank - b.rank);
     for (const r of trips?.find(w, all) || []) out.plans.push(r);
     for (const r of fin?.find(w, all) || []) out.fin.push(r);
+    for (const r of love?.find(w, all) || []) out.love.push(r);
     for (const r of folders?.find(w, all) || []) out.folders.push(r);
     const s = social.s;
     if (s) for (const [fid, f] of s.friends) {
@@ -52,7 +53,7 @@ export function initSearch(api, { pages, trips, fin, folders }) {
     const text = q.value.trim(), g = find(text);
     hits = [];
     if (!text) {
-      res.innerHTML = `<p class="hint srch-tip">Search tasks, trips and plans, savings goals, bills, folders, friends and pages.${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<br>Tip: press <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd> from anywhere.' : ''}</p>`;
+      res.innerHTML = `<p class="hint srch-tip">Search tasks, trips and plans, savings goals, bills, ${love?.paired() ? 'your Love page, ' : ''}folders, friends and pages.${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<br>Tip: press <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd> from anywhere.' : ''}</p>`;
       return;
     }
     let h = '';

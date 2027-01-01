@@ -1034,6 +1034,7 @@ export function initFinance(api) {
     localBills: { all: localBills, save: saveLocal }, // device-only bills, for backups
     reset() { tab = ''; open = bopen = from = null; homeY = 0; bm = 0; allEnt = false; home.left(); },
     addEntry() { bm = 0; openEnt(null, 'out'); }, // the + menu
+    addIn() { bm = 0; openEnt(null, 'in'); }, // the first-day card: your allowance
     // a fund id, or 'b:' + a bill id
     // Search: funds and bills by name (and a bill's kind, "subscription")
     find(w, all) {

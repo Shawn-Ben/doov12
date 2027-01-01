@@ -22,6 +22,8 @@ npx serve .        # or: python3 -m http.server
 | `quick.js` | Quick-add sentence parser ("math quiz fri 3pm") |
 | `ics.js` | Calendar (.ics) builder, shared by the app and the feed |
 | `finhome.js` | Finance's widgets, and the Free to spend and Coming up pages |
+| `frhome.js` | The Friends page's widgets, and moving between them and the full pages |
+| `tour.js` | First day: what you'll use Bukas for, and one thing to start with |
 | `triphome.js` | A trip's widgets on the Plans page |
 | `dues.js` | Bill and savings goal rules shared by the Finance page and the morning summary |
 | `remind.js` | When reminders, monthsaries and anniversaries happen, shared by the app and the server |
@@ -70,6 +72,9 @@ Undated items show in every Tasks view but never on the calendar. Repeating item
 - **Today** is the first screen, made of widgets: up next, schedule, to do, done today, money due, coming up, plus a month, focus time, next trip, savings goals and a day counter to add. Each comes in four sizes: small (half across), wide (all the way across, one high), medium (half across, twice as tall) and large (all the way across, twice as tall); the Love, Finance and Plans pages use the same ones. Tap **Edit** (or hold a widget) to move, resize, remove or add them, and tap one while editing for its settings. Your arrangement syncs.
 - **Finance** opens on widgets too: free to spend, add expense, coming up, recent spending, savings goals, where it went, limits and bills. Each opens its full page. **Free to spend** is this month's money in, minus what you spent, minus the bills (late ones too) and savings payments still due this month, in your budget's currency; tap it to see the math. Savings goals are called `funds` in the code and the database.
 - **Plans** starts with every trip as a card: on now, coming up, then past. Tap one to open it on its widgets: next up, days, packing, countdown, costs, who's going and bookings. The box on top takes a plan like `lunch 12pm Good Taste`, with a day (`day 2`, `sat`) or a price (`₱350`) if you like. **Days** shows one day at a time as a list, or as a time grid to drag plans around. While a trip is running, its card shows what's next with a Maps button, and it opens on today. Widget arrangements are your own, even on a shared trip.
+- **Friends** opens on widgets too: your friends, add a friend, your status, day counters, activity, birthdays and circles. Friend requests sit on top until you answer them. Each widget opens its full page; blocked people are at the bottom of **All friends**.
+- **First day:** a new account is asked what it will use Bukas for (school, money, trips, friends, a partner). Those pages go on the bar and near the top of **More**, their widgets join Today, and the last card starts one of them. Saved as `prefs.use`; change it any time in Settings → **How to use Bukas**.
+- **Search** covers pages, tasks, plans, finance, the Love page (places, movies, dates, links, notes, folders), Portfolio and friends.
 - **Settings** (the gear, your photo → Settings, or More): account, notifications, look, pages and tools, data and help on one page with a search.
 
 ## Study load
@@ -113,7 +118,7 @@ Search, today's progress, **This week** (finished, on-time rate, busiest day, fo
 - **Compare calendars:** in a friend's ⚙ settings. Days you're both free get a green outline (needs them to share with you).
 - **Invite:** Friends → *Invite with a link or QR code* (or Settings). Opening the link (`/?add=username`) jumps to that person in Friends search.
 - **Birthdays:** tap **+ Calendar** on a friend's birthday card to add it as a yearly Birthday task.
-- **Safety:** in a friend's ⚙ settings, **Mute** their nudges, **Block** (unfriends them; they can't send requests) or **Report** (saved to the `reports` collection for you to review in the Firebase console). Blocked people are listed at the bottom of Friends.
+- **Safety:** in a friend's ⚙ settings, **Mute** their nudges, **Block** (unfriends them; they can't send requests) or **Report** (saved to the `reports` collection for you to review in the Firebase console). Blocked people are listed at the bottom of Friends → All friends.
 - **Status** (dropdown in the profile menu or your card in Friends): Free (green ring), Busy (tired eyes), Away (zzz), Vacation (rolling wave), Studying (flipping book), Locked in (fire), Working out (barbell), In class (writing pencil), Gaming (wiggling controller), Listening to music (floating notes), Commuting (bus), Sick (bobbing 🤒), Do not disturb (red ring), Sleeping (moon + stars), or **Custom** (your own emoji + text). Animations are plain CSS, so they work in the installed PWA; they pause if the device has Reduce Motion on.
 - **Bottom bar friends:** in a friend's ⚙ settings choose **Show in bar** (max 3). A 4th asks which one to replace. Tap a pinned photo to open that friend's settings. Pins sync across your devices.
 - **Love page widgets:** everything on the page is a widget that opens its full list. Hold one (or tap Edit) to arrange: drag to move, − to remove, the corner for small, wide or large. Removing one keeps what's in it; **Add widget** brings it back. What's inside is shared; each partner arranges their own page.

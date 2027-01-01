@@ -12,6 +12,7 @@ import { initFinance } from './finance.js';
 import { initTrips } from './trips.js';
 import { initInbox } from './inbox.js';
 import { initSearch } from './search.js';
+import { initFriendsHome } from './frhome.js';
 import { initDrag } from './drag.js';
 import { pushState, enablePush, disablePush, refreshPush, notify, localNote } from './push.js';
 import {
@@ -41,7 +42,7 @@ const RELS = ['Friend', 'Sibling', 'Parent', 'Boyfriend', 'Girlfriend', 'Relativ
 const NUDGES = ['Did you finish it? 👀', 'You got this! 💪', "Let's study together 📚", "Don't forget the deadline ⏰", 'Good luck! 🍀'];
 const QUIET = ['dnd', 'sleeping']; // statuses that hold nudges and pop-ups
 const PAGE = 12, DPAGE = 6, FPAGE = 8, MAXF = 7, ARCH_DAYS = 7;
-let folders = null, love = null, fin = null, trips = null, ibx = null, srch = null, rems = null, day = null; // Portfolio, Love, Finance, Plans, Inbox and Today pages, and the Reminders window (set up after the api exists)
+let folders = null, love = null, fin = null, trips = null, ibx = null, srch = null, rems = null, day = null, frs = null; // Portfolio, Love, Finance, Plans, Inbox, Today and Friends pages, and the Reminders window (set up after the api exists)
 const F0 = { types: [], pri: [], from: '', to: '', state: 'all', src: [] };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -214,7 +215,7 @@ function setSec(sec) {
   if (sec !== 'look') preMode = false;
   if (sec === 'settings') { $('#setFind').value = ''; findSet(); renderSet(); drawPresets(); updPushLbl(); }
   if (sec !== 'portfolio') folders?.reset();
-  fin?.reset(); trips?.home(); love?.home(); day?.home(); // back to their widgets, not arranging
+  fin?.reset(); trips?.home(); love?.home(); day?.home(); frs?.home(); // back to their widgets, not arranging
   scrollTo(0, 0);
   render();
 }
@@ -1072,23 +1073,26 @@ function addBday(fid) {
   toast(`Added ${p.name}'s birthday to your calendar 🎂`);
 }
 
+// The Friends page: widgets first (frhome.js), and the full page each one opens
+const bdays = s => [...s.friends].filter(([, f]) => f.status === 'friends').map(([fid]) => ({ fid, p: s.profiles.get(fid) || { name: '…' } })).map(r => ({ ...r, n: bdayIn(r.p.bday) })).filter(r => r.n !== null).sort((a, b) => a.n - b.n);
+const bday = r => { const [m, d] = r.p.bday.split('-').map(Number); return `${MONTHS[m - 1].slice(0, 3)} ${d}`; };
+const reqRow = r => frow(r.p, r.f.status === 'incoming' ? 'Wants to be your friend' : 'Request sent',
+  r.f.status === 'incoming' ? `<button class="btn sm" data-acc="${r.fid}">Accept</button><button class="btn sm danger" data-rem="${r.fid}" data-q="decline">Decline</button>`
+    : `<button class="btn sm danger" data-rem="${r.fid}" data-q="cancel">Cancel</button>`);
 function renderFriends() {
   renderYou();
   const s = (S.soc = social.s), on = !!s;
   $('#frLocal').hidden = on; $('#frBody').hidden = !on;
-  if (!on) return;
+  if (!on) return frs?.render();
   const rows = [...s.friends].map(([fid, f]) => ({ fid, f, p: s.profiles.get(fid) || { name: '…' } }));
   const req = rows.filter(r => r.f.status !== 'friends').sort((a, b) => (a.f.status > b.f.status ? 1 : -1));
   $('#fReqWrap').hidden = !req.length;
-  $('#fReq').innerHTML = req.map(r => frow(r.p, r.f.status === 'incoming' ? 'Wants to be your friend' : 'Request sent',
-    r.f.status === 'incoming' ? `<button class="btn sm" data-acc="${r.fid}">Accept</button><button class="btn sm danger" data-rem="${r.fid}" data-q="decline">Decline</button>`
-      : `<button class="btn sm danger" data-rem="${r.fid}" data-q="cancel">Cancel</button>`)).join('');
+  $('#fReq').innerHTML = req.map(reqRow).join('');
   const fr = rows.filter(r => r.f.status === 'friends').sort((a, b) => a.p.name.localeCompare(b.p.name));
-  const bds = fr.map(r => ({ ...r, n: bdayIn(r.p.bday) })).filter(r => r.n !== null).sort((a, b) => a.n - b.n).slice(0, 6);
-  $('#fBdWrap').hidden = !bds.length;
-  $('#fBd').innerHTML = bds.map(r => { const [m, d] = r.p.bday.split('-').map(Number);
-    return `<div class="bd${r.n === 0 ? ' now' : ''}">${avS(r.p)}<b>${esc(r.p.name)}</b><small>${MONTHS[m - 1].slice(0, 3)} ${d}</small><em>${r.n === 0 ? 'Today! 🎉' : r.n === 1 ? 'Tomorrow' : `in ${r.n} days`}</em>`
-      + (hasBday(r.fid) ? '<small class="bd-in">✓ In your calendar</small>' : `<button class="btn sm bd-add" data-bd="${esc(r.fid)}">+ Calendar</button>`) + '</div>'; }).join('');
+  const bds = bdays(s);
+  $('#fBd').hidden = !bds.length; $('#fBdNone').hidden = !!bds.length;
+  $('#fBd').innerHTML = bds.map(r => `<div class="bd${r.n === 0 ? ' now' : ''}">${avS(r.p)}<b>${esc(r.p.name)}</b><small>${bday(r)}</small><em>${r.n === 0 ? 'Today! 🎉' : r.n === 1 ? 'Tomorrow' : `in ${r.n} days`}</em>`
+      + (hasBday(r.fid) ? '<small class="bd-in">✓ In your calendar</small>' : `<button class="btn sm bd-add" data-bd="${esc(r.fid)}">+ Calendar</button>`) + '</div>').join('');
   counters.render(fr);
   $('#fCount').textContent = fr.length;
   const pages = Math.max(1, Math.ceil(fr.length / FPAGE)); S.fpage = Math.min(S.fpage, pages);
@@ -1101,6 +1105,7 @@ function renderFriends() {
   $('#fEmpty').hidden = fr.length > 0;
   pager($('#fPager'), S.fpage, pages, p => { S.fpage = p; renderFriends(); });
   people.renderFriendsExtras();
+  frs?.render();
   if (S.fr && frDlg.open) renderFrDlg();
   if (S.fc && fcDlg.open) renderCard();
 }
@@ -1530,8 +1535,11 @@ function drawNavDlg() {
 const PAGE_DOT = { friends: '#reqN', love: '#lvN', finance: '#finN', plans: '#tpN' };
 const pageDot = k => { const b = PAGE_DOT[k] && $(PAGE_DOT[k]); return b && !b.hidden ? +b.textContent || 1 : 0; };
 const PAGE_D = { today: 'What’s next and what’s left', settings: 'Account, look, notifications', calendar: 'Your month at a glance', tasks: 'Everything to do', portfolio: 'Folders, courses, files', friends: 'Friends and Set tasks', love: 'Your page as a couple', finance: 'Budget, bills, savings goals', plans: 'Trips, day by day', look: 'Style, color and background' };
+const USE = { school: 'portfolio', money: 'finance', trips: 'plans', friends: 'friends', love: 'love' }; // what you said you'd use Bukas for (tour.js, prefs.use) and its page
+const usePages = () => (Array.isArray(store.prefs.use) ? store.prefs.use : []).map(u => USE[u]).filter(Boolean);
 function pagesHtml(short) {
-  return Object.keys(NAVS).filter(k => !NAVS[k][2] === !short).map(k => {
+  const mine = usePages(), keys = Object.keys(NAVS), first = ['today', 'calendar', 'tasks', ...mine]; // those come right after the three main pages
+  return [...new Set([...first, ...keys])].filter(k => !NAVS[k][2] === !short).map(k => {
     const n = pageDot(k), cur = !short && S.sec === k;
     return `<button type="button" class="plain pg-t${cur ? ' on' : ''}" data-pg="${k}"${cur ? ' aria-current="page"' : ''}><span class="pg-i"><svg aria-hidden="true"><use href="#${NAVS[k][1]}"/></svg>${n ? `<b class="dotn">${n}</b>` : ''}</span>`
       + `<span class="pg-n"><b>${NAVS[k][0]}</b>${short ? '' : `<small>${cur ? 'You are here' : PAGE_D[k]}</small>`}</span></button>`;
@@ -1543,6 +1551,8 @@ function drawPages() {
   const w = $('#pgW'); if (w && !$('#sp').hidden) w.innerHTML = pagesHtml(false);
   if ($('#pgDlg').open) { $('#pgGrid').innerHTML = pagesHtml(false); $('#pgShort').innerHTML = pagesHtml(true); }
 }
+// Put the pages you picked on the bar, after what's already there (on a phone the first one fits, the rest stay under More)
+function useBar(from = navSel) { navSel = [...new Set([...from, ...usePages()])].slice(0, 7); keep('doo.nav.use', S.user?.uid || ''); saveNav(); drawPages(); }
 function openPages() { show($('#pgDlg')); drawPages(); }
 function goPage(k) {
   if (!NAVS[k]) return;
@@ -1715,7 +1725,7 @@ function renderMe() {
   $('#syncMode').textContent = store.mode === 'firebase' ? 'Synced across your devices' : 'This device only';
   $('#miInvite').hidden = !social.on;
   syncStatus($('#stBox'));
-  if (S.sec === 'friends') renderYou();
+  if (S.sec === 'friends') { renderYou(); frs?.render(); }
   renderNav();
 }
 async function setStatus(st, extra = {}, silent) {
@@ -2559,6 +2569,7 @@ async function enter(user) {
   if (S.user !== user && S.user?.uid !== user.uid) return; // signed out meanwhile
   greet(); renderMe(); setAuth('in'); render();
   refreshPush(); remind(); handleOpen();
+  if (usePages().length && load('doo.nav.use', null) !== (user.uid || '') && String(navSel) === String(NAV_DEF)) useBar(); // a new device with the bar it came with
   setTimeout(() => tour.maybe(), 2500); // after the splash and the first sync, so existing users with tasks never see it
 }
 let leaving = false;
@@ -2623,7 +2634,7 @@ async function handleOpen(o = opening) {
   if (o.add && USER_RE.test(o.add)) {
     setSec('friends');
     if (!social.on) return toast('Adding friends needs sync turned on.');
-    $('#fSearch').q.value = o.add; search(o.add); return;
+    frs.go('list'); $('#fSearch').q.value = o.add; search(o.add); return;
   }
   if (o.open === 'friends' || o.open === 'nudges') { setSec('friends'); return popups(); }
   if (o.open === 'today') return setSec('today');
@@ -2722,11 +2733,26 @@ api.rems = rems;
 trips = initTrips(api);
 api.trips = trips;
 api.studyLoad = initStudyLoad(api);
+// The first thing to do for each use of Bukas (the tour's last card, and Today while it's empty)
+const FIRSTS = { add: openAdd, school: () => api.studyLoad.open(), money: () => { setSec('finance'); fin.addIn(); }, trips: () => { setSec('plans'); trips.add(); }, friends: () => { setSec('friends'); if (social.on) frs.go('list'); }, love: () => setSec('love') };
+api.startWith = k => FIRSTS[k]?.();
 day = initToday(api);
 ibx = initInbox(api);
+frs = initFriendsHome(api, {
+  on: () => !!social.s, render: renderFriends, setStatus, invite: () => people.openInvite(), openCircle: id => people.openCircle(id), openCounter: id => counters.open(id || null), circles,
+  requests: () => [...social.s.friends].filter(([, f]) => f.status === 'incoming').map(([fid, f]) => reqRow({ fid, f, p: social.s.profiles.get(fid) || { name: '…' } })).join(''),
+  waiting: () => [...social.s.friends].filter(([, f]) => f.status === 'outgoing').map(([fid]) => social.s.profiles.get(fid)?.name).filter(Boolean).join(', '),
+  // friends pinned to the bottom bar first, then by name
+  friends: () => { const s = social.s, pins = pinned(), at = id => (pins.includes(id) ? pins.indexOf(id) : 9);
+    return [...s.friends].filter(([, f]) => f.status === 'friends').map(([fid]) => ({ fid, p: s.profiles.get(fid) || { name: '…' } })).sort((a, b) => at(a.fid) - at(b.fid) || a.p.name.localeCompare(b.p.name))
+      .map(r => ({ ...r, sub: stText(r.p) || classNow(r.p.sched) || relOf(s.notes.get(r.fid)) })); },
+  you: () => ({ av: avS(S.user, 'lg'), st: stText(S.user), key: S.user?.status || '', sub: classNow(S.user?.sched) || (QUIET.includes(S.user?.status) ? 'Nudges wait until you change it' : '') }),
+  counters: () => counters.top(), acts: () => people.acts(),
+  bdays: () => bdays(social.s).map(r => ({ ...r, day: bday(r), has: hasBday(r.fid) })),
+});
 // Search everything: pages and a few settings come from here, the rest from each page's own find()
 srch = initSearch(api, {
-  trips, fin, folders,
+  trips, fin, love, folders,
   pages: () => [
     ...Object.keys(NAVS).filter(k => k !== 'search').map(k => ({ key: 'pg:' + k, svg: NAVS[k][1], t: NAVS[k][0], sub: NAVS[k][2] ? 'Shortcut' : 'Page · ' + PAGE_D[k], go: () => goPage(k) })),
     { key: 'pg:inbox', svg: 'i-inbox', t: 'Inbox', sub: 'Page · Invites, requests and nudges', go: () => setSec('inbox') },
@@ -2792,7 +2818,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tick
 // Zoom lock (iOS)
 ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 
-const tour = initTour({ setSec, hasTasks: () => S.tasks.length > 0 || (S.soc?.shared.length || 0) > 0, uid: () => S.user?.uid });
+const tour = initTour({
+  setSec, prefs: () => store.prefs, page: u => NAVS[USE[u]][0], bar: () => [...navSel], onBar: u => navSel.slice(0, navMax()).includes(USE[u]),
+  setUse: (use, from) => { store.setPrefs({ use }); if (from) useBar(from); render(); },
+  start: k => api.startWith(k),
+  hasTasks: () => S.tasks.length > 0 || (S.soc?.shared.length || 0) > 0, uid: () => S.user?.uid,
+});
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
 initUpdate({ toast });

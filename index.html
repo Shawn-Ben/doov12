@@ -317,31 +317,33 @@
   </section>
 
   <section id="friends" class="view" hidden>
-    <div class="panel fpanel">
-      <div class="panel-top"><h2>Friends</h2></div>
-      <div class="frow you" id="fYou"><span id="youAv"></span><div class="fi"><b id="youName"></b><small id="youSub"></small><div class="stbox" id="youSt"></div><label class="you-th"><span aria-hidden="true">🎨</span><select class="f" id="youTh" aria-label="Color of your card (friends see it too)"></select></label></div></div>
+    <div id="frHome" hidden></div>
+    <div class="panel fpanel" id="frPage" hidden>
+      <div class="fr-top"><button type="button" class="btn sm" id="frBack"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg> Friends</button><div class="panel-top"><h2 id="frPT">Friends</h2></div></div>
+      <div class="frow you" id="fYou" data-fp="you"><span id="youAv"></span><div class="fi"><b id="youName"></b><small id="youSub"></small><div class="stbox" id="youSt"></div><label class="you-th"><span aria-hidden="true">🎨</span><select class="f" id="youTh" aria-label="Color of your card (friends see it too)"></select></label></div></div>
       <div class="fr-local" id="frLocal" hidden>
         <p><b>Friends need sync.</b></p>
         <p>Friends are other accounts, so Bukas needs Firebase to connect you. Follow the Firebase steps in the README, then sign up again.</p>
       </div>
       <div id="frBody">
-        <form class="fsearch" id="fSearch" autocomplete="off" novalidate>
-          <input class="f" name="q" placeholder="Search a username" maxlength="20" autocapitalize="none" spellcheck="false" aria-label="Search friends">
-          <button class="btn" type="submit">Search</button>
-        </form>
-        <div class="frow-list" id="fRes" aria-live="polite"></div>
-        <button class="btn sm inv-b" id="fInvite" type="button"><svg><use href="#i-qr"/></svg>Invite with a link or QR code</button>
-        <div id="fReqWrap" hidden><h3 class="sh">Requests</h3><div class="frow-list" id="fReq"></div></div>
-        <div id="fActWrap" hidden><h3 class="sh">Activity</h3><div class="acts" id="fAct"></div><div class="pager" id="fActPager" hidden></div></div>
-        <div id="fBdWrap" hidden><h3 class="sh"><svg><use href="#i-cake"/></svg>Upcoming birthdays</h3><div class="bds" id="fBd"></div></div>
-        <div id="fCtrWrap" hidden><h3 class="sh">💞 Day counters <small class="sh-s">tap one to customize</small></h3><div class="ctrs" id="fCtr"></div></div>
-        <h3 class="sh">Friends list <b class="num" id="fCount">0</b></h3>
-        <div class="frow-list" id="fList"></div>
-        <p class="empty" id="fEmpty" hidden>No friends yet. Search a username above to add one.</p>
-        <div class="pager" id="fPager" hidden></div>
-        <h3 class="sh">Circles <small class="sh-s">groups you can share with in one tap</small></h3>
-        <div class="chips" id="fCir"></div>
-        <div id="fBlkWrap" hidden><h3 class="sh">Blocked</h3><div class="frow-list" id="fBlk"></div></div>
+        <div data-fp="list">
+          <form class="fsearch" id="fSearch" autocomplete="off" novalidate>
+            <input class="f" name="q" placeholder="Search a username" maxlength="20" autocapitalize="none" spellcheck="false" aria-label="Search friends">
+            <button class="btn" type="submit">Search</button>
+          </form>
+          <div class="frow-list" id="fRes" aria-live="polite"></div>
+          <button class="btn sm inv-b" id="fInvite" type="button"><svg><use href="#i-qr"/></svg>Invite with a link or QR code</button>
+          <div id="fReqWrap" hidden><h3 class="sh">Requests</h3><div class="frow-list" id="fReq"></div></div>
+          <h3 class="sh">Friends list <b class="num" id="fCount">0</b></h3>
+          <div class="frow-list" id="fList"></div>
+          <p class="empty" id="fEmpty" hidden>No friends yet. Search a username above to add one.</p>
+          <div class="pager" id="fPager" hidden></div>
+          <div id="fBlkWrap" hidden><h3 class="sh">Blocked</h3><div class="frow-list" id="fBlk"></div></div>
+        </div>
+        <div data-fp="act"><div class="acts" id="fAct"></div><p class="empty" id="fActNone" hidden>Nothing yet. When friends who share with you finish something, it shows here and you can cheer for them.</p><div class="pager" id="fActPager" hidden></div></div>
+        <div data-fp="bd"><div class="bds" id="fBd"></div><p class="empty" id="fBdNone" hidden>No birthdays yet. Friends who set theirs in Settings show here.</p></div>
+        <div data-fp="ctr"><p class="hint left" id="fCtrHint">Tap one to customize it.</p><div class="ctrs" id="fCtr"></div><p class="empty" id="fCtrNone" hidden>Add a friend first, then count your days together.</p></div>
+        <div data-fp="cir"><p class="hint left">Groups you can share with in one tap. Tap one to change it.</p><div class="chips" id="fCir"></div></div>
       </div>
     </div>
   </section>
@@ -929,6 +931,22 @@
     <p class="hint left" id="fwEdD"></p>
     <div class="hw-edb" id="fwEdB"></div>
     <div class="dlg-actions"><button type="button" class="btn danger" id="fwRm">Remove</button><button type="button" class="btn" data-close>Done</button></div>
+  </div>
+</dialog>
+<dialog class="dlg small2" id="rwDlg" aria-labelledby="rwT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="rwT">Add widget</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <ul class="lw-list" id="rwList"></ul>
+    <p class="hint" id="rwNone" hidden>Every widget is already on your Friends page.</p>
+    <button type="button" class="plain lv-x" id="rwReset">Reset to how it started</button>
+  </div>
+</dialog>
+<dialog class="dlg small2" id="rwEd" aria-labelledby="rwEdT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="rwEdT">Widget</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="hint left" id="rwEdD"></p>
+    <div class="hw-edb" id="rwEdB"></div>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="rwRm">Remove</button><button type="button" class="btn" data-close>Done</button></div>
   </div>
 </dialog>
 <dialog class="dlg small2" id="lwDlg" aria-labelledby="lwT">

@@ -3737,3 +3737,35 @@ body:has(.bnav.mini) #addBtn{display:block}
 .tp-cn .tp-map{position:relative;z-index:1}
 .tp-card.past .tp-cd{opacity:.75}
 #plans .tp-open:focus-visible{outline:0}#plans .tp-open:focus-visible::after{outline:3px solid var(--today);outline-offset:3px}
+
+/* Friends: widgets first (frhome.js), then the page each one opens */
+#frHome>.rw-home{max-width:1120px;margin:0 auto;padding:0;gap:14px}
+.fr-top{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+#frBack{display:inline-flex;align-items:center;gap:6px}
+#frBody>[data-fp]{display:flex;flex-direction:column;gap:14px}
+#frBody>[data-fp][hidden],#frBody [hidden]{display:none}
+#frPage .bds{flex-wrap:wrap;overflow:visible}#frPage .bd{flex:1 0 128px;max-width:200px}#frPage .bd b{max-width:100%}
+.rw-req{gap:10px!important}.rw-req .frow{background:color-mix(in srgb,var(--ink) 7%,transparent);color:inherit;box-shadow:none}
+.rw-m{display:flex;align-items:center;gap:8px;min-height:46px;min-width:0}
+.rw-o{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:10px;color:inherit;text-align:left}
+.rw-o>span:last-child,.rw-you>span:last-child{flex:1;min-width:0;display:flex;flex-direction:column}
+.rw-o :is(b,small),.rw-you :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rw-o b,.rw-you b{font-weight:500}.rw-o small,.rw-you small{font-size:.84em;color:color-mix(in srgb,var(--muted) 30%,var(--ink))}
+.rw-e{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-style:normal;font-size:18px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.rw-you{flex:1;min-height:0;display:flex;align-items:center;gap:12px}.hw.wide .rw-you{max-height:54px}.hw.medium .rw-you{flex-direction:column;justify-content:center;text-align:center}.hw.medium .rw-you>span:last-child{flex:none;max-width:100%}.hw.medium .rw-you small{white-space:normal}
+.hw.wide .rw-you .avw{zoom:.82}
+.rw-sts{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.hw.medium .rw-sts{grid-template-columns:1fr}
+.chip.rw-st{min-width:0;min-height:38px;margin:0;padding:4px 6px;font-size:.92em;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hw.medium .fw-quick .fw-adds{flex-direction:column}.rw.hw.wide .fw-quick{display:flex}.rw.hw.wide .fw-quick .fw-add{flex-direction:row}
+.rw-hi{font-size:44px;line-height:1}
+#frHome .hint{margin:8px 0 0}
+
+/* First day (tour.js): what you'll use Bukas for, and one thing to start with */
+.tour-g{display:flex;flex-direction:column;gap:8px;align-self:stretch}.tour-g[hidden]{display:none}
+.tour-g .pg-t{min-height:58px;padding:8px 12px}
+.tour-e{flex:none;width:38px;font-size:26px;line-height:1;text-align:center}
+.tour-g .pg-t[aria-pressed]::after{content:"";flex:none;margin-left:auto;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px currentColor;opacity:.5}
+.tour-g .pg-t[aria-pressed=true]{box-shadow:inset 0 0 0 2.5px currentColor;background:color-mix(in srgb,currentColor 15%,transparent)}
+.tour-g .pg-t[aria-pressed=true]::after{content:"✓";display:grid;place-items:center;font-size:15px;opacity:1;background:#2E9E57;color:#fff;box-shadow:none}
+.tour h2:focus{outline:0}
+@media (max-height:700px){.tour-i{font-size:38px}.tour:has(.tour-g:not([hidden])) .tour-i,.tour-g small{display:none}.tour-g{gap:6px}.tour-g .pg-t{min-height:46px;padding:4px 12px}}
