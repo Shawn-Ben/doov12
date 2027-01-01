@@ -3323,7 +3323,11 @@ main{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   .bnav .sec svg{width:25px;height:25px}
   .nplus svg{width:28px;height:28px}
 }
-.bnav.mini{padding:0;gap:0}
+/* hidden bar: only the round arrow shows, with pinned friends, many buttons and every style */
+.bnav.mini{width:0!important;height:0!important;padding:0!important;gap:0;border:0!important;outline:0!important;background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.bnav.mini>:not(.nmin){display:none!important}
+.bnav.mini::before,.bnav.mini::after{content:none!important}
+.bnav.mini .nmin{background:color-mix(in srgb,var(--hdr) 94%,transparent);color:var(--modal-ink)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* the Tasks page's own + is only needed while the bar is minimized */
 #addBtn{display:none}
 body:has(.bnav.mini) #addBtn{display:block}
@@ -3616,7 +3620,7 @@ body:has(.bnav.mini) #addBtn{display:block}
 :root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .pre-it{border-radius:19px}
 :root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .td .hw{border-radius:calc(var(--ri) + 15px)}
 /* ---------- Finance widgets (finhome.js) ---------- */
-.bnav:not(.mini),.toast{translate:0 var(--vs,0px)}
+.bnav,.toast{translate:0 var(--vs,0px)}
 .fin>.fw-home{max-width:1120px;padding:0;gap:14px}
 .fw-home .fin-head{width:100%}
 .fw-top .btn{display:inline-flex;align-items:center;gap:6px}
