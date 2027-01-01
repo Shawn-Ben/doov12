@@ -1368,6 +1368,10 @@ body.hdr-mini main{border-radius:0;padding-top:calc(env(safe-area-inset-top) + 5
 .lv-fic::before{content:'';position:absolute;left:0;top:-4px;width:11px;height:5px;border-radius:3px 3px 0 0;background:inherit}
 .lv-fhead{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:color-mix(in srgb,#F06292 16%,transparent)}
 .lv-fhead b{flex:1;min-width:0;overflow-wrap:anywhere}
+.lv-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;margin:-2px 0;font-size:.86em}
+.lv-crumbs button{min-height:32px;padding:4px 6px;border-radius:8px;color:inherit;opacity:.9;max-width:min(100%,10em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+.lv-crumbs button:focus-visible{outline:2px solid var(--today);outline-offset:1px}
+.lv-crumbs i{font-style:normal;opacity:.6}
 .lv-pg{display:flex;align-items:center;justify-content:center;gap:12px;font-size:.9em}
 .lv-pg .ic[disabled]{opacity:.35}
 .lv-fnew{align-self:flex-start;padding:6px 12px;border:1.5px dashed color-mix(in srgb,var(--ink) 40%,transparent);border-radius:10px;background:none;color:inherit;font:inherit;font-size:.88em;cursor:pointer;box-shadow:none!important}

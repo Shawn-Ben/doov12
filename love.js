@@ -3,7 +3,7 @@
 // The Lovers counter widget shows one of your day counters with your partner (counters.js); prefs.lovCtr: which one
 //   love/{pairId}          members[2], by, ok{uid: true}, at      pairId = both uids sorted, so a pair has one page
 //   love/{pairId}/items/x  kind: movie | game | date | idea | bucket | link   the built-in cards
-//                                item (sec = a custom card's id) | card (a custom card) | folder (sec = its card) | meta (id "meta": since)
+//                                item (sec = a custom card's id) | card (a custom card) | folder (sec = its card, folder = the folder it's inside) | meta (id "meta": since)
 //                          title, date, note, rating, status, url, photo, folder, done, doneOn, emoji, type, pl, by, at
 //                          To go! places are saved as kind item with sec "togo"; type: Dinner, Beach or your own; pl: "tripId/planId" once added to Plans
 //                          Year Wrapped entries are kind item with sec "wrap": title (the place), date, note
@@ -51,6 +51,18 @@ export function initLove(api) {
   const cfg = k => BUILT[k] || (c => c && { t: c.title, i: c.emoji || '⭐', one: 'Item', ph: 'Title', date: true, note: true, custom: true, empty: ['Nothing here yet. Tap ＋ to add.'] })(cards().find(c => c.id === k));
   const secOf = x => (x.kind === 'item' || x.kind === 'folder' ? x.sec : x.kind);
   const folders = k => items.filter(x => x.kind === 'folder' && x.sec === k).sort((a, b) => a.at - b.at);
+  // Folders can sit inside folders (folder.folder = the one it's in). up: that folder, or nothing if it's gone or would go round in a circle
+  const fById = (k, id) => (id && folders(k).find(f => f.id === id)) || null;
+  function up(k, f) {
+    const fs = new Map(folders(k).map(x => [x.id, x])), p = fs.get(f.folder) || null, seen = new Set();
+    for (let x = p; x && !seen.has(x.id); x = fs.get(x.folder)) { if (x.id === f.id) return null; seen.add(x.id); }
+    return p;
+  }
+  const subs = (k, id) => folders(k).filter(f => (up(k, f)?.id || '') === (id || ''));
+  const trail = (k, f) => { const out = []; for (let x = f; x && !out.includes(x); x = up(k, x)) out.unshift(x); return out; }; // from the outside in, ending with f
+  // Every folder of a card in order, each followed by what's inside it. skip: leave out this one and everything in it
+  const tree = (k, skip, id = '', seen = new Set()) => subs(k, id).flatMap(f => (f.id === skip || seen.has(f.id) ? [] : (seen.add(f.id), [f, ...tree(k, skip, f.id, seen)])));
+  const fOpts = (k, none, skip, pre = '') => `<option value="">${none}</option>` + tree(k, skip).map(f => `<option value="${esc(f.id)}">${pre}📁 ${trail(k, f).map(x => esc(x.title)).join(' › ')}</option>`).join('');
   // Inside a folder: its items. Outside: only items that aren't in a folder (folders are listed above them).
   const inF = (k, x) => (fsel[k] ? x.folder === fsel[k] : !x.folder || !folders(k).some(f => f.id === x.folder));
   const entries = k => items.filter(x => x.kind !== 'folder' && x.kind !== 'card' && x.kind !== 'meta' && secOf(x) === k);
@@ -219,11 +231,11 @@ export function initLove(api) {
   function card(k) {
     const c = cfg(k); if (!c) return '';
     if (fsel[k] && !folders(k).some(f => f.id === fsel[k])) fsel[k] = '';
-    tab[k] ||= 0; fpage[k] ||= 0;
+    tab[k] ||= 0;
     let list = entries(k).filter(x => inF(k, x));
     if (c.tabs) list = list.filter(x => (x.status === 'want' ? 1 : 0) === tab[k]);
     list.sort(c.soon ? (a, b) => (a.date || '9').localeCompare(b.date || '9') || a.at - b.at : c.check ? (a, b) => !!a.done - !!b.done || a.at - b.at : c.date ? (a, b) => (b.date || '').localeCompare(a.date || '') || b.at - a.at : (a, b) => a.at - b.at);
-    const empty = fsel[k] ? 'This folder is empty.' : folders(k).length ? '' : c.empty[c.tabs ? tab[k] : 0];
+    const empty = fsel[k] ? (subs(k, fsel[k]).length ? '' : 'This folder is empty.') : folders(k).length ? '' : c.empty[c.tabs ? tab[k] : 0];
     const tabs = c.tabs ? `<div class="chips sm lv-tabs">${c.tabs.map((l, i) => `<button type="button" class="chip" data-tab="${esc(k)}" data-i="${i}" aria-pressed="${tab[k] === i}">${l}</button>`).join('')}</div>` : '';
     let body = '';
     if (k === 'idea') {
@@ -250,16 +262,21 @@ export function initLove(api) {
     const sub = c.tabs ? (x.status === 'want' ? '' : [x.rating ? '❤️'.repeat(Math.min(5, +x.rating || 0)) : '', when(x.date)].filter(Boolean).join(' · ')) : [when(x.date), x.note ? esc(x.note) : ''].filter(Boolean).join(' · ');
     return `<li><button class="plain lv-it" data-it="${esc(x.id)}"><b>${esc(x.title)}</b>${sub ? `<small>${sub}</small>` : ''}</button></li>`;
   }
-  // Folders: a vertical list with pages; tapping one opens it (back arrow + name + edit)
+  // Folders: a vertical list with pages; tapping one opens it (back arrow + name + edit), with the folders inside it listed the same way
+  const pkey = k => `${k}/${fsel[k] || ''}`; // each open folder remembers its own page
   function fRow(k) {
-    const fs = folders(k), open = fsel[k] && fs.find(f => f.id === fsel[k]);
-    if (open) return `<div class="lv-fhead"><button type="button" class="ic" data-fsel="" data-sec="${esc(k)}" aria-label="Back to all folders"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button><span class="lv-fic" aria-hidden="true"></span><b>${esc(open.title)}</b><button type="button" class="ic" data-fed="${esc(open.id)}" aria-label="Rename or delete ${esc(open.title)}">✎</button></div>`;
-    const pages = Math.max(1, Math.ceil(fs.length / FPER)); fpage[k] = Math.min(fpage[k], pages - 1);
-    const shown = fs.slice(fpage[k] * FPER, fpage[k] * FPER + FPER);
-    return `<div class="lv-fl">${shown.map(f => { const n = items.filter(x => x.folder === f.id).length;
-        return `<button type="button" class="lv-frow" data-fsel="${esc(f.id)}" data-sec="${esc(k)}"><span class="lv-fic" aria-hidden="true"></span><b>${esc(f.title)}</b><small>${n} item${n === 1 ? '' : 's'}</small><i aria-hidden="true"><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></i></button>`; }).join('')}
-      ${pages > 1 ? `<div class="lv-pg"><button type="button" class="ic" data-fpg="${esc(k)}" data-d="-1" aria-label="Previous folders"${fpage[k] ? '' : ' disabled'}><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button><span>${fpage[k] + 1} / ${pages}</span><button type="button" class="ic" data-fpg="${esc(k)}" data-d="1" aria-label="More folders"${fpage[k] < pages - 1 ? '' : ' disabled'}><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></button></div>` : ''}
-      <button type="button" class="lv-fnew" data-fnew="${esc(k)}">＋ New folder</button></div>`;
+    const open = fById(k, fsel[k]); if (!open) return fList(k);
+    const par = up(k, open), over = trail(k, open).slice(0, -1);
+    const crumbs = over.length ? `<nav class="lv-crumbs" aria-label="Folders this one is in"><button type="button" class="plain" data-fsel="" data-sec="${esc(k)}">${esc(cfg(k).t)}</button>${over.map(f => `<i aria-hidden="true">›</i><button type="button" class="plain" data-fsel="${esc(f.id)}" data-sec="${esc(k)}">${esc(f.title)}</button>`).join('')}</nav>` : '';
+    return crumbs + `<div class="lv-fhead"><button type="button" class="ic" data-fsel="${esc(par?.id || '')}" data-sec="${esc(k)}" aria-label="Back to ${par ? esc(par.title) : 'all folders'}"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button><span class="lv-fic" aria-hidden="true"></span><b>${esc(open.title)}</b><button type="button" class="ic" data-fed="${esc(open.id)}" aria-label="Rename, move or delete ${esc(open.title)}">✎</button></div>${fList(k)}`;
+  }
+  function fList(k) {
+    const fs = subs(k, fsel[k]), pk = pkey(k), pages = Math.max(1, Math.ceil(fs.length / FPER)), at = fpage[pk] = Math.min(fpage[pk] || 0, pages - 1);
+    const shown = fs.slice(at * FPER, at * FPER + FPER), num = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    return `<div class="lv-fl">${shown.map(f => { const n = entries(k).filter(x => x.folder === f.id).length, m = subs(k, f.id).length;
+        return `<button type="button" class="lv-frow" data-fsel="${esc(f.id)}" data-sec="${esc(k)}"><span class="lv-fic" aria-hidden="true"></span><b>${esc(f.title)}</b><small>${[m && num(m, 'folder'), (n || !m) && num(n, 'item')].filter(Boolean).join(' · ')}</small><i aria-hidden="true"><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></i></button>`; }).join('')}
+      ${pages > 1 ? `<div class="lv-pg"><button type="button" class="ic" data-fpg="${esc(k)}" data-d="-1" aria-label="Previous folders"${at ? '' : ' disabled'}><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button><span>${at + 1} / ${pages}</span><button type="button" class="ic" data-fpg="${esc(k)}" data-d="1" aria-label="More folders"${at < pages - 1 ? '' : ' disabled'}><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></button></div>` : ''}
+      <button type="button" class="lv-fnew" data-fnew="${esc(k)}">＋ New folder${fsel[k] ? ' inside' : ''}</button></div>`;
   }
 
   function renderSetup() {
@@ -321,9 +338,9 @@ export function initLove(api) {
       render(); const b = $(`[data-wn="${d}"]`, view); return (b?.disabled ? $(`[data-wn="${-d}"]`, view) : b)?.focus();
     }
     const tb = t.closest('[data-tab]'); if (tb) { tab[tb.dataset.tab] = +tb.dataset.i; return render(); }
-    const fs = t.closest('[data-fsel]'); if (fs) { fsel[fs.dataset.sec] = fs.dataset.fsel; pick = null; return render(); }
+    const fs = t.closest('[data-fsel]'); if (fs) { fsel[fs.dataset.sec] = fs.dataset.fsel; pick = null; render(); return ($('.lv-fhead .ic', view) || $('.lv-frow,.lv-fnew', view))?.focus({ preventScroll: true }); }
     const fe = t.closest('[data-fed]'); if (fe) { const f = items.find(x => x.id === fe.dataset.fed); if (f) edit('folder', f); return; }
-    const pg = t.closest('[data-fpg]'); if (pg) { fpage[pg.dataset.fpg] += +pg.dataset.d; return render(); }
+    const pg = t.closest('[data-fpg]'); if (pg) { fpage[pkey(pg.dataset.fpg)] += +pg.dataset.d; return render(); }
     const fn = t.closest('[data-fnew]'); if (fn) return edit('folder', null, fn.dataset.fnew);
     const ck = t.closest('[data-chk]');
     if (ck) { const x = items.find(i => i.id === ck.dataset.chk); if (x) { const done = !x.done; if (await save({ ...x, done, doneOn: done ? ymd(T.today) : '' }) && done) toast('Ticked off together 💕'); } return; }
@@ -404,8 +421,10 @@ export function initLove(api) {
       $('#lvDel').textContent = 'Delete card'; show(dlg); return setTimeout(() => $('#lvName').focus(), 50);
     }
     if (mode === 'folder') {
-      ed = x ? { ...x } : { id: lid(), kind: 'folder', sec, title: '', by: me(), at: Date.now() };
-      $('#lvTitle').textContent = x ? 'Edit folder' : `New folder · ${cfg(ed.sec)?.t || ''}`; showOnly(['#lvName']);
+      ed = x ? { ...x } : { id: lid(), kind: 'folder', sec, folder: fsel[sec] || '', title: '', by: me(), at: Date.now() };
+      const par = up(ed.sec, ed), where = tree(ed.sec, ed.id).length;
+      $('#lvTitle').textContent = x ? 'Edit folder' : par ? `New folder in ${par.title}` : `New folder · ${cfg(ed.sec)?.t || ''}`; showOnly(['#lvName', where && '#lvFolder']);
+      $('#lvFolder').innerHTML = fOpts(ed.sec, 'Inside: no other folder', ed.id, 'Inside: '); $('#lvFolder').value = par?.id || '';
       $('#lvName').value = ed.title; $('#lvName').placeholder = FOLDER_PH[ed.sec] || 'Folder name';
       $('#lvDel').textContent = 'Delete folder'; show(dlg); return setTimeout(() => $('#lvName').focus(), 50);
     }
@@ -415,7 +434,7 @@ export function initLove(api) {
     const ty = !!(c.type || ed.type); setType(ed.type || ''); // a date that came from To go! keeps its type
     showOnly(['#lvName', ty && '#lvType', (c.url || c.link) && '#lvUrl', c.tabs && '#lvMv', folders(k).length && '#lvFolder', c.date && '#lvDateRow', c.note && '#lvNote', c.photo && '#lvPhotoRow'].filter(Boolean));
     $('#lvName').value = ed.title || ''; $('#lvName').placeholder = c.ph;
-    $('#lvFolder').innerHTML = '<option value="">Folder: None</option>' + folders(k).map(f => `<option value="${esc(f.id)}">📁 ${esc(f.title)}</option>`).join('');
+    $('#lvFolder').innerHTML = fOpts(k, 'Folder: None');
     $('#lvFolder').value = folders(k).some(f => f.id === ed.folder) ? ed.folder : '';
     $('#lvDate').value = ed.date || ''; if (c.custom) $('#lvDateLbl').textContent = 'Date (optional)'; if (c.soon) $('#lvDateLbl').textContent = 'Planned date (optional)';
     $('#lvNote').value = ed.note || ''; $('#lvUrl').value = ed.url || ''; $('#lvUrl').placeholder = c.link ? 'Map or menu link (optional)' : 'https://docs.google.com/…';
@@ -455,7 +474,7 @@ export function initLove(api) {
     }
     if (ed.kind === 'folder') {
       if (!name) return err('Give the folder a name.', $('#lvName'));
-      const f = { kind: 'folder', id: ed.id, sec: ed.sec, title: name.slice(0, 40), by: ed.by || me(), at: ed.at || Date.now() };
+      const to = $('#lvFolder').value, f = { kind: 'folder', id: ed.id, sec: ed.sec, folder: tree(ed.sec, ed.id).some(x => x.id === to) ? to : '', title: name.slice(0, 40), by: ed.by || me(), at: ed.at || Date.now() };
       return put(f, () => { fsel[f.sec] = f.id; render(); });
     }
     const k = secOf(ed), c = cfg(k), raw = $('#lvUrl').value.trim(), url = c?.url ? safeUrl(raw) : c?.link && raw ? safeUrl(/^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : 'https://' + raw) : '';
@@ -475,10 +494,11 @@ export function initLove(api) {
         for (const x of inside) await social.delLoveItem(p.id, x.id);
         await social.delLoveItem(p.id, ed.id); close(dlg); return;
       }
-      if (ed.kind === 'folder') { // the folder goes; what was in it stays, just outside any folder
-        if (!(await ask(`Delete the folder "${ed.title}"? What's inside stays, just outside the folder.`))) return;
-        for (const x of items.filter(i => i.folder === ed.id)) await social.putLoveItem(p.id, { ...x, folder: '' });
-        await social.delLoveItem(p.id, ed.id); fsel[ed.sec] = ''; close(dlg); render(); return;
+      if (ed.kind === 'folder') { // the folder goes; what was in it (folders too) moves out one level
+        const k = ed.sec, par = up(k, ed), to = par?.id || '';
+        if (!(await ask(`Delete the folder "${ed.title}"? What's inside ${par ? `moves to "${par.title}"` : 'stays, just outside the folder'}.`))) return;
+        for (const x of items.filter(i => i.folder === ed.id)) await social.putLoveItem(p.id, { ...x, folder: to });
+        await social.delLoveItem(p.id, ed.id); fsel[k] = to; close(dlg); render(); return;
       }
       const gone = { ...ed }, lid = p.id;
       await social.delLoveItem(lid, gone.id); close(dlg);
