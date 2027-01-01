@@ -97,9 +97,9 @@ export function initSidebar(api) {
   });
 
   // Widgets: the user picks which sections show (most people use only a few)
-  const WIDGETS = { pages: ['🧭', 'Pages', 'Every page, even ones not on the bottom bar'], search: ['🔎', 'Search everything', 'Tasks, trips, funds, friends and pages'], today: ['✅', "Today's progress", 'How much of today is done'], stats: ['📊', 'This week', 'Your week at a glance'],
+  const WIDGETS = { pages: ['🧭', 'Pages', 'Every page, even ones not on the bottom bar'], search: ['🔎', 'Search everything', 'Tasks, trips, savings goals, friends and pages'], today: ['✅', "Today's progress", 'How much of today is done'], stats: ['📊', 'This week', 'Your week at a glance'],
     cal: ['📅', 'Calendar', 'A small month calendar'], filter: ['🧹', 'Filter tasks', 'Show only some types or people'], up: ['⏰', 'Upcoming deadlines', 'The next 5 deadlines'],
-    cd: ['⏳', 'Countdowns', 'Days left until your events'], late: ['⚠️', 'Overdue', 'Tasks past their deadline'], timer: ['⏱', 'Focus timer', 'Pomodoro or a custom timer'], clock: ['🕒', 'Clock', 'The time here or anywhere, full screen too'], fin: ['🐷', 'Savings', 'Your funds and what’s left this month'], trip: ['🧳', 'Next trip', 'Your next trip and its coming plans'],
+    cd: ['⏳', 'Countdowns', 'Days left until your events'], late: ['⚠️', 'Overdue', 'Tasks past their deadline'], timer: ['⏱', 'Focus timer', 'Pomodoro or a custom timer'], clock: ['🕒', 'Clock', 'The time here or anywhere, full screen too'], fin: ['🐷', 'Savings', 'Your savings goals and what’s free to spend'], trip: ['🧳', 'Next trip', 'Your next trip and its coming plans'],
     arch: ['🗄', 'Archive', 'Done tasks after 7 days'], friends: ['👥', 'Friends', "Show or hide friends' tasks"] };
   let wOn = load('doo.spw', null);
   if (!Array.isArray(wOn)) wOn = SP_DEF;

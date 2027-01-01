@@ -21,7 +21,8 @@ npx serve .        # or: python3 -m http.server
 | `people.js` | Activity feed, circles, block / report, invite link + QR, Set-task comments, study sessions |
 | `quick.js` | Quick-add sentence parser ("math quiz fri 3pm") |
 | `ics.js` | Calendar (.ics) builder, shared by the app and the feed |
-| `dues.js` | Bill and fund rules shared by the Finance page and the morning summary |
+| `finhome.js` | Finance's widgets, and the Free to spend and Coming up pages |
+| `dues.js` | Bill and savings goal rules shared by the Finance page and the morning summary |
 | `remind.js` | When reminders, monthsaries and anniversaries happen, shared by the app and the server |
 | `reminders.js` | Reminders window: your own notifications |
 | `push.js` | Notifications: Web Push + reminders while the app is open |
@@ -65,7 +66,8 @@ Undated items show in every Tasks view but never on the calendar. Repeating item
 ## Getting around
 - **Bottom bar:** Today, Calendar, Tasks, More and **+**. Every other page (Portfolio, Friends, Love, Finance, Plans, Theme Editor, Settings) is under **More**. Swap or reorder buttons in More → Customize.
 - **+** (at the right end of the bar) opens a menu to add a task, a class or study load, an expense, a reminder, a trip, a photo (with a partner) or a folder. What fits the page you're on comes first, and the box on top takes a sentence like `math quiz fri 3pm`.
-- **Today** is the first screen, made of widgets: up next, schedule, to do, done today, money due, coming up, plus a month, focus time, next trip, funds and a day counter to add. Each comes in four sizes: small (half across), wide (all the way across, one high), medium (half across, twice as tall) and large (all the way across, twice as tall); the Love page uses the same ones. Tap **Edit** (or hold a widget) to move, resize, remove or add them, and tap one while editing for its settings. Your arrangement syncs.
+- **Today** is the first screen, made of widgets: up next, schedule, to do, done today, money due, coming up, plus a month, focus time, next trip, savings goals and a day counter to add. Each comes in four sizes: small (half across), wide (all the way across, one high), medium (half across, twice as tall) and large (all the way across, twice as tall); the Love and Finance pages use the same ones. Tap **Edit** (or hold a widget) to move, resize, remove or add them, and tap one while editing for its settings. Your arrangement syncs.
+- **Finance** opens on widgets too: free to spend, add expense, coming up, recent spending, savings goals, where it went, limits and bills. Each opens its full page. **Free to spend** is this month's money in, minus what you spent, minus the bills (late ones too) and savings payments still due this month, in your budget's currency; tap it to see the math. Savings goals are called `funds` in the code and the database.
 - **Settings** (the gear, your photo → Settings, or More): account, notifications, look, pages and tools, data and help on one page with a search.
 
 ## Study load
@@ -134,7 +136,7 @@ Search, today's progress, **This week** (finished, on-time rate, busiest day, fo
 - **Recovery code:** shown once after sign-up (and from Settings, which makes a new one). **Forgot password?** on the login screen takes your username + code and sets a new password. Codes are single-use and stored only as a salted hash. Device-only accounts recover on the device; Firebase accounts need the server (below).
 - **Who sees what:** anyone with an account can look up your username, display name, photo and color. Birthday, status and class schedule are for friends only (`cards/{uid}`).
 - **Signing out** stops notifications on that device and clears the account's data from it. If something hasn't synced yet, Bukas asks first.
-- **Delete account** (Settings, needs your password and the server below): private data is deleted; trips, funds, bills, folders and Set tasks with other people in them go to another member.
+- **Delete account** (Settings, needs your password and the server below): private data is deleted; trips, savings goals, bills, folders and Set tasks with other people in them go to another member.
 - **Blocking** also undoes what you share: they leave your things, you leave theirs, and the Love page ends. In something a third person owns, both stay.
 - Profile photos are stored as a small image in your profile (no Firebase Storage / paid plan needed).
 - Tasks made before accounts existed go to the first account that signs in on that device.
@@ -158,7 +160,7 @@ The site stays static; the functions in `api/` turn these on when their keys are
 4. **Study load pictures:** make a free key in Google AI Studio (aistudio.google.com → *Get API key*) and add it as `GEMINI_API_KEY`. Without it, study loads are typed in.
 5. Redeploy. Each person turns on **Notifications** in Settings. On iPhone, Bukas must be added to the Home Screen first (iOS 16.4+).
 
-Pushes are sent for nudges, friend requests and accepts, new Set tasks, comments, study sessions, due-soon tasks, your own reminders, monthsaries and anniversaries, and the morning digest (tasks, plus bills and fund payments due today or tomorrow and fund goal dates 7 days, 1 day and 0 days away; bills hidden from the calendar are left out). Nobody gets pushes while their status is Do not disturb or Sleeping.
+Pushes are sent for nudges, friend requests and accepts, new Set tasks, comments, study sessions, due-soon tasks, your own reminders, monthsaries and anniversaries, and the morning digest (tasks, plus bills and savings payments due today or tomorrow and savings goal dates 7 days, 1 day and 0 days away; bills hidden from the calendar are left out). Nobody gets pushes while their status is Do not disturb or Sleeping.
 
 ## Deploy to Vercel
 ```

@@ -2,7 +2,7 @@
 // It only shows what other pages hold; ticking a circle marks a task done.
 // Your arrangement is synced: prefs.home { on: [{ k, s: small | wide | medium | large, o: { its own settings } }] }
 import { store } from './store.js';
-import { initGrid, nextSize, SIZES, sizeOf, ZN } from './widgets.js';
+import { initGrid, nextSize, SIZES, sizeOf, ZN, fitRows, tools, seg } from './widgets.js';
 import { $, $$, esc, addD, T, ymd, occs, doneAt, markable, repeats, fmt, fmtTime, endTime, label, dueText, diff, parse, prio, tone, weekOf, MONTHS, DOW } from './util.js';
 
 const HM = /^\d{2}:\d{2}$/, DAY0 = 8 * 60, DAY1 = 22 * 60, GAP = 45; // free time counts from 8 AM to 10 PM, in gaps of 45 minutes or more
@@ -18,12 +18,12 @@ const W = {
   sched: { t: 'Schedule', i: '🕘', d: 'Your day by the hour', o: [['free', 'Show free time', 'tog'], ['cls', 'Show classes', 'tog']] },
   todo: { t: 'To do', i: '✅', d: 'What\'s left to tick off today', o: [['late', 'Show late tasks', 'tog']] },
   done: { t: 'Done today', i: '🎯', d: 'How much of today is done' },
-  money: { t: 'Money due', i: '💸', d: 'Bills and fund payments coming up', o: [['d', 'How far ahead', DAYS(7, 14, 30)]] },
+  money: { t: 'Money due', i: '💸', d: 'Bills and savings payments coming up', o: [['d', 'How far ahead', DAYS(7, 14, 30)]] },
   up: { t: 'Coming up', i: '📆', d: 'What the next days bring', o: [['d', 'How far ahead', DAYS(3, 7, 14)]] },
   month: { t: 'Month', i: '🗓️', d: 'A small calendar; tap a day to open it' },
   focus: { t: 'Focus', i: '⏱️', d: 'Your focus time; tap to start the timer' },
   trip: { t: 'Next trip', i: '🧳', d: 'How long until you leave, and the first plans' },
-  fund: { t: 'Funds', i: '🐷', d: 'How far along your savings are' },
+  fund: { t: 'Savings goals', i: '🐷', d: 'How far along each goal is' },
   ctr: { t: 'Day counter', i: '💫', d: 'One of your day counters with a friend or partner', o: [['id', 'Which counter', 'ctr']] },
 };
 const START = [['next', 'small'], ['done', 'small'], ['sched', 'large'], ['todo', 'medium'], ['up', 'medium'], ['money', 'small'], ['focus', 'small']];
@@ -179,7 +179,7 @@ export function initToday(api) {
     },
     fund(_, z) {
       const l = api.fin.glance();
-      if (!l.length) return { h: z === 'small' ? small('fund', '🐷', 'No funds yet') : `<h3>Funds</h3>${none('No funds yet. Start one in Finance.')}`, go: 'finance' };
+      if (!l.length) return { h: z === 'small' ? small('fund', '🐷', 'No savings goals yet') : `<h3>Savings goals</h3>${none('No savings goals yet. Start one in Finance.')}`, go: 'finance' };
       return z === 'small' ? { h: small('fund', `${l[0].pct}<i>%</i>`, `${esc(l[0].name)} · ${esc(l[0].sub)}`, `<span class="fin-bar" aria-hidden="true"><i style="width:${Math.min(100, l[0].pct)}%"></i></span>`), at: `data-fin="${esc(l[0].id)}"` }
         : { h: list('fund', l.map(f => `<button type="button" class="plain fin-wr" data-fin="${esc(f.id)}">${f.ring}<span><b>${esc(f.name)}</b><small>${esc(f.sub)}</small></span></button>`), 'finance') };
     },
@@ -192,22 +192,10 @@ export function initToday(api) {
   function tile({ k, s: z, o }, D) {
     const x = DRAW[k](D, z, o), tap = x.at || (x.go && `data-go="${x.go}"`), cls = `hw-in${x.cls || ''}${x.cx ? ' lw-in' : ''}`, off = editing ? ' inert' : '';
     return `<section class="fin-card lw hw ${z}${x.cx ? ' cx' : ''}" data-k="${k}">${tap ? `<button type="button" class="plain ${cls}" ${tap}${off}>${x.h}</button>` : `<div class="${cls}"${off}>${x.h}</div>`}`
-      + `<button type="button" class="plain hw-ed" data-wed="${k}" aria-label="Edit ${W[k].t}. Arrow keys move it"></button>`
-      + `<button type="button" class="plain lw-tool rm" data-wrm="${k}" aria-label="Remove ${W[k].t}"><i aria-hidden="true">−</i></button>`
-      + `<button type="button" class="plain lw-tool rs" data-wrs="${k}" aria-label="Change the size of ${W[k].t}, now ${z}"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button></section>`;
+      + `${tools(k, W[k].t, z)}</section>`;
   }
 
-  // Lists show as many whole rows as fit; the button under them says how many more there are
-  function fit() {
-    for (const r of $$('.hw-rows', view)) {
-      const m = r.nextElementSibling, rows = [...r.children]; if (!m) continue;
-      rows.forEach(x => { x.hidden = false; }); m.hidden = true;
-      if (r.scrollHeight <= r.clientHeight + 1 || rows[0]?.matches('.hw-none')) continue; // the empty message always shows
-      m.hidden = false; let n = 0;
-      while (rows.length > n && r.scrollHeight > r.clientHeight + 1) rows[rows.length - ++n].hidden = true;
-      m.textContent = `${n} more`;
-    }
-  }
+  const fit = () => fitRows(view);
   const ro = new ResizeObserver(() => fit());
 
   function render() {
@@ -243,7 +231,6 @@ export function initToday(api) {
     if (a) { const k = a.dataset.wadd; save([...layout(), { k, s: START.find(([x]) => x === k)?.[1] || (k === 'month' ? 'large' : 'medium'), o: {} }]); drawLib(); ($('[data-wadd]', lib) || $('[data-close]', lib)).focus(); return; }
     if (e.target.closest('#hwReset')) { const was = store.prefs.home; store.setPrefs({ home: null }); render(); close(lib); undo(was, 'Back to how it started'); }
   });
-  const seg = (name, lbl, list, now) => `<div class="hw-f"><span class="lbl" id="hwL-${name}">${lbl}</span><div class="seg" role="group" aria-labelledby="hwL-${name}">${list.map(([v, t]) => `<button type="button" data-set="${name}" data-v="${v}" aria-pressed="${String(v) === String(now)}">${t}</button>`).join('')}</div></div>`;
   function drawEd() {
     const w = layout().find(x => x.k === edK); if (!w) return close(ed);
     const d = W[edK], l = edK === 'ctr' ? api.counters.all() : [];

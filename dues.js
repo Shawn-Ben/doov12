@@ -21,11 +21,15 @@ export function payDates(f) {
   for (let k = 0; k < 600; k++) { const d = f.freq === 'Monthly' ? addM(s, k) : addD(s, 7 * k); if (d >= e) break; out.push(d); }
   return out;
 }
-// What's left of one member's share, given what they've put in so far
+// What's left of one member's share, given what they've put in so far.
+// all: every payment day from today on · upc: the ones not covered yet (money put in on or before a payment day counts for it)
+// per: what the next one asks for · then: each one after that. Behind schedule, what's missing spreads over the days left.
 export function fundOwe(f, mine, today) {
-  const share = up2(f.quota / Math.max(1, (f.members || []).length)), dates = payDates(f), upc = dates.filter(d => d >= today);
-  const owe = Math.max(0, r2(share - mine));
-  return { share, dates, upc, next: upc[0] || null, owe, per: upc.length ? up2(owe / upc.length) : owe };
+  const share = up2(f.quota / Math.max(1, (f.members || []).length)), dates = payDates(f), all = dates.filter(d => d >= today);
+  const owe = Math.max(0, r2(share - mine)), each = dates.length ? share / dates.length : 0, extra = mine - each * (dates.length - all.length); // extra: put in beyond the days gone by
+  const done = owe > 0 && each > 0 && extra > 0 ? Math.max(0, Math.min(all.length - 1, Math.floor((extra + .01) / each))) : 0;
+  const upc = all.slice(done), n = upc.length, per = n < 2 || !owe ? owe : extra > .01 ? Math.min(owe, up2(each - Math.max(0, extra - done * each))) : up2(owe / n);
+  return { share, dates, all, upc, next: upc[0] || null, owe, per, then: n > 1 ? up2(Math.max(0, owe - per) / (n - 1)) : 0 };
 }
 
 // ---------- Bills & subscriptions ----------

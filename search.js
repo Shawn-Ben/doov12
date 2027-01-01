@@ -52,7 +52,7 @@ export function initSearch(api, { pages, trips, fin, folders }) {
     const text = q.value.trim(), g = find(text);
     hits = [];
     if (!text) {
-      res.innerHTML = `<p class="hint srch-tip">Search tasks, trips and plans, funds, bills, folders, friends and pages.${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<br>Tip: press <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd> from anywhere.' : ''}</p>`;
+      res.innerHTML = `<p class="hint srch-tip">Search tasks, trips and plans, savings goals, bills, folders, friends and pages.${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<br>Tip: press <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd> from anywhere.' : ''}</p>`;
       return;
     }
     let h = '';

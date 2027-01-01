@@ -3615,3 +3615,59 @@ body:has(.bnav.mini) #addBtn{display:block}
 .pre-act .ic{padding:0;justify-content:center;align-content:center}
 :root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .pre-it{border-radius:19px}
 :root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .td .hw{border-radius:calc(var(--ri) + 15px)}
+/* ---------- Finance widgets (finhome.js) ---------- */
+.bnav:not(.mini),.toast{translate:0 var(--vs,0px)}
+.fin>.fw-home{max-width:1120px;padding:0;gap:14px}
+.fw-home .fin-head{width:100%}
+.fw-top .btn{display:inline-flex;align-items:center;gap:6px}
+.fw .hw-in{container-type:inline-size}
+.fw-n{font-size:min(2.1em,calc(160cqw / var(--l)));font-variant-numeric:tabular-nums}
+.hw.wide .hw-two .fw-n{font-size:min(2.1em,calc(76cqw / var(--l)))}
+.fw-n.neg,.fw-big.neg{color:color-mix(in srgb,#D9534F 62%,currentColor)}
+.hw.wide .fw-sums{gap:9px}.fw-sums small,.lw.medium .fw-sums small{flex:none;font-size:.95em;opacity:1;font-variant-numeric:tabular-nums}
+.lw.medium .fw-sums>span{flex-wrap:nowrap}
+.fw-duel{padding-top:8px;border-top:1px solid color-mix(in srgb,currentColor 16%,transparent)}
+.fw-bar{flex:none;display:flex;gap:2px;height:10px;margin:3px 0;border-radius:5px;overflow:hidden;background:#3EA866}
+.fw-bar i{height:100%}.fw-bar .s{background:#E06A5A}.fw-bar .d{background:#E0A43B}
+.fw-quick{gap:10px}
+.fw-adds{flex:1;min-height:0;display:flex;gap:10px}
+.fw-add{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;font-size:1.05em;line-height:1.15}
+:root:not([data-style=pixel],[data-style=square],[data-style=terminal],[data-style=magazine],[data-style=futuristic],[data-style=gothic],[data-style=notebook],[data-style=manga],[data-style=robotic]) .fw .fw-add{border-radius:var(--ri)}
+:root[data-style=terminal] .fw .fw-add::before,:root[data-style=terminal] .fw .fw-add::after{content:none}
+.fw-add svg{flex:none;width:24px;height:24px;fill:currentColor}
+.fw-reps{flex:none;display:grid;gap:7px;min-width:0}
+.hw.large .fw-reps{grid-template-columns:repeat(2,minmax(0,1fr))}
+.chip.fw-rep{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:0;min-height:38px;padding:4px 12px;margin:0;font-size:.92em;text-align:left}
+.fw-rep span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fw-rep b{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.hw.wide .fw-quick{display:grid;grid-template-columns:2fr 3fr;gap:12px}.hw.wide .fw-quick .fw-add{flex-direction:column}.hw.wide .fw-reps{align-content:center}
+.fw-tip{margin:0;align-self:center;font-size:.92em;line-height:1.35;color:color-mix(in srgb,var(--muted) 40%,var(--ink))}
+.td-ck.fw-plus{color:inherit}
+.td-row .btn.sm{flex:none;white-space:nowrap}
+.td-row .fin-amt{padding-right:6px}
+.fw-none .btn{margin-top:2px}
+.fw .fin-wr{flex:none}
+.hw.medium .fin-wr{padding:4px 0}.hw.medium .fin-wr small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.25}
+.fw-pie b{font-size:min(1.35em,calc(85cqw / var(--l)))}.hw-split .fw-pie b{font-size:min(1.25em,calc(36cqw / var(--l)))}
+.fw-pie small{font-size:.8em}
+.fw-dot{flex:none;width:12px;height:12px;border-radius:4px}
+.lw.medium .fw-lim,.fw-lim{display:flex;flex-direction:column;gap:3px}
+.fw-lim>span:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.fw-lim b{font-weight:500}.fw-lim small{font-size:.86em}
+.fw-pages{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:4px}
+.fw-sum{text-align:center}.fw-sum p{margin:6px 0 0;line-height:1.4}
+.fw.hw.wide .lw-s{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}
+.fw.medium .hw-h h3{font-size:min(1.25em,11cqw);white-space:nowrap}
+.lw.large .fw-sums{flex:none}
+.fw-due .td-row{margin-top:10px}
+.fw-big{font-size:clamp(2em,10vw,3em);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fw-math{list-style:none;margin:0 0 10px;padding:0}
+.fw-math li:not(.fw-in){display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.fw-math li:first-child{border-top:0!important}
+.fw-math b{font-weight:500}.fw-v{flex:none;font-variant-numeric:tabular-nums}
+.fw-in button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:4px 0 4px 14px;color:inherit;text-align:left}
+.fw-in button>span:first-child{min-width:0;overflow-wrap:anywhere}.fw-in small{opacity:.85}
+.fw-math .tot{font-size:1.2em;border-top-width:2px!important}.fw-math .tot b{font-weight:600}
+.fin-card.fw-due{margin-inline:auto;padding:clamp(14px,2vw,20px)}.fw-due h4{margin:0}
+.fw-line{display:flex;align-items:center;gap:4px 12px;padding:12px 16px;color:var(--ink);text-align:left}
+.fw-line span{flex:1;min-width:0;line-height:1.3}.fw-line b{flex:none;font-weight:600}.fw-line .arw{flex:none;margin:0;opacity:.6}
+.fw-home :focus-visible{outline:3px solid var(--today);outline-offset:2px}
+@media (max-width:420px){.fw-line{flex-wrap:wrap;position:relative;padding-right:40px}.fw-line span{flex-basis:100%}.fw-line .arw{position:absolute;right:16px;top:50%;translate:0 -50%}}

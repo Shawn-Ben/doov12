@@ -9,7 +9,7 @@ import { $, esc, avS, ago, ask } from './util.js';
 const PER = 8, CAP = 200, NEW_DAYS = 21;
 // kind: [emoji, page name, filter]
 const KIND = {
-  fr: ['👋', 'Friends', 'inv'], lv: ['💞', 'Love', 'inv'], fi: ['🐷', 'Finance · fund', 'inv'], bi: ['🧾', 'Finance · bill', 'inv'],
+  fr: ['👋', 'Friends', 'inv'], lv: ['💞', 'Love', 'inv'], fi: ['🐷', 'Finance · savings goal', 'inv'], bi: ['🧾', 'Finance · bill', 'inv'],
   ti: ['🧳', 'Plans', 'inv'], ss: ['📚', 'Focus session', 'inv'], nz: ['👉', 'Nudge', 'nz'], sh: ['✅', 'Set task', 'sh'],
 };
 const FILTERS = [['all', 'All'], ['inv', 'Invites'], ['nz', 'Nudges'], ['sh', 'Set tasks']];
@@ -39,7 +39,7 @@ export function initInbox(api) {
         sub: 'You share a Love page once you accept', acts: [['acc', 'Accept', 'ok'], ['dec', 'Decline']] });
     for (const f of s.finv || []) if (!(f.members || []).includes(u)) {
       const by = Object.entries(f.roles || {}).find(([, r]) => r === 'Owner')?.[0];
-      add({ key: `fi:${f.id}`, kind: 'fi', at: f.updated || f.at || 0, by, id: f.id, html: `<b>${name(by)}</b> invited you to the fund <b>${esc(f.name)}</b>`,
+      add({ key: `fi:${f.id}`, kind: 'fi', at: f.updated || f.at || 0, by, id: f.id, html: `<b>${name(by)}</b> invited you to save for <b>${esc(f.name)}</b>`,
         sub: `${(f.members || []).length} in it`, acts: [['acc', 'Join', 'ok'], ['dec', 'Decline']] });
     }
     for (const b of s.binv || []) if (!(b.members || []).includes(u))
@@ -115,7 +115,7 @@ export function initInbox(api) {
       <p class="ibx-sub">Invites, requests and nudges from everywhere in Bukas. Accept here, or tap one to open its page.</p>
       ${all.length ? `<div class="seg ibx-f" role="group" aria-label="Show">${FILTERS.filter(([k]) => k === 'all' || counts[k]).map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${filt === k}">${l} <span class="ibx-c">${counts[k]}</span></button>`).join('')}</div>` : ''}
       ${list.length ? `<div class="frow-list ibx-list" id="ibxList">${list.slice((page - 1) * PER, page * PER).map(row).join('')}</div><div class="pager" id="ibxPager" hidden></div>`
-        : `<div class="ibx-empty"><span aria-hidden="true">📭</span><b>You're all caught up</b><p>Friend requests, partner requests, fund, bill and trip invites, focus sessions, nudges and Set tasks show up here.</p></div>`}
+        : `<div class="ibx-empty"><span aria-hidden="true">📭</span><b>You're all caught up</b><p>Friend requests, partner requests, savings, bill and trip invites, focus sessions, nudges and Set tasks show up here.</p></div>`}
     </div>`;
     if (list.length) {
       api.pager($('#ibxPager'), page, pages, p => { const d = p - page; page = p; render(d); });
@@ -142,7 +142,7 @@ export function initInbox(api) {
         await run(() => social.acceptLove(i.id), "You're partners now 💞");
       } else if (await ask(`Decline ${nm(i.by)}'s partner request?`, { ok: 'Decline' })) await run(() => social.endLove(i.id), 'Request declined');
     } else if (i.kind === 'fi') {
-      if (a === 'acc') await run(() => social.joinFund(i.id), 'You joined the fund 🎉');
+      if (a === 'acc') await run(() => social.joinFund(i.id), 'You joined the savings goal 🎉');
       else if (await ask('Decline this invite? They can invite you again later.', { ok: 'Decline' })) await run(() => social.declineFund(i.id), 'Invite declined');
     } else if (i.kind === 'bi') {
       if (a === 'acc') await run(() => social.joinBill(i.id), 'You joined the bill 🎉');

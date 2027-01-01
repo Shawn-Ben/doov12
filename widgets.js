@@ -5,6 +5,26 @@
 export const SIZES = ['small', 'wide', 'medium', 'large'], ZN = { small: 'Small', wide: 'Wide', medium: 'Medium', large: 'Large' };
 export const sizeOf = s => (SIZES.includes(s) ? s : 'small');
 export const nextSize = s => SIZES[(SIZES.indexOf(s) + 1) % SIZES.length];
+
+// ---------- Shared by the home and Finance pages ----------
+// Lists show as many whole rows as fit; the button under them says how many more there are
+export function fitRows(root) {
+  for (const r of root.querySelectorAll('.hw-rows')) {
+    const m = r.nextElementSibling, rows = [...r.children]; if (!m) continue;
+    rows.forEach(x => { x.hidden = false; }); m.hidden = true;
+    if (r.scrollHeight <= r.clientHeight + 1 || rows[0]?.matches('.hw-none')) continue; // the empty message always shows
+    m.hidden = false; let n = 0;
+    while (rows.length > n && r.scrollHeight > r.clientHeight + 1) rows[rows.length - ++n].hidden = true;
+    m.textContent = `${n} more`;
+  }
+}
+// What shows on a widget while arranging: tap for its settings, − to remove it, the corner to change its size
+export const tools = (k, name, z) => `<button type="button" class="plain hw-ed" data-wed="${k}" aria-label="Edit ${name}. Arrow keys move it"></button>`
+  + `<button type="button" class="plain lw-tool rm" data-wrm="${k}" aria-label="Remove ${name}"><i aria-hidden="true">−</i></button>`
+  + `<button type="button" class="plain lw-tool rs" data-wrs="${k}" aria-label="Change the size of ${name}, now ${z}"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>`;
+// One row of choices in a widget's settings
+export const seg = (name, lbl, list, now) => `<div class="hw-f"><span class="lbl">${lbl}</span><div class="seg" role="group" aria-label="${lbl}">${list.map(([v, t]) => `<button type="button" data-set="${name}" data-v="${v}" aria-pressed="${String(v) === String(now)}">${t}</button>`).join('')}</div></div>`;
+
 const HOLD = 380, HOLD_ED = 130, SLOP = 9; // ms to hold (shorter while arranging), px a finger may wander
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 

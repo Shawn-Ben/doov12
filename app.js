@@ -214,8 +214,7 @@ function setSec(sec) {
   if (sec !== 'look') preMode = false;
   if (sec === 'settings') { $('#setFind').value = ''; findSet(); renderSet(); drawPresets(); updPushLbl(); }
   if (sec !== 'portfolio') folders?.reset();
-  if (sec !== 'finance') fin?.reset();
-  love?.home(); day?.home(); // back to their widgets, not arranging
+  fin?.reset(); love?.home(); day?.home(); // back to their widgets, not arranging
   scrollTo(0, 0);
   render();
 }
@@ -1174,8 +1173,8 @@ function renderTogether(fid) {
   const name = esc(fname(fid));
   $('#fcTog').innerHTML = `<h3 class="tog-title">You and ${name}</h3>`
     + `<div class="tog-g"><h3 class="tog-h">Day counters</h3><div class="chips tog-ctr">${ctrs}</div></div>`
-    + sec('Funds, bills and trips', groups) + sec('Your circles', cirs)
-    + (!groups.length && !cirs.length ? `<p class="hint left tog-none">No funds, bills, trips or circles with ${name} yet.</p>` : '');
+    + sec('Savings goals, bills and trips', groups) + sec('Your circles', cirs)
+    + (!groups.length && !cirs.length ? `<p class="hint left tog-none">No savings goals, bills, trips or circles with ${name} yet.</p>` : '');
 }
 $('#fcTog').addEventListener('click', e => {
   const b = e.target.closest('[data-tog]'); if (!b) return;
@@ -1405,6 +1404,25 @@ bnav.addEventListener('click', e => { if (S.nmin && !e.target.closest('#navMin')
   }, { passive: true });
 }
 
+// iPhones can leave the screen's measurements shifted after the keyboard closes (WebKit bug 297779), so the fixed bar sits too high,
+// mostly when scrolling up. Measure by how much and move the bar (and messages) back: --vs. It's 0 whenever the numbers agree.
+{
+  const vv = window.visualViewport, root = document.documentElement;
+  const typing = () => document.activeElement?.matches?.('input:not([type=checkbox],[type=radio],[type=range],[type=button],[type=file]),textarea,select,[contenteditable=true]');
+  let raf = 0, was = 0;
+  const fix = () => {
+    raf = 0; if (!vv) return;
+    let n = typing() || Math.abs(vv.scale - 1) > .01 ? 0 : Math.round(vv.offsetTop + vv.height - innerHeight);
+    if (n < 2 || n > 140) n = 0;
+    if (n !== was) { was = n; root.style.setProperty('--vs', n + 'px'); }
+  };
+  const ask = () => { raf ||= requestAnimationFrame(fix); };
+  vv?.addEventListener('resize', ask); vv?.addEventListener('scroll', ask); addEventListener('scroll', ask, { passive: true });
+  // Once the keyboard is gone, a one-pixel nudge makes the iPhone measure again
+  const nudge = () => { if (!typing() && vv && vv.scale < 1.01 && vv.offsetTop > 1) { const y = scrollY; scrollTo(scrollX, y > 0 ? y - 1 : 1); scrollTo(scrollX, y); } ask(); };
+  document.addEventListener('focusout', () => { setTimeout(nudge, 350); setTimeout(nudge, 900); });
+}
+
 // Minimize arrows: out of the way until wanted. Desktop: they appear when the pointer comes near the top or bottom edge (or over the bar).
 // Phones: they appear for a few seconds after a swipe up or down.
 {
@@ -1511,7 +1529,7 @@ function drawNavDlg() {
 // bar button, a right click on the bar, or the Pages widget in the sidebar)
 const PAGE_DOT = { friends: '#reqN', love: '#lvN', finance: '#finN', plans: '#tpN' };
 const pageDot = k => { const b = PAGE_DOT[k] && $(PAGE_DOT[k]); return b && !b.hidden ? +b.textContent || 1 : 0; };
-const PAGE_D = { today: 'What’s next and what’s left', settings: 'Account, look, notifications', calendar: 'Your month at a glance', tasks: 'Everything to do', portfolio: 'Folders, courses, files', friends: 'Friends and Set tasks', love: 'Your page as a couple', finance: 'Funds, budget, bills', plans: 'Trips, day by day', look: 'Style, color and background' };
+const PAGE_D = { today: 'What’s next and what’s left', settings: 'Account, look, notifications', calendar: 'Your month at a glance', tasks: 'Everything to do', portfolio: 'Folders, courses, files', friends: 'Friends and Set tasks', love: 'Your page as a couple', finance: 'Budget, bills, savings goals', plans: 'Trips, day by day', look: 'Style, color and background' };
 function pagesHtml(short) {
   return Object.keys(NAVS).filter(k => !NAVS[k][2] === !short).map(k => {
     const n = pageDot(k), cur = !short && S.sec === k;
@@ -2609,7 +2627,7 @@ async function handleOpen(o = opening) {
   }
   if (o.open === 'friends' || o.open === 'nudges') { setSec('friends'); return popups(); }
   if (o.open === 'today') return setSec('today');
-  if (o.open === 'finance') { setSec('finance'); return fin?.openId(o.id || null); }
+  if (o.open === 'finance') { setSec('finance'); return o.id ? fin?.openId(o.id) : undefined; }
   if (o.open === 'love') return setSec('love');
   if (o.open === 'reminders') return rems.open();
   if (o.open === 'plans') { trips?.openId(o.id || ''); return setSec('plans'); }

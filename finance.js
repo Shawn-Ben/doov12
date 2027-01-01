@@ -1,14 +1,16 @@
-// Finance: sinking funds (personal, or with friends: roles, contributions, a schedule; from TaraG), a personal budget,
+// Finance: savings goals, called funds in the code (personal, or with friends: roles, contributions, a schedule; from TaraG), a personal budget,
 // and bills & subscriptions (personal, or shared with friends: split evenly or one payer).
 //   funds live in funds/{id} (see social.js); a fund's quota is split evenly between its members.
 //   Budget entries live in users/{uid}/money (or this device without sync); settings in prefs.fin { cur, fc, lim{cat: amount} }.
+//   The first screen is made of widgets (finhome.js); each opens one of the full pages here.
 import { social } from './social.js';
 import { store } from './store.js';
 import { r2, up2, money, payDates, fundOwe, CYC, BK, billDates, pk, isPaid, billShare } from './dues.js';
+import { initFinHome } from './finhome.js';
 import { $, $$, esc, newId, ymd, parse, fmt, addD, addM, diff, T, avS, ask, MONTHS, LONG, SHORT } from './util.js';
 
 const ROLES = ['Owner', 'Admin', 'Treasurer', 'Member'];
-const ROLE_D = { Owner: 'Runs the fund. Can do everything.', Admin: 'Changes the plan, invites, manages members.', Treasurer: 'Logs and removes contributions for anyone.', Member: 'Logs their own contributions.' };
+const ROLE_D = { Owner: 'Runs the goal. Can do everything.', Admin: 'Changes the plan, invites, manages members.', Treasurer: 'Logs and removes contributions for anyone.', Member: 'Logs their own contributions.' };
 const canManage = r => r === 'Owner' || r === 'Admin';
 const canRecord = r => !!r && r !== 'Member';
 function assignable(actor, target) {
@@ -38,7 +40,7 @@ export function initFinance(api) {
   const { S, toast, oops, show, close, busy, fname } = api;
   const me = () => S.user?.uid;
   const view = $('#finance');
-  let tab = (() => { try { const v = localStorage.getItem('doo.fin.tab'); return v === 'budget' || v === 'bills' ? v : 'funds'; } catch { return 'funds'; } })();
+  let tab = '', from = null, homeY = 0, allEnt = false; // the page that's open ('' = the widgets), where a fund or bill was opened from (null = its list), how far the widgets were scrolled, every entry shown
   let bopen = null, open = null, bm = 0, FE = null, CF = null, EE = null, ME = null, HF = null, entKind = 'out', entCat = 'Food', freq = 'Weekly', also = true;
 
   // ---------- Settings and data ----------
@@ -71,9 +73,9 @@ export function initFinance(api) {
   function sum(f) {
     const cs = cons(f.id), n = Math.max(1, (f.members || []).length), u = me();
     const total = r2(cs.reduce((a, c) => a + (+c.amt || 0), 0)), mine = r2(cs.filter(c => c.uid === u).reduce((a, c) => a + (+c.amt || 0), 0));
-    const { share, dates, upc, next, owe, per } = fundOwe(f, mine, T.today);
-    const gOwe = Math.max(0, r2(f.quota - total)), gPer = upc.length ? up2(gOwe / upc.length) : gOwe;
-    return { cs, n, total, mine, share, dates, upc, next, owe, per, gOwe, gPer, pct: pct(total, f.quota), mpct: pct(mine, share), role: f.roles?.[u] || 'Member', days: diff(parse(f.target), T.today) };
+    const { share, dates, all, upc, next, owe, per, then } = fundOwe(f, mine, T.today);
+    const gOwe = Math.max(0, r2(f.quota - total)), gPer = all.length ? up2(gOwe / all.length) : gOwe;
+    return { cs, n, total, mine, share, dates, all, upc, next, owe, per, then, gOwe, gPer, pct: pct(total, f.quota), mpct: pct(mine, share), role: f.roles?.[u] || 'Member', days: diff(parse(f.target), T.today) };
   }
   const when = d => { const n = diff(d, T.today); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n < 7 ? fmt(d, { weekday: 'long' }) : fmt(d, SHORT); };
   const left = n => (n < 0 ? `${-n} day${n === -1 ? '' : 's'} ago` : n === 0 ? 'today' : `in ${n} day${n === 1 ? '' : 's'}`);
@@ -93,45 +95,133 @@ export function initFinance(api) {
   }
 
   // ---------- Page ----------
+  const TITLE = { budget: 'Budget', bills: 'Bills and subscriptions', funds: 'Savings goals', free: 'Free to spend', due: 'Coming up' };
+  const BACK = { '': 'Finance', free: 'Free to spend', due: 'Coming up' };
   function head() {
-    const nInv = invites().length, nB = binvites().length;
-    return `<div class="fin-head"><h2>Finance</h2><button type="button" class="ic" data-fset aria-label="Finance settings" title="Finance settings"><svg><use href="#i-gear"/></svg></button></div>
-      <div class="seg fin-tabs" role="tablist" aria-label="Finance">
-        <button type="button" role="tab" data-ftab="funds" aria-selected="${tab === 'funds'}" aria-pressed="${tab === 'funds'}">🐷 Funds${nInv ? ` <span class="fin-n">${nInv}</span>` : ''}</button>
-        <button type="button" role="tab" data-ftab="budget" aria-selected="${tab === 'budget'}" aria-pressed="${tab === 'budget'}">📒 Budget</button>
-        <button type="button" role="tab" data-ftab="bills" aria-selected="${tab === 'bills'}" aria-pressed="${tab === 'bills'}">🧾 Bills &amp; subscriptions${nB ? ` <span class="fin-n">${nB}</span>` : ''}</button></div>`
-      + (tab === 'funds' && !open ? '<p class="fin-card fin-desc">Sinking funds: put aside a set amount on a schedule for something you know is coming, like a trip or a new laptop. Alone, or with your barkada.</p>'
-        : tab === 'bills' && !bopen ? "<p class=\"fin-card fin-desc\">Rent, WiFi, your phone plan and subscriptions that come back every week, month, quarter or year. Tick each one off when it's paid, alone or shared with your barkada.</p>" : '');
+    return `<div class="fw-top"><button type="button" class="btn sm" data-fhome><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg> Finance</button></div>
+      <div class="fin-head"><h2>${TITLE[tab]}</h2><button type="button" class="ic" data-fset aria-label="Finance settings" title="Finance settings"><svg><use href="#i-gear"/></svg></button></div>`;
   }
   function render() {
     if (view.hidden) return;
-    const f = open && fundById(open);
+    const f = tab === 'funds' && open && fundById(open);
     if (open && !f && social.s?.fundsReady) open = null;
-    const bl = bopen && billById(bopen);
+    const bl = tab === 'bills' && bopen && billById(bopen);
     if (bopen && !bl && bReady()) bopen = null;
-    const body = tab === 'budget' ? budgetHtml() : tab === 'bills' ? (bl ? billHtml(bl) : billsHtml()) : f ? fundHtml(f) : fundsHtml();
-    view.innerHTML = head() + `<div class="fin-body">${body}</div>`;
+    if (!tab) home.render();
+    else {
+      const body = tab === 'budget' ? budgetHtml() : tab === 'free' ? (ready() ? home.freePage() : LOAD) : tab === 'due' ? (ready() ? home.duePage() : LOAD) : tab === 'bills' ? (bl ? billHtml(bl) : billsHtml()) : f ? fundHtml(f) : fundsHtml();
+      home.left(); view.innerHTML = (f || bl ? '' : head()) + `<div class="fin-body">${body}</div>`;
+    }
     if (ME && $('#fnMemDlg').open) drawMembers();
     if (HF && $('#fnHistDlg').open) drawHist();
     if (BI && $('#fnBillInvDlg').open) drawBillInv();
   }
+  const LOAD = '<p class="fin-load" role="status">Loading…</p>';
+  // Move between the widgets and the full pages. at: a part of the page to scroll to
+  function go(page, at) {
+    if (!tab) homeY = scrollY;
+    tab = page; open = bopen = from = null; bm = 0; allEnt = false; render();
+    const to = at && $(`[data-part="${at}"]`, view); if (to) to.scrollIntoView({ block: 'center' }); else scrollTo(0, page ? 0 : homeY);
+  }
+  // Open one fund (its id) or bill ('b:' + id) from a widget; the back button then returns there
+  function openFrom(id) {
+    if (!tab) homeY = scrollY;
+    from = tab === 'funds' || tab === 'bills' ? null : tab;
+    if (id.startsWith('b:')) { tab = 'bills'; bopen = id.slice(2); } else { tab = 'funds'; open = id; }
+    render(); scrollTo(0, 0);
+  }
+  function back() { const to = from; open = bopen = null; from = null; if (to === null) return render(); tab = to; render(); scrollTo(0, to ? 0 : homeY); }
+
+  // ---------- The numbers the widgets show ----------
+  const ready = () => !social.on || !!(social.s?.fundsReady && social.s?.billsReady && social.s?.moneyReady);
+  const day = d => { const n = diff(d, T.today); return n < 0 ? `${-n} day${n === -1 ? '' : 's'} late` : when(d); };
+  // Free to spend: this month's money in, minus what's spent, minus bills (late ones too) and savings payments still due this month
+  function spend() {
+    const cur = myCur(), y = T.today.getFullYear(), mo = T.today.getMonth(), end = new Date(y, mo + 1, 0), k = ymd(T.today).slice(0, 7);
+    const t = totals(moneyAll().filter(x => (x.date || '').slice(0, 7) === k)), out = []; let other = 0;
+    const span = ds => (ds.length > 1 ? `${ds.length} payments` : diff(ds[0], T.today) < 0 ? day(ds[0]) : fmt(ds[0], SHORT));
+    for (const b of billsAll()) {
+      const s = bsum(b), ds = [...s.late, ...s.up.filter(d => d <= end && !isPaid(b, d, s.u))]; if (!ds.length) continue;
+      if ((b.cur || 'PHP') !== cur) { other++; continue; }
+      out.push({ id: 'b:' + b.id, ic: s.kind[0], t: b.name, amt: r2(s.pay * ds.length), sub: span(ds), d: ds[0] });
+    }
+    for (const f of funds()) {
+      const s = sum(f), ds = s.owe > 0 ? s.upc.filter(d => d <= end) : []; if (!ds.length) continue;
+      if ((f.cur || 'PHP') !== cur) { other++; continue; }
+      out.push({ id: f.id, goal: 1, ic: '🐷', t: f.name, amt: r2(Math.min(s.owe, s.per + s.then * (ds.length - 1))), sub: span(ds), d: ds[0] });
+    }
+    out.sort((a, b) => a.d - b.d);
+    const due = r2(out.reduce((a, x) => a + x.amt, 0)), free = r2(t.left - due), days = diff(end, T.today) + 1, set = setn();
+    return { cur, inn: t.inn, out: t.out, due, free, days, day: Math.max(0, Math.floor(free / days)), end: fmt(end, SHORT), month: `${MONTHS[mo]} ${y}`, list: out,
+      notes: [other && `${other} in another currency ${other === 1 ? "isn't" : "aren't"} counted.`, set.bb === false && "Bills you mark paid aren't added to your spending (that's off in Finance settings), so log them yourself.", set.fc === false && "Money you put into savings goals isn't added to your spending (that's off in Finance settings)."].filter(Boolean) };
+  }
+  // The next unpaid date of every bill and fund within d days; late ones always. One row each
+  function coming(d) {
+    const end = addD(T.today, d), out = [];
+    for (const b of billsAll()) {
+      const s = bsum(b); if (!s.act || s.act > end) continue;
+      out.push({ id: 'b:' + b.id, ic: s.kind[0], t: b.name, amt: money(s.pay, b.cur), d: s.act, late: s.late.length > 0, when: day(s.act) + (s.late.length > 1 ? ` (+${s.late.length - 1} more)` : ''), act: s.payer && s.payer !== s.u ? 'Mark sent' : 'Mark paid', at: `data-bpay="${esc(b.id)}" data-d="${ymd(s.act)}"` });
+    }
+    for (const f of funds()) {
+      const s = sum(f); if (s.owe <= 0 || !s.next || s.next > end) continue;
+      out.push({ id: f.id, goal: 1, ic: '🐷', t: f.name, amt: money(s.per, f.cur), d: s.next, when: day(s.next), act: 'Add money', at: `data-fput="${esc(f.id)}"` });
+    }
+    return out.map(x => ({ ...x, n: diff(x.d, T.today) })).sort((a, b) => a.d - b.d || a.t.localeCompare(b.t));
+  }
+  const ago = k => { const n = diff(T.today, parse(k)); return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : fmt(parse(k), SHORT); };
+  const newest = (a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || 0) - (a.at || 0);
+  // Expenses worth repeating: what you logged by hand in the last 60 days, the most often first, then the newest
+  function recents(n) {
+    const since = ymd(addD(T.today, -60)), m = new Map();
+    for (const x of moneyAll().filter(x => x.kind === 'out' && !x.fc && !x.bl && !x.tp && (x.date || '') >= since && x.amt > 0).sort(newest)) {
+      const k = `${x.cat}|${(x.note || '').trim().toLowerCase()}|${x.amt}`, h = m.get(k); if (h) h.n++; else m.set(k, { x, n: 1 });
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n).slice(0, n).map(({ x }) => ({ id: x.id, ic: emo('out', x.cat), t: x.note || x.cat, amt: money(x.amt, myCur()), x }));
+  }
+  let repAt = 0;
+  function repeat(id) { // one tap: the same expense again, today
+    const x = moneyAll().find(y => y.id === id); if (!x || Date.now() - repAt < 700) return; repAt = Date.now(); // a double tap logs it once
+    const y = { id: newId().replace(/-/g, '').slice(0, 20), kind: 'out', amt: x.amt, cat: x.cat, note: x.note || '', date: ymd(T.today), at: Date.now() };
+    navigator.vibrate?.(10); putMoney(y).catch(err => { console.warn('[Bukas] budget', err); oops(); });
+    toast(`${x.note || x.cat} −${money(x.amt, myCur())} logged`, { label: 'Undo', fn: () => delMoney(y.id).catch(oops) });
+  }
+  const home = initFinHome(api, {
+    spend, coming, recents, ready, money, sync: () => social.on,
+    invites: () => fundInv() + billInv(),
+    entries: n => moneyAll().filter(x => x.kind === 'out').sort(newest).slice(0, n).map(x => ({ id: x.id, kind: x.kind, ic: emo(x.kind, x.cat), t: x.note || x.cat, amt: money(x.amt, myCur()), sign: x.kind === 'in' ? '+' : '−', when: ago(x.date) })),
+    goals: () => funds().sort((a, b) => (sum(a).owe <= 0) - (sum(b).owe <= 0)).map(f => { // finished ones last
+      const s = sum(f); return { id: f.id, name: f.name, pct: s.pct, sub: status(f, s), ring: ring(s.pct, 34, `${s.pct}% saved`) }; }),
+    where() {
+      const t = totals(moneyAll().filter(x => (x.date || '').slice(0, 7) === ymd(T.today).slice(0, 7))), cur = myCur();
+      return { total: money(t.out, cur), svg: donut(t.by, t.out), list: cats(t.by).map(k => ({ k, ic: emo('out', k), col: CCOL[k] || CCOL.Other, amt: money(t.by[k], cur), pct: Math.round(t.by[k] / t.out * 100) })) };
+    },
+    limits() {
+      const by = totals(moneyAll().filter(x => (x.date || '').slice(0, 7) === ymd(T.today).slice(0, 7))).by, lim = setn().lim || {}, cur = myCur();
+      return OUT.map(c => c[0]).filter(k => lim[k] > 0).map(k => { const sp = by[k] || 0, p = sp / lim[k]; return { k, ic: emo('out', k), p, pct: Math.min(100, p * 100).toFixed(1), st: p >= 1 ? 'over' : p >= .8 ? 'warn' : 'ok', txt: p > 1 ? `Over by ${money(r2(sp - lim[k]), cur)}` : `${money(r2(lim[k] - sp), cur)} left` }; }).sort((a, b) => b.p - a.p);
+    },
+    bills() {
+      const a = new Date(T.today.getFullYear(), T.today.getMonth(), 1), z = new Date(T.today.getFullYear(), T.today.getMonth() + 1, 0), cur = myCur(); let n = 0, paid = 0, owe = 0;
+      const l = billsSorted().map(b => { const s = bsum(b); for (const d of billDates(b, a, z)) { n++; if (isPaid(b, d, s.u)) paid++; else if ((b.cur || 'PHP') === cur) owe += s.pay; } return { id: 'b:' + b.id, ic: s.kind[0], t: b.name, sub: bStatus(b, s) }; });
+      return { n, paid, left: owe ? money(r2(owe), cur) : n > paid ? `${n - paid}` : '', list: l };
+    },
+  }, view);
 
   // ---------- Funds list ----------
-  const HOW = [['🐷', 'Start a fund', 'For you alone, or a group goal like a trip. Pick the goal, the date and weekly or monthly payments.'],
+  const HOW = [['🐷', 'Start a goal', 'For you alone, or a group goal like a trip. Pick the goal, the date and weekly or monthly payments.'],
     ['👥', 'Bring your barkada', 'Invite friends from Bukas, or share the 6-letter group code. The goal splits evenly.'],
     ['📅', 'Pay on schedule', 'Payment days show on your calendar, and Bukas reminds you the day before.']];
+  const fundInv = () => invites().map(f => {
+    const by = Object.entries(f.roles || {}).find(([, r]) => r === 'Owner')?.[0];
+    return `<div class="fin-inv">${avS(who(by), 'mini')}<span class="fin-inv-t"><span><b>${esc(fname(by))}</b> invited you to <b>${esc(f.name)}</b></span><small>Goal ${money(f.quota, f.cur)} by ${fmt(parse(f.target), LONG)} · ${(f.members || []).length} in it</small></span>`
+      + `<span class="fin-inv-b"><button type="button" class="btn sm" data-fjoin="${esc(f.id)}">Join</button><button type="button" class="btn sm" data-fdecl="${esc(f.id)}">Decline</button></span></div>`;
+  }).join('');
   function fundsHtml() {
-    if (!social.on) return `<div class="fin-card fin-empty"><p class="fin-big">🐷</p><h3>Sinking funds need sync</h3><p>So everyone in a fund sees the same numbers. Turn on sync in Settings. The Budget tab works on this device without it.</p></div>`;
-    if (!social.s?.fundsReady) return '<p class="fin-load" role="status">Loading your funds…</p>';
-    const inv = invites().map(f => {
-      const by = Object.entries(f.roles || {}).find(([, r]) => r === 'Owner')?.[0];
-      return `<div class="fin-inv">${avS(who(by), 'mini')}<span class="fin-inv-t"><span><b>${esc(fname(by))}</b> invited you to <b>${esc(f.name)}</b></span><small>Goal ${money(f.quota, f.cur)} by ${fmt(parse(f.target), LONG)} · ${(f.members || []).length} in it</small></span>`
-        + `<span class="fin-inv-b"><button type="button" class="btn sm" data-fjoin="${esc(f.id)}">Join</button><button type="button" class="btn sm" data-fdecl="${esc(f.id)}">Decline</button></span></div>`;
-    }).join('');
-    const list = funds();
-    const acts = `<div class="fin-acts"><button type="button" class="btn" data-fnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New fund</button><button type="button" class="btn" data-fcode><svg aria-hidden="true"><use href="#i-key"/></svg>Enter group code</button></div>`;
+    if (!social.on) return `<div class="fin-card fin-empty"><p class="fin-big">🐷</p><h3>Savings goals need sync</h3><p>So everyone saving together sees the same numbers. Turn on sync in Settings. Budget and Bills work on this device without it.</p></div>`;
+    if (!social.s?.fundsReady) return '<p class="fin-load" role="status">Loading your savings goals…</p>';
+    const list = funds(), inv = fundInv();
+    const acts = `<div class="fin-acts"><button type="button" class="btn" data-fnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New savings goal</button><button type="button" class="btn" data-fcode><svg aria-hidden="true"><use href="#i-key"/></svg>Enter group code</button></div>`;
     if (!list.length) {
-      return inv + `<div class="fin-card fin-empty"><p class="fin-big">🐷</p><h3>No funds yet</h3><p>Save up for something on your own, or with friends for a trip. Each person's share and payment show up for you.</p>${acts}</div>`
+      return inv + `<div class="fin-card fin-empty"><p class="fin-big">🐷</p><h3>No savings goals yet</h3><p>Put aside a set amount every week or month for something you know is coming, like a trip or a new laptop. Alone, or with your barkada.</p>${acts}</div>`
         + `<ol class="fin-how">${HOW.map(([i, t, d]) => `<li class="fin-card"><span aria-hidden="true">${i}</span><b>${t}</b><small>${d}</small></li>`).join('')}</ol>`;
     }
     return inv + `<div class="fin-grid">${list.map(f => {
@@ -153,28 +243,28 @@ export function initFinance(api) {
     const nextLine = (d, amt, sub) => (d ? `<dd class="fin-date">${fmt(d, { weekday: 'short', ...SHORT, ...(d.getFullYear() !== T.today.getFullYear() ? { year: 'numeric' } : {}) })}</dd><dd class="fin-sub">${amt} ${sub}</dd>` : '<dd class="fin-date">No more payment days</dd>');
     const yours = s.owe <= 0 ? '<dd class="fin-date">Fully paid ✓</dd><dd class="fin-sub">Paid in advance</dd>' : s.next ? nextLine(s.next, money(s.per, c), 'per payment') : `<dd class="fin-date">${money(s.owe, c)} left to pay</dd>`;
     const stats = grp
-      ? `<dl class="fin-stats"><div><dt>Group goal</dt><dd class="fin-v">${money(f.quota, c)}</dd></div><div><dt>Group saved</dt><dd class="fin-v">${money(s.total, c)}</dd></div><div><dt>Group's next</dt>${nextLine(s.next, money(s.gPer, c), `${f.freq.toLowerCase()} for everyone`)}</div></dl>`
+      ? `<dl class="fin-stats"><div><dt>Group goal</dt><dd class="fin-v">${money(f.quota, c)}</dd></div><div><dt>Group saved</dt><dd class="fin-v">${money(s.total, c)}</dd></div><div><dt>Group's next</dt>${nextLine(s.gOwe > 0 ? s.all[0] : null, money(s.gPer, c), `${f.freq.toLowerCase()} for everyone`)}</div></dl>`
         + `<div class="fin-mid">${ring(s.pct, 132, `${s.pct}% of the group goal saved`)}<button type="button" class="btn" data-fadd><svg aria-hidden="true"><use href="#i-plus"/></svg>Add contribution</button></div>`
         + `<dl class="fin-stats"><div><dt>Your share</dt><dd class="fin-v">${money(s.share, c)}</dd></div><div><dt>You've put in</dt><dd class="fin-v">${money(s.mine, c)}</dd></div><div><dt>Your next payment</dt>${yours}</div></dl>`
       : `<dl class="fin-stats"><div><dt>Goal</dt><dd class="fin-v">${money(f.quota, c)}</dd></div><div><dt>Saved</dt><dd class="fin-v">${money(s.total, c)}</dd></div><div><dt>Left to save</dt><dd class="fin-v">${money(s.owe, c)}</dd></div></dl>`
         + `<div class="fin-mid">${ring(s.pct, 132, `${s.pct}% saved`)}<button type="button" class="btn" data-fadd><svg aria-hidden="true"><use href="#i-plus"/></svg>Add money</button></div>`
-        + `<dl class="fin-stats"><div><dt>Next payment</dt>${yours}</div><div><dt>Payment days left</dt><dd class="fin-v">${s.upc.length}</dd></div><div><dt>How often</dt><dd class="fin-v">${f.freq}</dd></div></dl>`;
+        + `<dl class="fin-stats"><div><dt>Next payment</dt>${yours}</div><div><dt>Payment days left</dt><dd class="fin-v">${s.owe > 0 ? s.upc.length : 0}</dd></div><div><dt>How often</dt><dd class="fin-v">${f.freq}</dd></div></dl>`;
     const recent = s.cs.slice(0, 5).map(x => `<li>${avS(who(x.uid), 'mini')}<span><b>${esc(nm(x.uid))}</b><small>${fmt(new Date(x.at), SHORT)}${x.note ? ' · ' + esc(x.note) : ''}</small></span><span class="fin-amt">+${money(x.amt, c)}</span></li>`).join('');
     const mem = (f.members || []).slice().sort((a, b) => ROLES.indexOf(f.roles?.[a]) - ROLES.indexOf(f.roles?.[b]) || nm(a).localeCompare(nm(b)))
       .map(m => { const t = r2(s.cs.filter(x => x.uid === m).reduce((a, x) => a + x.amt, 0)); return `<li>${avS(who(m), 'mini')}<span><b>${esc(nm(m))}</b><small>${money(t, c)} of ${money(s.share, c)}</small></span><span class="fin-role r-${(f.roles?.[m] || 'Member').toLowerCase()}">${f.roles?.[m] || 'Member'}</span></li>`; }).join('');
     const code = grp || mgr ? `<div class="fin-code"><small>Group code</small><button type="button" class="plain" data-fcopy="${esc(f.code)}" aria-label="Copy the group code ${esc(f.code.split('').join(' '))}">${esc(f.code)}<svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>` : '';
-    return `<button type="button" class="plain fin-back" data-fback><svg aria-hidden="true"><use href="#i-chev"/></svg>All funds</button>
+    return `<button type="button" class="plain fin-back" data-fback><svg aria-hidden="true"><use href="#i-chev"/></svg>${esc(from === null ? 'All savings goals' : BACK[from])}</button>
       <div class="fin-title"><div><h3>${esc(f.name)}</h3><span class="fin-pill">🎯 Goal date: ${fmt(parse(f.target), LONG)} · ${left(s.days)}</span>${grp ? `<span class="fin-pill">You're ${s.role === 'Owner' ? 'the' : /^[AEIOU]/.test(s.role) ? 'an' : 'a'} ${s.role}</span>` : ''}</div>${code}</div>
-      <section class="fin-card fin-sum${grp ? '' : ' solo'}" aria-label="Fund progress">${stats}</section>
+      <section class="fin-card fin-sum${grp ? '' : ' solo'}" aria-label="Progress">${stats}</section>
       <div class="fin-lower">
         <section class="fin-card"><h4>Recent contributions</h4>${recent ? `<ul class="fin-rows">${recent}</ul>` : `<p class="fin-none">Nothing yet. ${grp ? 'Be the first!' : 'Add your first one.'}</p>`}
           ${s.cs.length ? `<button type="button" class="btn sm wide" data-fhist>All ${s.cs.length} contribution${s.cs.length === 1 ? '' : 's'}</button>` : ''}</section>
         <section class="fin-card"><h4>${grp ? `Members · ${s.n}` : 'Just you'}</h4><ul class="fin-rows">${mem}</ul>
-          ${!grp && mgr ? '<p class="fin-none">Invite friends to turn this into a group fund. The goal then splits evenly.</p>' : ''}
+          ${!grp && mgr ? '<p class="fin-none">Invite friends to save for this together. The goal then splits evenly.</p>' : ''}
           ${canMembers ? `<button type="button" class="btn sm wide" data-fmem>${mgr ? 'Members and invites' : 'Manage members'}</button>` : ''}</section>
       </div>
       <div class="fin-acts">${mgr ? '<button type="button" class="btn sm" data-fedit><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit plan</button>' : ''}
-        <button type="button" class="btn sm danger" data-fleave>${s.role === 'Owner' ? 'Delete fund' : 'Leave fund'}</button></div>`;
+        <button type="button" class="btn sm danger" data-fleave>${s.role === 'Owner' ? 'Delete goal' : 'Leave goal'}</button></div>`;
   }
 
   // ---------- Create / edit a fund ----------
@@ -182,8 +272,8 @@ export function initFinance(api) {
   const setFreq = v => { freq = v; $$('#fnFreq [data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); prevFund(); };
   function openFund(f) {
     FE = f || null;
-    $('#fnFundT').textContent = f ? 'Edit plan' : 'New sinking fund';
-    $('#fnFundOk').textContent = f ? 'Save plan' : 'Create fund';
+    $('#fnFundT').textContent = f ? 'Edit plan' : 'New savings goal';
+    $('#fnFundOk').textContent = f ? 'Save plan' : 'Create goal';
     $('#fnName').value = f?.name || ''; $('#fnQuota').value = f ? f.quota : '';
     $('#fnStart').value = f?.start || ymd(T.today); $('#fnStart').disabled = !!f;
     $('#fnStartH').hidden = !f;
@@ -196,7 +286,7 @@ export function initFinance(api) {
   function readFund() {
     const name = $('#fnName').value.trim(), quota = r2(+$('#fnQuota').value), start = $('#fnStart').value, target = $('#fnTarget').value;
     let err = '';
-    if (!name) err = 'Give the fund a name.';
+    if (!name) err = 'Give the goal a name.';
     else if (!(quota > 0) || quota > 1e9) err = 'Enter a goal amount above 0.';
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) err = 'Pick the first contribution date.';
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) err = 'Pick the goal date.';
@@ -230,7 +320,7 @@ export function initFinance(api) {
             try { await social.createFund({ id, name: v.name, quota: v.quota, cur: myCur(), freq, start: v.start, target: v.target, code: newCode() }); break; }
             catch (err) { if (i >= 3) throw err; }
           }
-          open = id; tab = 'funds';
+          open = id; tab = 'funds'; from = null;
           toast(`${v.name} is ready 🐷`);
         }
         close(fdlg); render();
@@ -248,16 +338,16 @@ export function initFinance(api) {
     busy($('#fnJoinOk'), async () => {
       try {
         const hit = await social.lookupCode(code);
-        if (!hit) { $('#fnJoinErr').textContent = "No fund has that code. Check it with your group's admin."; return; }
-        if (fundById(hit.fund)) { close(jdlg); open = hit.fund; tab = 'funds'; render(); return toast("You're already in this fund"); }
+        if (!hit) { $('#fnJoinErr').textContent = "No savings goal has that code. Check it with your group's admin."; return; }
+        if (fundById(hit.fund)) { close(jdlg); open = hit.fund; tab = 'funds'; from = null; render(); return toast("You're already in this one"); }
         close(jdlg);
-        if (!(await ask(`Join “${hit.name}”? You'll share its goal evenly with everyone in it.`, { ok: 'Join', title: 'Join a fund' }))) return;
+        if (!(await ask(`Join “${hit.name}”? You'll share its goal evenly with everyone in it.`, { ok: 'Join', title: 'Join a savings goal' }))) return;
         await social.joinFund(hit.fund, code);
-        open = hit.fund; tab = 'funds'; render();
+        open = hit.fund; tab = 'funds'; from = null; render();
         toast(`You joined ${hit.name} 🎉`);
       } catch (err) {
         console.warn('[Bukas] join', err);
-        const msg = err?.code === 'permission-denied' ? "You can't join this fund. It may be full, or you were removed from it." : "Couldn't join. Check your connection.";
+        const msg = err?.code === 'permission-denied' ? "You can't join this one. It may be full, or you were removed from it." : "Couldn't join. Check your connection.";
         if (jdlg.open) $('#fnJoinErr').textContent = msg; else toast(msg);
       }
     });
@@ -271,12 +361,12 @@ export function initFinance(api) {
     const f = CF, mine = !$('#fnForW').hidden ? $('#fnFor').value === me() : true, same = (f?.cur || 'PHP') === myCur();
     $('#fnAlso').hidden = !mine || !same;
   }
-  function openAdd(f) {
+  function openAdd(f, fill) { // fill: start with this payment's amount
     CF = f; const s = sum(f), rec = canRecord(s.role) && s.n > 1;
     $('#fnAddT').textContent = s.n > 1 ? 'Add contribution' : 'Add money';
     $('#fnAddSub').textContent = f.name;
     $('#fnCur2').textContent = sym(f.cur);
-    $('#fnAmt').value = ''; $('#fnNote').value = ''; $('#fnAddErr').textContent = '';
+    $('#fnAmt').value = fill && s.per > 0 ? s.per : ''; $('#fnNote').value = ''; $('#fnAddErr').textContent = '';
     $('#fnForW').hidden = !rec;
     if (rec) $('#fnFor').innerHTML = (f.members || []).map(m => `<option value="${esc(m)}"${m === me() ? ' selected' : ''}>${esc(m === me() ? 'Me' : nm(m))}</option>`).join('');
     const chips = [];
@@ -285,14 +375,14 @@ export function initFinance(api) {
     $('#fnQuick').innerHTML = chips.map(([v, l]) => `<button type="button" class="chip" data-amt="${v}">${esc(l)}</button>`).join('');
     $('#fnQuick').hidden = !chips.length;
     setAlso(setn().fc !== false); syncAlso();
-    show(adlg); setTimeout(() => $('#fnAmt').focus(), 60);
+    show(adlg); if (!fill) setTimeout(() => $('#fnAmt').focus(), 60);
   }
   $('#fnQuick').addEventListener('click', e => { const b = e.target.closest('[data-amt]'); if (b) { $('#fnAmt').value = b.dataset.amt; $('#fnAddErr').textContent = ''; } });
   $('#fnFor').addEventListener('change', () => {
     syncAlso();
     const f = CF, s = f && sum(f), uid = $('#fnFor').value;
     if (!s) return;
-    const theirs = r2(s.cs.filter(x => x.uid === uid).reduce((a, x) => a + x.amt, 0)), owe = Math.max(0, r2(s.share - theirs)), per = s.upc.length ? up2(owe / s.upc.length) : owe;
+    const theirs = r2(s.cs.filter(x => x.uid === uid).reduce((a, x) => a + x.amt, 0)), { owe, per } = fundOwe(f, theirs, T.today);
     const chips = []; if (per > 0) chips.push([per, `This payment · ${money(per, f.cur)}`]); if (owe > 0 && owe !== per) chips.push([owe, `All ${uid === me() ? 'I owe' : 'they owe'} · ${money(owe, f.cur)}`]);
     $('#fnQuick').innerHTML = chips.map(([v, l]) => `<button type="button" class="chip" data-amt="${v}">${esc(l)}</button>`).join(''); $('#fnQuick').hidden = !chips.length;
   });
@@ -358,7 +448,7 @@ export function initFinance(api) {
       const r = f.roles?.[m] || 'Member', opts = m === u ? [] : assignable(s.role, r);
       const role = opts.length ? `<select class="f fin-rsel" data-rsel="${esc(m)}" aria-label="Role for ${esc(nm(m))}">${[...new Set([r, ...opts])].map(o => `<option${o === r ? ' selected' : ''}>${o}</option>`).join('')}</select>`
         : `<span class="fin-role r-${r.toLowerCase()}">${r}</span>`;
-      const kick = m !== u && canKick(s.role, r) ? `<button type="button" class="ic x" data-kick="${esc(m)}" aria-label="Remove ${esc(nm(m))} from the fund" title="Remove from fund">&times;</button>` : '';
+      const kick = m !== u && canKick(s.role, r) ? `<button type="button" class="ic x" data-kick="${esc(m)}" aria-label="Remove ${esc(nm(m))} from the goal" title="Remove from goal">&times;</button>` : '';
       return `<li>${avS(who(m), 'mini')}<span><b>${esc(nm(m))}</b><small>${esc(ROLE_D[r])}</small></span>${role}${kick}</li>`;
     }).join('');
     $('#fnInvW').hidden = !mgr;
@@ -368,7 +458,7 @@ export function initFinance(api) {
       $('#fnInvCir').innerHTML = api.cirRow(fr.filter(([fid]) => !(f.banned || []).includes(fid)).map(x => x[0]), m => (f.invited || []).includes(m));
       $('#fnInv').innerHTML = fr.length ? fr.map(([fid]) => {
         const on = (f.invited || []).includes(fid), ban = (f.banned || []).includes(fid);
-        return `<li>${avS(who(fid), 'mini')}<span><b>${esc(fname(fid))}</b><small>${ban ? 'Was removed from this fund' : on ? 'Invited · waiting for them' : ''}</small></span>`
+        return `<li>${avS(who(fid), 'mini')}<span><b>${esc(fname(fid))}</b><small>${ban ? 'Was removed from this goal' : on ? 'Invited · waiting for them' : ''}</small></span>`
           + (ban ? '' : `<button type="button" class="btn sm${on ? '' : ' ok'}" data-inv="${esc(fid)}" data-on="${on ? 0 : 1}">${on ? 'Cancel' : 'Invite'}</button>`) + '</li>';
       }).join('') : '<li class="fin-none">All your friends are in it already, or add friends first.</li>';
       $('#fnMemCode').textContent = f.code;
@@ -377,7 +467,7 @@ export function initFinance(api) {
   $('#fnMem').addEventListener('change', async e => {
     const sel = e.target.closest('[data-rsel]'), f = fundById(ME); if (!sel || !f) return;
     const uid = sel.dataset.rsel, role = sel.value;
-    if (role === 'Owner' && !(await ask(`Make ${nm(uid)} the Owner? You'll become an Admin, and only they can delete the fund.`, { ok: 'Make Owner', title: 'Hand over the fund' }))) return drawMembers();
+    if (role === 'Owner' && !(await ask(`Make ${nm(uid)} the Owner? You'll become an Admin, and only they can delete the goal.`, { ok: 'Make Owner', title: 'Hand over the goal' }))) return drawMembers();
     try { await social.setFundRole(f, uid, role); toast(`${nm(uid)} is now ${/^[AEIOU]/.test(role) ? 'an' : 'a'} ${role}`); } catch (err) { console.warn('[Bukas] role', err); oops(); drawMembers(); }
   });
   $('#fnMem').addEventListener('click', async e => {
@@ -406,18 +496,21 @@ export function initFinance(api) {
     const by = {}; list.filter(x => x.kind === 'out').forEach(x => { by[x.cat] = r2((by[x.cat] || 0) + x.amt); });
     return { inn, out, left: r2(inn - out), by };
   }
-  function pie(by, total, cur) {
-    const ks = Object.keys(by).filter(k => by[k] > 0).sort((a, b) => by[b] - by[a]);
-    if (!total || !ks.length) return '<p class="fin-none">No spending this month yet.</p>';
-    const size = 150, sw = 26, r = (size - sw) / 2, c = 2 * Math.PI * r, h = size / 2;
+  const cats = by => Object.keys(by).filter(k => by[k] > 0).sort((a, b) => by[b] - by[a]);
+  function donut(by, total) {
+    const ks = cats(by), size = 150, sw = 26, r = (size - sw) / 2, c = 2 * Math.PI * r, h = size / 2;
     let off = 0;
-    const arcs = ks.map(k => {
+    return `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${ks.map(k => {
       const len = c * by[k] / total, gap = ks.length > 1 ? Math.min(2, len / 3) : 0;
-      const a = `<circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="${CCOL[k] || CCOL.Other}" stroke-width="${sw}" stroke-dasharray="${(len - gap).toFixed(2)} ${(c - len + gap).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${h} ${h})"/>`;
+      const a = `<circle cx="${h}" cy="${h}" r="${r}" fill="none" style="stroke:${CCOL[k] || CCOL.Other};stroke-width:${sw}" stroke-dasharray="${(len - gap).toFixed(2)} ${(c - len + gap).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${h} ${h})"/>`;
       off += len; return a;
-    }).join('');
+    }).join('')}</svg>`;
+  }
+  function pie(by, total, cur) {
+    const ks = cats(by);
+    if (!total || !ks.length) return '<p class="fin-none">No spending this month yet.</p>';
     const top = ks[0];
-    return `<div class="fin-pie"><span class="fin-pie-c" role="img" aria-label="${esc(ks.map(k => `${k} ${pct(by[k], total)}%`).join(', '))}"><svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${arcs}</svg><b>${money(total, cur)}</b><small>spent</small></span>`
+    return `<div class="fin-pie"><span class="fin-pie-c" role="img" aria-label="${esc(ks.map(k => `${k} ${pct(by[k], total)}%`).join(', '))}">${donut(by, total)}<b>${money(total, cur)}</b><small>spent</small></span>`
       + `<ul class="fin-leg">${ks.map(k => `<li><i style="background:${CCOL[k] || CCOL.Other}"></i><span>${emo('out', k)} ${esc(k)}</span><b>${money(by[k], cur)}</b><small>${Math.round(by[k] / total * 100)}%</small></li>`).join('')}</ul></div>`
       + `<p class="fin-tip">Most of it went to <b>${emo('out', top)} ${esc(top)}</b> this month.</p>`;
   }
@@ -432,21 +525,22 @@ export function initFinance(api) {
   }
   function budgetHtml() {
     const cur = myCur(), m = monthOf(), list = inMonth().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || 0) - (a.at || 0)), t = totals(list);
-    const days = [...new Set(list.map(x => x.date))];
+    const shown = allEnt ? list : list.slice(0, 8), days = [...new Set(shown.map(x => x.date))];
     const rows = days.map(d => {
-      const xs = list.filter(x => x.date === d), net = r2(xs.reduce((a, x) => a + (x.kind === 'in' ? x.amt : -x.amt), 0));
-      return `<li class="fin-day"><h5><span>${fmt(parse(d), { weekday: 'short', ...SHORT })}</span>${xs.length > 1 ? `<small>${net >= 0 ? '+' : ''}${money(net, cur)}</small>` : ''}</h5><ul>${xs.map(x =>
-        `<li><button type="button" class="plain fin-ent" data-ent="${esc(x.id)}"><span class="fin-emo" aria-hidden="true">${emo(x.kind, x.cat)}</span><span><b>${esc(x.note || x.cat)}</b><small>${esc(x.cat)}${x.fc ? ' · from a fund' : x.bl ? ' · from a bill' : x.tp ? ' · from a trip plan' : ''}</small></span><span class="fin-amt ${x.kind}">${x.kind === 'in' ? '+' : '−'}${money(x.amt, cur)}</span></button></li>`).join('')}</ul></li>`;
+      const xs = shown.filter(x => x.date === d), net = r2(xs.reduce((a, x) => a + (x.kind === 'in' ? x.amt : -x.amt), 0));
+      return `<li class="fin-day"><h5><span>${fmt(parse(d), { weekday: 'short', ...SHORT })}</span>${xs.length > 1 && xs.length === list.filter(x => x.date === d).length ? `<small>${net >= 0 ? '+' : ''}${money(net, cur)}</small>` : ''}</h5><ul>${xs.map(x =>
+        `<li><button type="button" class="plain fin-ent" data-ent="${esc(x.id)}"><span class="fin-emo" aria-hidden="true">${emo(x.kind, x.cat)}</span><span><b>${esc(x.note || x.cat)}</b><small>${esc(x.cat)}${x.fc ? ' · from a savings goal' : x.bl ? ' · from a bill' : x.tp ? ' · from a trip plan' : ''}</small></span><span class="fin-amt ${x.kind}">${x.kind === 'in' ? '+' : '−'}${money(x.amt, cur)}</span></button></li>`).join('')}</ul></li>`;
     }).join('');
-    const now = bm === 0;
+    const now = bm === 0, sp = now && ready() ? spend() : null;
     return `<div class="fin-month"><button type="button" class="ic" data-bm="-1" aria-label="Previous month"><svg><use href="#i-chev"/></svg></button><b>${MONTHS[m.getMonth()]} ${m.getFullYear()}</b>`
       + `<button type="button" class="ic" data-bm="1" aria-label="Next month"${bm >= 12 ? ' disabled' : ''}><svg><use href="#i-chev"/></svg></button>${now ? '' : '<button type="button" class="plain fin-now" data-bm="0">This month</button>'}</div>`
       + `<div class="fin-tiles"><div class="fin-card fin-tile"><small>Money in</small><b class="in">+${money(t.inn, cur)}</b></div><div class="fin-card fin-tile"><small>Money out</small><b class="out">−${money(t.out, cur)}</b></div>`
-      + `<div class="fin-card fin-tile${t.left < 0 ? ' neg' : ''}"><small>${t.left < 0 ? 'Overspent' : 'Left'}</small><b>${money(t.left, cur)}</b></div></div>`
+      + `<div class="fin-card fin-tile${t.left < 0 ? ' neg' : ''}"><small>${t.left < 0 ? 'Overspent' : 'Left so far'}</small><b>${money(t.left, cur)}</b></div></div>`
+      + (sp?.due ? `<button type="button" class="plain fin-card fw-line" data-fpage="free"><span>${money(sp.due, cur)} in bills and savings still due</span><b>${money(sp.free, cur)} free to spend</b><svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg></button>` : '')
       + `<div class="fin-acts"><button type="button" class="btn" data-entnew="out"><svg aria-hidden="true"><use href="#i-plus"/></svg>Expense</button><button type="button" class="btn" data-entnew="in"><svg aria-hidden="true"><use href="#i-plus"/></svg>Income</button></div>`
-      + `<div class="fin-bgrid"><section class="fin-card"><h4>Where it went</h4>${pie(t.by, t.out, cur)}</section>`
-      + `<section class="fin-card"><h4>Monthly limits<button type="button" class="plain fin-h-btn" data-lim>Edit</button></h4>${limits(t.by, cur)}</section></div>`
-      + `<section class="fin-card"><h4>${now ? 'This month' : MONTHS[m.getMonth()]}<small>${list.length} entr${list.length === 1 ? 'y' : 'ies'}</small></h4>${rows ? `<ul class="fin-days">${rows}</ul>` : `<p class="fin-none">Nothing logged ${now ? 'yet. Add what you spend or get, and it adds up here' : 'for this month'}.</p>`}</section>`
+      + `<section class="fin-card"><h4>${now ? 'This month' : MONTHS[m.getMonth()]}<small>${list.length} entr${list.length === 1 ? 'y' : 'ies'}</small></h4>${rows ? `<ul class="fin-days">${rows}</ul>${list.length > shown.length ? `<button type="button" class="btn sm wide" data-entall>Show all ${list.length}</button>` : ''}` : `<p class="fin-none">Nothing logged ${now ? 'yet. Add what you spend or get, and it adds up here' : 'for this month'}.</p>`}</section>`
+      + `<div class="fin-bgrid"><section class="fin-card" data-part="where"><h4>Where it went</h4>${pie(t.by, t.out, cur)}</section>`
+      + `<section class="fin-card" data-part="lim"><h4>Monthly limits<button type="button" class="plain fin-h-btn" data-lim>Edit</button></h4>${limits(t.by, cur)}</section></div>`
       + (social.on ? '' : '<p class="fin-none">Saved on this device only. Turn on sync to keep it on all your devices.</p>');
   }
 
@@ -458,6 +552,8 @@ export function initFinance(api) {
     const cats = k === 'in' ? IN : OUT;
     if (!cats.some(c => c[0] === entCat)) entCat = cats[0][0];
     $('#fnCats').innerHTML = cats.map(([c, i]) => `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${c === entCat}">${i} ${esc(c)}</button>`).join('');
+    const rec = EE || k === 'in' ? [] : recents(4);
+    $('#fnRec').innerHTML = rec.map(r => `<button type="button" class="chip" data-fill="${esc(r.id)}">${r.ic} ${esc(r.t)} · ${r.amt}</button>`).join('');
     $('#fnEntOk').textContent = EE ? 'Save' : k === 'in' ? 'Add income' : 'Add expense';
   }
   function openEnt(x, kind) {
@@ -475,6 +571,11 @@ export function initFinance(api) {
   }
   $('#fnKind').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { setKind(b.dataset.v); $('#fnEntT').textContent = EE ? 'Edit entry' : b.dataset.v === 'in' ? 'Money in' : 'Money out'; } });
   $('#fnCats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) { entCat = b.dataset.cat; $$('#fnCats [data-cat]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); } });
+  $('#fnRec').addEventListener('click', e => {
+    const b = e.target.closest('[data-fill]'), x = b && moneyAll().find(y => y.id === b.dataset.fill); if (!x) return;
+    $('#fnEAmt').value = x.amt; $('#fnENote').value = x.note || ''; entCat = x.cat; $('#fnEntErr').textContent = '';
+    $$('#fnCats [data-cat]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.cat === entCat))); $$('#fnRec [data-fill]').forEach(c => c.setAttribute('aria-pressed', String(c === b)));
+  });
   $('#fnEntForm').addEventListener('submit', e => {
     e.preventDefault();
     const amt = r2(+$('#fnEAmt').value), date = $('#fnEDate').value, note = $('#fnENote').value.trim().slice(0, 80);
@@ -520,7 +621,7 @@ export function initFinance(api) {
     $('#fnBbSw').setAttribute('aria-checked', String(setn().bb !== false));
     show(sdlg);
   }
-  $('#fnCurSel').onchange = () => { putSet({ cur: $('#fnCurSel').value }); render(); toast(`Budget now in ${$('#fnCurSel').value}. New funds use it too.`); };
+  $('#fnCurSel').onchange = () => { putSet({ cur: $('#fnCurSel').value }); render(); toast(`Budget now in ${$('#fnCurSel').value}. New savings goals use it too.`); };
   $('#fnFcSw').onclick = () => { const v = $('#fnFcSw').getAttribute('aria-checked') !== 'true'; $('#fnFcSw').setAttribute('aria-checked', String(v)); putSet({ fc: v }); };
   $('#fnBbSw').onclick = () => { const v = $('#fnBbSw').getAttribute('aria-checked') !== 'true'; $('#fnBbSw').setAttribute('aria-checked', String(v)); putSet({ bb: v }); };
 
@@ -568,11 +669,11 @@ export function initFinance(api) {
   const howPays = (b, s) => (!s.grp ? 'Just you' : s.payer ? `${s.payer === s.u ? 'You pay' : payerName(b) + ' pays'} the bill · others send ${money(s.share, b.cur)}` : `Split evenly · ${money(s.share, b.cur)} each`);
   const billsSorted = () => billsAll().slice().sort((x, y) => { const a = bsum(x).act, c = bsum(y).act; return (a ? +a : Infinity) - (c ? +c : Infinity) || x.name.localeCompare(y.name); });
 
+  const billInv = () => binvites().map(b => `<div class="fin-inv">${avS(who(b.owner), 'mini')}<span class="fin-inv-t"><span><b>${esc(fname(b.owner))}</b> added you to <b>${esc(b.name)}</b></span><small>${money(b.amt, b.cur)} ${b.cycle.toLowerCase()} · ${b.mode === 'payer' ? `${esc(fname(b.payer))} pays, the others send their share` : 'split evenly'} · ${(b.members || []).length} in it</small></span>`
+    + `<span class="fin-inv-b"><button type="button" class="btn sm" data-bjoin="${esc(b.id)}">Join</button><button type="button" class="btn sm" data-bdecl="${esc(b.id)}">Decline</button></span></div>`).join('');
   function billsHtml() {
     if (!bReady()) return '<p class="fin-load" role="status">Loading your bills…</p>';
-    const inv = binvites().map(b => `<div class="fin-inv">${avS(who(b.owner), 'mini')}<span class="fin-inv-t"><span><b>${esc(fname(b.owner))}</b> added you to <b>${esc(b.name)}</b></span><small>${money(b.amt, b.cur)} ${b.cycle.toLowerCase()} · ${b.mode === 'payer' ? `${esc(fname(b.payer))} pays, the others send their share` : 'split evenly'} · ${(b.members || []).length} in it</small></span>`
-      + `<span class="fin-inv-b"><button type="button" class="btn sm" data-bjoin="${esc(b.id)}">Join</button><button type="button" class="btn sm" data-bdecl="${esc(b.id)}">Decline</button></span></div>`).join('');
-    const list = billsSorted(), cur = myCur(), m0 = new Date(T.today.getFullYear(), T.today.getMonth(), 1), m1 = new Date(T.today.getFullYear(), T.today.getMonth() + 1, 0);
+    const list = billsSorted(), inv = billInv(), cur = myCur(), m0 = new Date(T.today.getFullYear(), T.today.getMonth(), 1), m1 = new Date(T.today.getFullYear(), T.today.getMonth() + 1, 0);
     const acts = `<div class="fin-acts"><button type="button" class="btn" data-bnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New bill or subscription</button></div>`;
     if (!list.length) {
       return inv + `<div class="fin-card fin-empty"><p class="fin-big">🧾</p><h3>No bills yet</h3><p>Add rent, WiFi, your phone plan or a streaming subscription. Bukas shows when each one is due and keeps track of what's paid.</p>${acts}</div>`
@@ -587,7 +688,7 @@ export function initFinance(api) {
       for (const d of billDates(b, m0, m1)) { due += s.pay; if (isPaid(b, d, s.u)) paid += s.pay; }
       avg += s.pay * (PERMO[b.cycle] || 1);
     }
-    const tiles = `<div class="fin-tiles"><div class="fin-card fin-tile"><small>Due this month</small><b>${money(r2(due), cur)}</b></div><div class="fin-card fin-tile"><small>Paid so far</small><b class="in">${money(r2(paid), cur)}</b></div><div class="fin-card fin-tile"><small>About a month</small><b>${money(r2(avg), cur)}</b></div></div>`;
+    const tiles = `<div class="fin-tiles"><div class="fin-card fin-tile"><small>Due this month</small><b>${money(r2(due), cur)}</b></div><div class="fin-card fin-tile"><small>Paid so far</small><b class="in">${money(r2(paid), cur)}</b></div><div class="fin-card fin-tile"><small>Monthly average</small><b>${money(r2(avg), cur)}</b></div></div>`;
     return inv + tiles + `<div class="fin-grid">${list.map(b => {
       const s = bsum(b), done = !s.act || (!s.late.length && s.cur && isPaid(b, s.cur, s.u));
       return `<div class="fin-bill${s.late.length ? ' late' : ''}"><button type="button" class="plain fin-bill-m" data-bill="${esc(b.id)}"><span class="fin-bill-i" aria-hidden="true">${s.kind[0]}</span>`
@@ -618,7 +719,7 @@ export function initFinance(api) {
     }).join('');
     const invd = (b.invited || []).length;
     const cal = !hiddenCal().has(b.id);
-    return `<button type="button" class="plain fin-back" data-bback><svg aria-hidden="true"><use href="#i-chev"/></svg>All bills</button>
+    return `<button type="button" class="plain fin-back" data-bback><svg aria-hidden="true"><use href="#i-chev"/></svg>${esc(from === null ? 'All bills' : BACK[from])}</button>
       <div class="fin-title"><div><h3>${s.kind[0]} ${esc(b.name)}</h3><span class="fin-pill">${s.kind[1]} · ${b.cycle}</span><span class="fin-pill">${esc(howPays(b, s))}</span></div></div>
       <section class="fin-card" aria-label="Bill summary"><dl class="fin-stats fin-brow"><div><dt>${s.grp ? 'Whole bill' : 'Amount'}</dt><dd class="fin-v">${money(b.amt, c)}</dd></div>`
       + `<div><dt>${s.grp ? (s.payer === s.u ? 'You pay' : 'Your share') : 'How often'}</dt><dd class="fin-v">${s.grp ? money(s.pay, c) : b.cycle}</dd></div>`
@@ -755,11 +856,11 @@ export function initFinance(api) {
   // Bill clicks (from the page's click handler); true when handled
   async function billClick(b, d) {
     const x = bopen && billById(bopen);
-    if (d.bill) { bopen = d.bill; render(); scrollTo(0, 0); }
-    else if ('bback' in d) { bopen = null; render(); }
+    if (d.bill) { bopen = d.bill; from = null; render(); scrollTo(0, 0); }
+    else if ('bback' in d) back();
     else if ('bnew' in d) openBill(null);
     else if (d.bpay) { const y = billById(d.bpay); if (y) payNow(y, d.d, b); }
-    else if (d.bjoin) busy(b, async () => { try { const y = binvites().find(z => z.id === d.bjoin); await social.joinBill(d.bjoin); bopen = d.bjoin; render(); toast(`You joined ${y?.name || 'the bill'} 🎉`); } catch (err) { console.warn('[Bukas] bill join', err); oops(); } });
+    else if (d.bjoin) busy(b, async () => { try { const y = binvites().find(z => z.id === d.bjoin); await social.joinBill(d.bjoin); from = tab ? null : ''; tab = 'bills'; bopen = d.bjoin; render(); toast(`You joined ${y?.name || 'the bill'} 🎉`); } catch (err) { console.warn('[Bukas] bill join', err); oops(); } });
     else if (d.bdecl) { if (await ask('Decline this bill? They can add you again later.', { ok: 'Decline' })) social.declineBill(d.bdecl).catch(oops); }
     else if (!x) return false;
     else if (d.btick) payNow(x, d.btick, b);
@@ -775,11 +876,11 @@ export function initFinance(api) {
       const s = bsum(x);
       if (s.own) {
         if (!(await ask(s.grp ? `Delete “${x.name}” for everyone in it?` : `Delete “${x.name}”?`, { ok: 'Delete', title: 'Delete bill' }))) return true;
-        try { await bOps.del(x.id); toast(`${x.name} deleted. Its budget entries stay.`); bopen = null; render(); api.render(); } catch (err) { console.warn('[Bukas] bill', err); oops(); }
+        try { await bOps.del(x.id); toast(`${x.name} deleted. Its budget entries stay.`); back(); api.render(); } catch (err) { console.warn('[Bukas] bill', err); oops(); }
       } else {
         if (s.payer === s.u) { toast(`You pay this bill. Ask ${nm(x.owner)} to pick another payer first.`); return true; }
         if (!(await ask(`Leave “${x.name}”? It then splits between the others.`, { ok: 'Leave' }))) return true;
-        try { await social.leaveBill(x.id); toast(`You left ${x.name}`); bopen = null; render(); } catch (err) { console.warn('[Bukas] bill', err); oops(); }
+        try { await social.leaveBill(x.id); toast(`You left ${x.name}`); back(); } catch (err) { console.warn('[Bukas] bill', err); oops(); }
       }
     }
     else return false;
@@ -818,17 +919,24 @@ export function initFinance(api) {
 
 
   // ---------- Page clicks ----------
+  view.addEventListener('keydown', e => { if (e.key !== 'Escape' || $('dialog[open]')) return; if (home.editing) home.stop(); else if (open || bopen) back(); else if (tab) go(''); });
   view.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset, f = open && fundById(open);
+    if (!tab && home.click(b, d)) return;
     if (await billClick(b, d)) return;
-    if (d.ftab) { tab = d.ftab; bopen = null; try { localStorage.setItem('doo.fin.tab', tab); } catch {} render(); scrollTo(0, 0); }
+    if (d.fpage) go(d.fpage, d.at);
+    else if ('fhome' in d) go('');
+    else if (d.fgo) openFrom(d.fgo);
+    else if (d.rep) repeat(d.rep);
+    else if (d.fput) { const x = fundById(d.fput); if (x) openAdd(x, true); }
+    else if ('entall' in d) { allEnt = true; render(); }
     else if ('fset' in d) openSet();
-    else if (d.fund) { open = d.fund; render(); scrollTo(0, 0); }
-    else if ('fback' in d) { open = null; render(); }
+    else if (d.fund) { open = d.fund; from = null; render(); scrollTo(0, 0); }
+    else if ('fback' in d) back();
     else if ('fnew' in d) openFund(null);
     else if ('fcode' in d) { $('#fnCode').value = ''; $('#fnJoinErr').textContent = ''; show(jdlg); setTimeout(() => $('#fnCode').focus(), 60); }
-    else if (d.fjoin) busy(b, async () => { try { const x = invites().find(y => y.id === d.fjoin); await social.joinFund(d.fjoin); open = d.fjoin; render(); toast(`You joined ${x?.name || 'the fund'} 🎉`); } catch (err) { console.warn('[Bukas] join', err); oops(); } });
+    else if (d.fjoin) busy(b, async () => { try { const x = invites().find(y => y.id === d.fjoin); await social.joinFund(d.fjoin); from = tab ? null : ''; tab = 'funds'; open = d.fjoin; render(); toast(`You joined ${x?.name || 'the goal'} 🎉`); } catch (err) { console.warn('[Bukas] join', err); oops(); } });
     else if (d.fdecl) { if (await ask('Decline this invite? They can invite you again later.', { ok: 'Decline' })) social.declineFund(d.fdecl).catch(oops); }
     else if (d.fcopy) copy(d.fcopy);
     else if ('fadd' in d && f) openAdd(f);
@@ -837,30 +945,30 @@ export function initFinance(api) {
     else if ('fedit' in d && f) openFund(f);
     else if ('fleave' in d && f) {
       const own = f.roles?.[me()] === 'Owner', alone = (f.members || []).length <= 1;
-      if (own && !alone && !(await ask(`Delete “${f.name}” for everyone in it? All its contributions go too. To leave instead, make someone else the Owner in Members.`, { ok: 'Delete', title: 'Delete fund' }))) return;
+      if (own && !alone && !(await ask(`Delete “${f.name}” for everyone in it? All its contributions go too. To leave instead, make someone else the Owner in Members.`, { ok: 'Delete', title: 'Delete goal' }))) return;
       if (own && alone && !(await ask(`Delete “${f.name}” and all its contributions?`, { ok: 'Delete' }))) return;
       if (!own && !(await ask(`Leave “${f.name}”? What you put in stays in the group total.`, { ok: 'Leave' }))) return;
       try {
         if (own) { await social.deleteFund(f); const linked = moneyAll().filter(m => (m.fc || '').startsWith(f.id + '/')); if (linked.length) toast(`${f.name} deleted. Its budget entries stay.`); else toast(`${f.name} deleted`); }
         else { await social.leaveFund(f.id); toast(`You left ${f.name}`); }
-        open = null; render();
+        back();
       } catch (err) { console.warn('[Bukas] fund', err); oops(); }
     }
-    else if (d.bm !== undefined) { bm = d.bm === '0' ? 0 : Math.min(12, bm + +d.bm); render(); }
+    else if (d.bm !== undefined) { bm = d.bm === '0' ? 0 : Math.min(12, bm + +d.bm); allEnt = false; render(); }
     else if (d.entnew) openEnt(null, d.entnew);
     else if (d.ent) { const x = moneyAll().find(y => y.id === d.ent); if (x) openEnt(x); }
     else if ('lim' in d) openLim();
   });
 
   // ---------- Calendar, reminders, widget ----------
-  const pt = (f, id, name, due, ev, col, note, type = 'Fund') => ({ src: 'fin', fd: f.id, t: {
+  const pt = (f, id, name, due, ev, col, note, type = 'Savings') => ({ src: 'fin', fd: f.id, t: {
     id, name, type, due, repeat: 'never', markable: false, event: 'custom', eventName: ev, eventColor: col, priority: 'none', notes: note || '', subs: [], links: [], files: [] } });
   // Payment days (while I still owe) and the goal date of each fund
   function dues() {
     return billDues().concat(funds().flatMap(f => {
       const s = sum(f), out = [];
-      if (s.owe > 0) s.upc.slice(0, 120).forEach((d, i) => out.push(pt(f, `fin-${f.id}-${i}`, `🐷 ${f.name}`, ymd(d), 'Fund payment', '#3EA866', `${money(s.per, f.cur)} due`)));
-      if (s.days >= 0) out.push(pt(f, `fin-${f.id}-goal`, `🎯 ${f.name}`, f.target, 'Fund goal', '#E0A43B', s.owe > 0 ? `${money(s.owe, f.cur)} left of your share` : 'Your share is fully paid'));
+      if (s.owe > 0) s.upc.slice(0, 120).forEach((d, i) => out.push(pt(f, `fin-${f.id}-${i}`, `🐷 ${f.name}`, ymd(d), 'Savings payment', '#3EA866', `${money(i ? s.then : s.per, f.cur)} due`)));
+      if (s.days >= 0) out.push(pt(f, `fin-${f.id}-goal`, `🎯 ${f.name}`, f.target, 'Savings goal', '#E0A43B', s.owe > 0 ? `${money(s.owe, f.cur)} left of your share` : 'Your share is fully paid'));
       return out;
     }));
   }
@@ -869,7 +977,7 @@ export function initFinance(api) {
     const f = fundById(o.fd); if (!f) return '';
     const s = sum(f), goal = o.t.id.endsWith('-goal');
     return `<article class="dcard cls"><h3>${esc(o.t.name)}</h3><p>${goal ? `Goal date · ${s.pct}% of ${money(f.quota, f.cur)} saved` : `Payment day · ${money(s.per, f.cur)} is your share this time`}</p>`
-      + `<p class="ev-note">${goal ? esc(o.t.notes) : `${s.pct}% of the goal saved`} · from Finance</p><button class="btn sm" data-finopen="${esc(f.id)}">Open fund</button></article>`;
+      + `<p class="ev-note">${goal ? esc(o.t.notes) : `${s.pct}% of the goal saved`} · from Finance</p><button class="btn sm" data-finopen="${esc(f.id)}">Open savings goal</button></article>`;
   }
   const RKEY = 'doo.finrem';
   function remind() {
@@ -898,45 +1006,44 @@ export function initFinance(api) {
   }
   function widget() {
     const el = $('#finW'); if (!el) return;
-    const cur = myCur(), t = totals(moneyAll().filter(x => (x.date || '').slice(0, 7) === ymd(T.today).slice(0, 7)));
+    const t = spend(), cur = t.cur, used = t.out + t.due;
     const fs = funds().slice(0, 4);
     const rows = fs.map(f => { const s = sum(f); return `<button type="button" class="plain fin-wr" data-wfund="${esc(f.id)}">${ring(s.pct, 34, `${s.pct}% saved`)}<span><b>${esc(f.name)}</b><small>${esc(status(f, s))}</small></span></button>`; }).join('');
-    const p = t.inn > 0 ? Math.min(100, t.out / t.inn * 100) : t.out > 0 ? 100 : 0;
-    el.innerHTML = (social.on ? rows || '<p class="hint left">No funds yet. Start one in Finance.</p>' : '')
-      + `<button type="button" class="plain fin-wb" data-wbud><span><b>${t.left < 0 ? 'Overspent' : 'Left this month'}</b><b>${money(t.left, cur)}</b></span>`
-      + `<span class="fin-bar${t.left < 0 ? ' over' : p >= 80 ? ' warn' : ''}" aria-hidden="true"><i style="width:${p.toFixed(1)}%"></i></span><small>${t.inn || t.out ? `${money(t.out, cur)} spent of ${money(t.inn, cur)} in` : 'Nothing logged this month yet'}</small></button>`;
+    const p = t.inn > 0 ? Math.min(100, used / t.inn * 100) : used > 0 ? 100 : 0;
+    el.innerHTML = (social.on ? rows || '<p class="hint left">No savings goals yet. Start one in Finance.</p>' : '')
+      + `<button type="button" class="plain fin-wb" data-wbud><span><b>Free to spend</b><b>${money(t.free, cur)}</b></span>`
+      + `<span class="fin-bar${t.free < 0 ? ' over' : p >= 80 ? ' warn' : ''}" aria-hidden="true"><i style="width:${p.toFixed(1)}%"></i></span><small>${t.inn || used ? `${money(t.inn, cur)} in · ${money(t.out, cur)} spent · ${money(t.due, cur)} due` : 'Nothing logged this month yet'}</small></button>`;
   }
   $('#finW')?.addEventListener('click', e => {
     const b = e.target.closest('[data-wfund],[data-wbud]'); if (!b) return;
     api.sb?.close?.();
-    if (b.dataset.wfund) { tab = 'funds'; open = b.dataset.wfund; } else { tab = 'budget'; bm = 0; }
-    api.setSec('finance');
+    api.setSec('finance'); if (b.dataset.wfund) openFrom(b.dataset.wfund); else go('free');
   });
 
   return {
     render, dues, dcard, remind, widget,
-    glance: () => funds().map(f => { const x = sum(f); return { id: f.id, name: f.name, pct: x.pct, sub: status(f, x), ring: ring(x.pct, 34, `${x.pct}% saved`) }; }), // the home page's Funds widget
+    glance: () => funds().map(f => { const x = sum(f); return { id: f.id, name: f.name, pct: x.pct, sub: status(f, x), ring: ring(x.pct, 34, `${x.pct}% saved`) }; }), // the home page's Savings goals widget
     badge: () => invites().length + binvites().length,
     // funds and bills you and this friend are both in (Friend card)
     together: fid => [
-      ...funds().filter(f => (f.members || []).includes(fid)).map(f => ({ ic: '🐷', t: f.name, sub: `Fund · ${money(f.quota, f.cur)} goal`, go: () => { api.setSec('finance'); tab = 'funds'; open = f.id; render(); } })),
-      ...billsAll().filter(b => (b.members || []).includes(fid)).map(b => ({ ic: (BK[b.kind] || BK.bill)[0], t: b.name, sub: `${(BK[b.kind] || BK.bill)[1]} · ${money(b.amt, b.cur)} ${String(b.cycle || '').toLowerCase()}`, go: () => { api.setSec('finance'); tab = 'bills'; bopen = b.id; render(); } })),
+      ...funds().filter(f => (f.members || []).includes(fid)).map(f => ({ ic: '🐷', t: f.name, sub: `Savings goal · ${money(f.quota, f.cur)}`, go: () => { api.setSec('finance'); openFrom(f.id); } })),
+      ...billsAll().filter(b => (b.members || []).includes(fid)).map(b => ({ ic: (BK[b.kind] || BK.bill)[0], t: b.name, sub: `${(BK[b.kind] || BK.bill)[1]} · ${money(b.amt, b.cur)} ${String(b.cycle || '').toLowerCase()}`, go: () => { api.setSec('finance'); openFrom('b:' + b.id); } })),
     ],
     // my budget entries, for pages that log into it (Plans: a plan's cost)
     money: { all: moneyAll, put: putMoney, del: delMoney, cur: myCur },
     localBills: { all: localBills, save: saveLocal }, // device-only bills, for backups
-    reset() { open = null; bopen = null; },
+    reset() { tab = ''; open = bopen = from = null; homeY = 0; bm = 0; allEnt = false; home.left(); },
     addEntry() { bm = 0; openEnt(null, 'out'); }, // the + menu
     // a fund id, or 'b:' + a bill id
     // Search: funds and bills by name (and a bill's kind, "subscription")
     find(w, all) {
       const out = [];
-      for (const f of funds()) if (all(w, f.name, 'fund')) out.push({ key: 'fn:' + f.id, ic: '🐷', t: f.name, sub: `Fund · ${money(f.quota, f.cur)}${f.target ? ' by ' + fmt(parse(f.target), SHORT) : ''}`,
-        go: () => { api.setSec('finance'); tab = 'funds'; open = f.id; render(); } });
+      for (const f of funds()) if (all(w, f.name, 'fund savings goal')) out.push({ key: 'fn:' + f.id, ic: '🐷', t: f.name, sub: `Savings goal · ${money(f.quota, f.cur)}${f.target ? ' by ' + fmt(parse(f.target), SHORT) : ''}`,
+        go: () => { api.setSec('finance'); openFrom(f.id); } });
       for (const b of billsAll()) { const k = BK[b.kind] || BK.bill; if (all(w, b.name, k[1], 'bill')) out.push({ key: 'bl:' + b.id, ic: k[0], t: b.name, sub: `${k[1]} · ${money(b.amt, b.cur)} ${String(b.cycle || '').toLowerCase()}`.trim(),
-        go: () => { api.setSec('finance'); tab = 'bills'; bopen = b.id; render(); } }); }
+        go: () => { api.setSec('finance'); openFrom('b:' + b.id); } }); }
       return out;
     },
-    openId(id) { if (String(id || '').startsWith('b:')) { tab = 'bills'; bopen = id.slice(2) || null; } else { tab = 'funds'; open = id || null; } render(); },
+    openId(id) { const x = String(id || ''); if (x && x !== 'b:') openFrom(x); else go(x ? 'bills' : 'funds'); },
   };
 }
