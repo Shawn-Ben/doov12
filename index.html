@@ -633,20 +633,39 @@
     <div class="dlg-top"><h2 id="tpTripT">New trip</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
     <label class="lbl" for="tpTName">Trip name</label>
     <input class="f" id="tpTName" maxlength="60" placeholder="e.g. Baguio with the barkada">
-    <label class="lbl" for="tpTDest">Destination</label>
-    <input class="f" id="tpTDest" maxlength="80" placeholder="e.g. Baguio City, Benguet">
     <div class="fin-2">
       <div><label class="lbl" for="tpTStart">First day</label><input class="f" id="tpTStart" type="date"></div>
       <div><label class="lbl" for="tpTEnd">Last day</label><input class="f" id="tpTEnd" type="date"></div>
     </div>
+    <p class="fin-prev" id="tpTPrev" aria-live="polite"></p>
+    <button type="button" class="more-t" id="tpTMoreT" aria-expanded="false" aria-controls="tpTMore"><span>More details</span><small>destination, arrival</small><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+    <div class="more-b" id="tpTMore" hidden>
+    <label class="lbl" for="tpTDest">Destination</label>
+    <input class="f" id="tpTDest" maxlength="80" placeholder="e.g. Baguio City, Benguet">
     <label class="lbl" for="tpTArr">Arrival <small>(optional)</small></label>
     <input class="f" id="tpTArr" maxlength="120" placeholder="e.g. Victory Liner, arrives 6:00 AM">
-    <p class="fin-prev" id="tpTPrev" aria-live="polite"></p>
+    </div>
     <p class="err" role="alert" id="tpTErr"></p>
     <div class="dlg-actions"><button class="btn" type="submit" id="tpTOk">Create trip</button></div>
   </form>
 </dialog>
 
+<dialog class="dlg small2" id="pwDlg" aria-labelledby="pwT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="pwT">Add widget</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <ul class="lw-list" id="pwList"></ul>
+    <p class="hint" id="pwNone" hidden>Every widget is already on your trips.</p>
+    <button type="button" class="plain lv-x" id="pwReset">Reset to how it started</button>
+  </div>
+</dialog>
+<dialog class="dlg small2" id="pwEd" aria-labelledby="pwEdT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="pwEdT">Widget</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="hint left" id="pwEdD"></p>
+    <div class="hw-edb" id="pwEdB"></div>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="pwRm">Remove</button><button type="button" class="btn" data-close>Done</button></div>
+  </div>
+</dialog>
 <dialog class="dlg small2" id="tpToDlg" aria-labelledby="tpToT">
   <div class="dlg-body">
     <div class="dlg-top"><h2 id="tpToT">Add to Plans</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
@@ -669,6 +688,8 @@
       <div><label class="lbl" for="tpPTime">Start</label><input class="f" id="tpPTime" type="text" placeholder="Any time"></div>
       <div><label class="lbl" for="tpPEnd">End</label><input class="f" id="tpPEnd" type="text" placeholder="End (optional)" disabled></div>
     </div>
+    <button type="button" class="more-t" id="tpPMoreT" aria-expanded="false" aria-controls="tpPMore"><span>More details</span><small>place, cost, link, notes</small><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+    <div class="more-b" id="tpPMore" hidden>
     <label class="lbl" for="tpPPlace" id="tpPPlaceL">Place</label>
     <input class="f" id="tpPPlace" maxlength="120" placeholder="e.g. Burnham Park">
     <div id="tpPToW" hidden><label class="lbl" for="tpPTo">To</label><input class="f" id="tpPTo" maxlength="120" placeholder="e.g. Baguio Victory Liner terminal"></div>
@@ -681,6 +702,7 @@
     <button type="button" class="w-row tog" role="switch" id="tpBookSw" aria-checked="false"><span class="w-t"><b>Booked</b><small>Tickets bought or a reservation made</small></span><i aria-hidden="true"></i></button>
     <label class="lbl" for="tpPNote">Notes <small>(optional)</small></label>
     <textarea class="f" id="tpPNote" maxlength="500" rows="2" placeholder="e.g. Bring a jacket, booking code ABC123"></textarea>
+    </div>
     <p class="err" role="alert" id="tpPErr"></p>
     <div class="dlg-actions"><button class="btn danger" type="button" id="tpPDel" hidden>Delete</button><button class="btn" type="submit" id="tpPOk">Add plan</button></div>
   </form>

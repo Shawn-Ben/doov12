@@ -2,10 +2,13 @@
 // drawn on the same time grid as Tasks, where you drag a plan to another time or day and stretch its top or bottom edge.
 // Personal trips work without sync (this device); with sync a trip can be shared with friends, and everyone in it edits.
 //   trips/{id}, trips/{id}/plans/{pid} (see social.js) · this device: doo.trips.<uid>, doo.tplans.<uid>
-//   settings in prefs.trp { hide: [tripId] } (trips hidden from the calendar)
+//   settings in prefs.trp { hide: [tripId] (trips hidden from the calendar), go: [tripId] (trips whose checklist is put away) }
+// A trip opens on its widgets (triphome.js); each one opens a full page here. During the trip it opens on today instead.
 import { social } from './social.js';
 import { store } from './store.js';
-import { $, esc, newId, ymd, parse, fmt, addD, diff, T, avS, ask, DOW, SHORT, fmtTime, timeSpan, durFrom, endTime, safeUrl, hostOf } from './util.js';
+import { initTripHome } from './triphome.js';
+import { parsePlan, guessKind } from './quick.js';
+import { $, $$, esc, newId, ymd, parse, fmt, addD, diff, T, avS, ask, DOW, SHORT, fmtTime, timeSpan, durFrom, endTime, safeUrl, hostOf } from './util.js';
 
 // kind: [emoji, name, color (white text reads on it), Finance category]
 export const KINDS = {
@@ -32,7 +35,9 @@ export function initTrips(api) {
   const view = $('#plans'), top = $('#tpHead'), main = $('#tpMain'), gwrap = $('#ptgWrap'), pg = $('#ptg'), list = $('#tpList'), low = $('#tpLow');
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-  let sel = load('doo.trp.sel', ''), mode = load('doo.trp.view', 'grid') === 'list' ? 'list' : 'grid';
+  let sel = load('doo.trp.sel', ''), mode = load('doo.trp.days', 'list') === 'grid' ? 'grid' : 'list';
+  let tab = '', fresh = true; // the page that's open ('' = the widgets); fresh: just arrived, so the trip picks its first page
+  let dsel = '', all = false, homeY = 0, qText = '', topWas = ''; // the day picked, or every day; how far the widgets were scrolled; what's typed in quick add
 
   // ---------- Data ----------
   const TK = () => 'doo.trips.' + (store.uid || 'local'), PK = () => 'doo.tplans.' + (store.uid || 'local');
@@ -66,7 +71,8 @@ export function initTrips(api) {
     const l = sorted(); if (!l.length) return null;
     return l.find(t => t.id === sel) || l.find(t => t.end >= today()) || l[l.length - 1];
   }
-  const pick = id => { sel = id; keep('doo.trp.sel', id); gwrap.dataset.scrolled = ''; };
+  const enter = () => { fresh = true; tab = ''; dsel = qText = ''; all = false; homeY = 0; gwrap.dataset.scrolled = ''; home.left(); };
+  const pick = id => { sel = id; keep('doo.trp.sel', id); enter(); };
 
   // Finance: a plan's cost can be logged as an expense in my own budget (only in my currency)
   const fin = () => api.fin?.money;
@@ -134,77 +140,146 @@ export function initTrips(api) {
   const span = t => { const a = parse(t.start), z = parse(t.end), n = daysOf(t).length;
     return `${fmt(a, { weekday: 'short', ...SHORT })}${n > 1 ? ' – ' + fmt(z, { weekday: 'short', ...SHORT }) : ''}${z.getFullYear() !== T.today.getFullYear() ? ', ' + z.getFullYear() : ''} · ${n} day${n === 1 ? '' : 's'}`; };
 
+  const PAGES = { days: 'Days', pack: 'Packing', cost: 'Costs', notes: 'Bookings and notes', who: "Who's going", set: 'Trip details' };
+  const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const over = t => t.end < today();
+  const dayOf = t => (dsel && inTrip(t, dsel) ? dsel : inTrip(t, today()) ? today() : t.start); // the day shown in the tabs
+  const mapA = p => (p.place || p.to ? `<a class="btn sm tp-map" aria-label="Open ${esc(p.place || p.to)} in Google Maps" href="${esc(mapsUrl(p.place || p.to, p.place && p.to ? p.to : ''))}" target="_blank" rel="noopener">📍 ${p.place && p.to ? 'Route' : 'Maps'}</a>` : '');
+  const dayTxt = (t, k) => `Day ${dayNo(t, k)} · ${fmt(parse(k), { weekday: 'short', ...SHORT })}`;
+
   function headHtml() {
     const l = sorted(), t = current(), up = l.filter(x => x.end >= today()), past = l.filter(x => x.end < today());
     const chip = x => `<button type="button" class="chip tp-chip${x.end < today() ? ' past' : ''}" data-tsel="${esc(x.id)}" aria-pressed="${x.id === t?.id}"><span>🧳 ${esc(x.name)}</span><small>${fmt(parse(x.start), SHORT)}</small></button>`;
     const inv = invites().map(x => `<div class="fin-inv">${avS(who(x.owner), 'mini')}<span class="fin-inv-t"><span><b>${esc(fname(x.owner))}</b> invited you to <b>${esc(x.name)}</b></span><small>${esc(span(x))}${x.dest ? ' · ' + esc(x.dest) : ''} · ${(x.members || []).length} going</small></span>`
       + `<span class="fin-inv-b"><button type="button" class="btn sm" data-tjoin="${esc(x.id)}">Join</button><button type="button" class="btn sm" data-tdecl="${esc(x.id)}">Decline</button></span></div>`).join('');
-    return `<div class="fin-head"><h2>Plans</h2></div>${inv}`
-      + (l.length ? `<div class="tp-trips" role="group" aria-label="Your trips">${up.map(chip).join('')}${past.length ? `<span class="tp-past-l">Past</span>${past.slice().reverse().map(chip).join('')}` : ''}`
-        + '<button type="button" class="chip tp-chip tp-new" data-tnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New trip</button></div>' : '');
+    return `<div class="fin-head"><h2>Plans</h2>${t ? `<button type="button" class="btn sm tp-newb" data-tnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New trip</button><button type="button" class="btn sm" id="pwEdit" aria-pressed="${home.editing}">${home.editing ? 'Done' : 'Edit'}</button>` : ''}</div>${inv}`
+      + (l.length > 1 ? `<div class="tp-trips" role="group" aria-label="Your trips">${up.map(chip).join('')}${past.length ? `<span class="tp-past-l">Past</span>${past.slice().reverse().map(chip).join('')}` : ''}</div>` : '');
+  }
+  const pageHead = t => `<div class="fw-top"><button type="button" class="btn sm" data-thome><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg> <span>${esc(t.name)}</span></button></div>
+    <div class="fin-head"><h2>${PAGES[tab]}</h2>${tab === 'days' ? `<button type="button" class="btn sm" data-tview="${mode === 'grid' ? 'list' : 'grid'}">${mode === 'grid' ? '📋 List' : '🗓 Time grid'}</button>` : tab === 'who' && t.owner === me() && !local() ? '<button type="button" class="btn sm" data-tinv>Invite</button>' : ''}</div>`;
+
+  const emptyHtml = () => `<div class="fin-card fin-empty"><p class="fin-big" aria-hidden="true">🧳</p><h3>Where to next?</h3><p>Name a trip and pick its days. Then type your plans, like “lunch 12pm Good Taste”, and each one lands on its day.</p>`
+    + '<div class="fin-acts"><button type="button" class="btn" data-tnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New trip</button></div></div>';
+
+  const titleHtml = t => `<section class="fin-card tp-tt"><div><h3>${esc(t.name)}</h3><p>${esc(span(t))}${t.dest ? ' · ' + esc(t.dest) : ''}</p><span class="fin-pill">${esc(when(t))}</span></div><button type="button" class="ic" data-tpage="set" aria-label="Trip details" title="Trip details"><svg aria-hidden="true"><use href="#i-gear"/></svg></button></section>`;
+
+  // Get started: goes away when everything is ticked, or with ×
+  function goHtml(t, ps) {
+    if (over(t) || (setn().go || []).includes(t.id)) return '';
+    const L = [['Add your first plan', 'Type it in the box above', ps.length > 0, 'data-tpq'], ['Start a packing list', 'Tap the usual things to add them', packOf(t).length > 0, 'data-tpage="pack"'],
+      ...(t.owner === me() && !local() ? [['Invite friends', 'They can add plans too', (t.members || []).length > 1 || (t.invited || []).length > 0, 'data-tinv']] : [])];
+    const n = L.filter(x => x[2]).length; if (n === L.length) return '';
+    return `<section class="fin-card tp-go" aria-label="Get started"><h4>Get started<small>${n} of ${L.length} done</small><button type="button" class="ic x" data-tgohide aria-label="Hide this list" title="Hide">&times;</button></h4>`
+      + L.map(([a, b, ok, act]) => `<button type="button" class="plain tp-gs${ok ? ' ok' : ''}" ${act}${ok ? ' disabled' : ''}><i aria-hidden="true">${ok ? '✓' : ''}</i><span><b>${a}</b>${ok ? '' : `<small>${b}</small>`}</span>${ok ? '' : '<svg class="arw" aria-hidden="true"><use href="#i-arw"/></svg>'}</button>`).join('') + '</section>';
   }
 
-  const HOW = [['🧳', 'Start a trip', 'Name it, pick the destination and the days. Each day gets its own time grid.'],
-    ['🗓', 'Plan each day', 'Add plans with a time, the activity and the place. Drag them around, or stretch them to change the time.'],
-    ['👥', 'Bring your barkada', 'Share the trip with friends. Everyone in it can add and move plans.']];
-  function emptyHtml() {
-    return `<div class="fin-card fin-empty"><p class="fin-big" aria-hidden="true">🧳</p><h3>No trips yet</h3><p>Plan a trip day by day: what you'll do, when, and where. Like a travel itinerary that's easy to change.</p>`
-      + '<div class="fin-acts"><button type="button" class="btn" data-tnew><svg aria-hidden="true"><use href="#i-plus"/></svg>New trip</button></div></div>'
-      + `<ol class="fin-how">${HOW.map(([i, t, d]) => `<li class="fin-card"><span aria-hidden="true">${i}</span><b>${t}</b><small>${d}</small></li>`).join('')}</ol>`;
+  // ---------- Quick add: "lunch 12pm Good Taste" ----------
+  const qDay = t => (tab === 'days' && all ? (inTrip(t, today()) ? today() : t.start) : dayOf(t)); // where a plan without a day goes
+  function qPrev(t) {
+    const q = parsePlan(qText, t.start, t.end, T.today), day = q.day || qDay(t);
+    if (!q.name) return `Goes on ${fmt(parse(day), { weekday: 'short', ...SHORT })}${t.end > t.start ? '. Also try “day 2”' : '. Also try “7pm”'} or ${money(350, t.cur)}.`;
+    return [`${kindOf(q)[0]} ${q.name}`, dayTxt(t, day), q.time && timeSpan(q), q.place && '📍 ' + (q.to ? `${q.place} → ${q.to}` : q.place), q.cost && money(q.cost, t.cur)].filter(Boolean).join(' · ');
   }
-
-  // The trip "sheet": title on the left, Destination / Dates / Arrival lines on the right (like a paper itinerary)
-  function sheetHtml(t, ps) {
-    const cost = r2(ps.reduce((a, p) => a + (+p.cost || 0), 0)), booked = ps.filter(p => p.booked).length, grp = (t.members || []).length > 1;
-    const row = (k, v, ph) => `<div class="tp-ln"><dt>${k}</dt><dd>${v ? esc(v) : `<span class="tp-ph">${ph}</span>`}</dd></div>`;
-    return `<section class="fin-card tp-sheet" aria-label="Trip details"><div class="tp-ttl"><h3>${esc(t.name)}</h3><span class="fin-pill">${esc(when(t))}</span>${grp ? `<span class="fin-pill">👥 ${(t.members || []).length} going</span>` : ''}</div>`
-      + `<dl class="tp-lines">${row('Destination', t.dest, 'Add it in Edit trip')}${row('Dates', span(t))}${row('Arrival', t.arrive, 'Flight, bus or time you arrive')}</dl>`
-      + `<dl class="fin-stats tp-stats"><div><dt>Plans</dt><dd class="fin-v">${ps.length}</dd></div><div><dt>Booked</dt><dd class="fin-v">${booked}</dd></div><div><dt>Costs</dt><dd class="fin-v">${money(cost, t.cur)}</dd></div></dl></section>`;
+  const quickHtml = t => `<form class="fin-card tp-q" data-qform autocomplete="off"><div><input class="f" id="tpQ" maxlength="200" placeholder="lunch 12pm Good Taste" aria-label="Add a plan" aria-describedby="tpQP" enterkeyhint="done" value="${esc(qText)}"><button class="btn" type="submit">Add</button></div><p class="tp-qp" id="tpQP" aria-live="polite">${esc(qPrev(t))}</p></form>`;
+  async function quickAdd(t) {
+    const text = qText, q = parsePlan(text, t.start, t.end, T.today), el = $('#tpQ');
+    if (!q.name) { $('#tpQP').textContent = 'Type what the plan is, like “lunch 12pm Good Taste”.'; return el.focus(); }
+    const day = q.day || qDay(t), p = { id: newId().replace(/-/g, '').slice(0, 20), name: q.name, kind: q.kind || 'act', day, time: q.time, dur: q.time ? q.dur : 0, place: q.place, to: q.to, url: '', cost: r2(q.cost), booked: false, note: '', by: me(), at: Date.now(), updated: Date.now() };
+    qText = ''; el.value = ''; dsel = day;
+    try {
+      await ops.put(t.id, p); render();
+      toast(`${p.name} added to Day ${dayNo(t, day)}${p.time ? ' · ' + fmtTime(p.time) : ''}`, { label: 'Add details', fn: () => { const x = tripById(t.id), y = x && plansOf(x.id).find(z => z.id === p.id); if (y) openPlan(x, y, null, true); } });
+    } catch (err) { console.warn('[Bukas] plan', err); qText = text; render(); oops(); }
   }
+  view.addEventListener('input', e => { if (e.target.id !== 'tpQ') return; qText = e.target.value; const t = current(); if (t) $('#tpQP').textContent = qPrev(t); });
 
-  function toolsHtml(t) {
-    return `<section class="fin-card tp-bar"><div class="tp-tools"><div class="seg tp-seg" role="group" aria-label="Show plans as"><button type="button" data-tview="grid" aria-pressed="${mode === 'grid'}">🗓 Time grid</button><button type="button" data-tview="list" aria-pressed="${mode === 'list'}">📋 List</button></div>`
-      + `<button type="button" class="btn" data-padd><svg aria-hidden="true"><use href="#i-plus"/></svg>Add plan</button></div>`
-      + `<p class="hint tp-tip">${mode === 'grid' ? 'Tip: drag a plan to another time or day, or drag its top or bottom edge to change the time. Tap an empty spot to add a plan there. On a phone, press and hold a plan first.' : 'Tap a plan to change it. Switch to Time grid to drag plans around.'}</p></section>`;
+  // ---------- Days ----------
+  // withAll: a first tab that shows every day
+  function tabsHtml(t, ps, withAll) {
+    const on = dayOf(t); if (t.end === t.start) return '';
+    return `<div class="tp-tabs" role="group" aria-label="Pick a day">${withAll ? `<button type="button" class="chip" data-tday="all" aria-pressed="${all}"><b>All</b><small>${many(ps.length, 'plan')}</small></button>` : ''}`
+      + daysOf(t).map((d, i) => { const k = ymd(d), n = ps.filter(p => p.day === k).length; return `<button type="button" class="chip${k === today() ? ' now' : ''}" data-tday="${k}" aria-pressed="${!(withAll && all) && k === on}" aria-label="Day ${i + 1}, ${fmt(d, { weekday: 'long', ...SHORT })}, ${many(n, 'plan')}"><b>Day ${i + 1}</b><small>${k === today() ? 'Today' : fmt(d, { weekday: 'short', day: 'numeric' })}${n ? ` · ${n}` : ''}</small></button>`; }).join('') + '</div>';
   }
-
-  // List view: one block per day, a "DAY n" band down the side and Time / Activity / Place columns
-  function listHtml(t, ps) {
-    return daysOf(t).map((d, i) => {
-      const k = ymd(d), day = ps.filter(p => p.day === k).sort(byTime), cost = r2(day.reduce((a, p) => a + (+p.cost || 0), 0));
+  const nowM = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); }, minsOf = p => +p.time.slice(0, 2) * 60 + +p.time.slice(3);
+  const gone = p => p.day < today() || (p.day === today() && !!p.time && minsOf(p) + (+p.dur || 30) <= nowM());
+  // What's on right now, and what's after it
+  function nowNext(t) {
+    const now = plansOf(t.id).filter(p => p.day === today() && inTrip(t, p.day) && p.time && minsOf(p) <= nowM() && !gone(p)).sort(byTime).pop() || null;
+    const l = ahead(t, 99), next = l.find(p => p.day === l[0].day && p.time) || l[0] || null;
+    return { now, next };
+  }
+  function inWhen(t, p) {
+    if (p.day !== today()) return `${dayNo(t, p.day) ? `Day ${dayNo(t, p.day)}` : ''} · ${p.time ? fmtTime(p.time) : 'any time'}`;
+    if (!p.time) return 'Today, any time';
+    const m = minsOf(p) - nowM(); return m <= 0 ? 'now' : `in ${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`} · ${fmtTime(p.time)}`;
+  }
+  const until = p => (+p.dur > 0 ? `until ${fmtTime(endTime(p.time, p.dur))}` : `started ${fmtTime(p.time)}`);
+  // During the trip: today's page starts with what's on and what's next
+  function todayHtml(t) {
+    const { now, next } = nowNext(t), nx = next?.day === today() ? next : null;
+    const big = (p, k, w) => `<div class="tw-next"><button type="button" class="plain td-next" data-pedit="${esc(p.id)}"><small>${k}</small><b>${kindOf(p)[0]} ${esc(p.name)}</b><span>${w}${p.place ? ' · ' + esc(p.place) : ''}</span></button>${mapA(p)}</div>`;
+    return `<section class="fin-card td tp-now" aria-label="Today"><h4>Today<small>Day ${dayNo(t, today())} of ${daysOf(t).length}</small></h4>${now ? big(now, 'Happening now', until(now)) : ''}${nx ? big(nx, 'Next up', inWhen(t, nx)) : `<p class="tp-rest">${now ? 'Nothing else planned today.' : plansOf(t.id).some(p => p.day === today()) ? 'That\'s everything for today 🎉' : 'Nothing planned today. Enjoy the free day!'}${next ? ` Next: ${esc(next.name)}, ${inWhen(t, next)}.` : ''}</p>`}</section>`;
+  }
+  // One block per day; on its own, a day doesn't need the "DAY n" band down the side
+  function listHtml(t, ps, ds) {
+    const solo = ds.length === 1;
+    return ds.map(d => {
+      const k = ymd(d), i = dayNo(t, k), day = ps.filter(p => p.day === k).sort(byTime), cost = r2(day.reduce((a, p) => a + (+p.cost || 0), 0));
       const rows = day.map(p => {
         const kd = kindOf(p), place = [p.place, p.to].filter(Boolean).join(' → '), url = safeUrl(p.url || '');
-        return `<li><button type="button" class="plain tp-row" data-pedit="${esc(p.id)}" style="--evc:${kd[2]}"><span class="tp-time">${p.time ? esc(timeSpan({ time: p.time, dur: p.dur })) : 'Any time'}</span>`
-          + `<span class="tp-act"><b><span aria-hidden="true">${kd[0]}</span> ${esc(p.name)}</b><small>${esc(kd[1])}${p.booked ? ' · ✓ Booked' : ''}${+p.cost > 0 ? ' · ' + esc(money(+p.cost, t.cur)) : ''}${p.note ? ' · ' + esc(p.note) : ''}</small></span>`
-          + `<span class="tp-place">${place ? esc(place) : '<span class="tp-ph">—</span>'}</span></button>`
+        return `<li${k === today() && gone(p) ? ' class="past"' : ''}><button type="button" class="plain tp-row" data-pedit="${esc(p.id)}" style="--evc:${kd[2]}"><span class="tp-time">${p.time ? esc(timeSpan({ time: p.time, dur: p.dur })) : 'Any time'}</span>`
+          + `<span class="tp-act"><b><span aria-hidden="true">${kd[0]}</span> ${esc(p.name)}</b><small>${[p.booked ? '✓ Booked' : '', +p.cost > 0 ? esc(money(+p.cost, t.cur)) : '', p.note ? esc(p.note) : ''].filter(Boolean).join(' · ')}</small></span>`
+          + `<span class="tp-place">${place ? esc(place) : ''}</span></button>`
           + `<span class="tp-links">${place ? `<a class="ic tp-a" href="${esc(mapsUrl(p.place || p.to, p.place && p.to ? p.to : ''))}" target="_blank" rel="noopener" aria-label="Open ${esc(place)} in Google Maps" title="Google Maps">📍</a>` : ''}${url ? `<a class="ic tp-a" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Open the link (${esc(hostOf(url))})" title="${esc(hostOf(url))}"><svg aria-hidden="true"><use href="#i-link"/></svg></a>` : ''}</span></li>`;
       }).join('');
-      return `<section class="tp-day${k === today() ? ' now' : ''}" aria-label="Day ${i + 1}"><div class="tp-band" aria-hidden="true"><b>Day ${i + 1}</b></div><div class="tp-dbody">`
-        + `<h4>${fmt(d, { weekday: 'long', ...SHORT })}${k === today() ? ' · Today' : ''}<small>${day.length} plan${day.length === 1 ? '' : 's'}${cost ? ' · ' + money(cost, t.cur) : ''}</small></h4>`
-        + `<div class="tp-cols" aria-hidden="true"><span>Time</span><span>Activity</span><span>Place</span></div>`
-        + (rows ? `<ul class="tp-rows">${rows}</ul>` : '<p class="fin-none">Nothing planned yet.</p>')
-        + `<button type="button" class="plain tp-dadd" data-padd="${k}"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add a plan to day ${i + 1}</button></div></section>`;
+      return `<section class="tp-day${k === today() ? ' now' : ''}${solo ? ' solo' : ''}" aria-label="Day ${i}">${solo ? '' : `<div class="tp-band" aria-hidden="true"><b>Day ${i}</b></div>`}<div class="tp-dbody">`
+        + `<h4>${fmt(d, { weekday: 'long', ...SHORT })}${k === today() ? ' · Today' : ''}<small>${many(day.length, 'plan')}${cost ? ' · ' + money(cost, t.cur) : ''}</small></h4>`
+        + (rows ? `<ul class="tp-rows">${rows}</ul>` : `<p class="fin-none">Nothing planned yet.${solo ? ' Type your first one in the box above.' : ''}</p>`)
+        + `<button type="button" class="plain tp-dadd" data-padd="${k}"><svg aria-hidden="true"><use href="#i-plus"/></svg>${solo ? 'Add with more details' : `Add a plan to day ${i}`}</button></div></section>`;
     }).join('');
   }
 
-  function lowHtml(t) {
-    const pack = Array.isArray(t.pack) ? t.pack : [], left = pack.filter(x => !x.done).length;
-    const sug = PACK.filter(s => !pack.some(x => x.t === s)).slice(0, 8);
-    const packH = `<section class="fin-card tp-pack"><h4>🎒 Packing list${pack.length ? `<small>${pack.length - left} of ${pack.length} packed</small>` : ''}</h4>`
-      + (pack.length ? `<ul class="tp-checks">${pack.map(x => `<li><button type="button" class="plain tp-ck" role="checkbox" aria-checked="${!!x.done}" data-pk="${esc(x.id)}"><i aria-hidden="true">${x.done ? '✓' : ''}</i><span>${esc(x.t)}</span></button><button type="button" class="ic x" data-pkx="${esc(x.id)}" aria-label="Remove ${esc(x.t)}">&times;</button></li>`).join('')}</ul>` : '<p class="fin-none">Nothing on the list yet. Tap a suggestion or type your own.</p>')
+  // ---------- The other full pages ----------
+  function packHtml(t) {
+    const pack = packOf(t), left = pack.filter(x => !x.done).length, sug = PACK.filter(s => !pack.some(x => x.t === s)).slice(0, 8);
+    return `<section class="fin-card tp-pack"><h4>🎒 Packing list${pack.length ? `<small>${left ? `${pack.length - left} of ${pack.length} packed` : 'All packed 🎉'}</small>` : ''}</h4>`
       + `<form class="tp-pkf" data-pkform autocomplete="off"><input class="f" id="tpPkIn" maxlength="60" placeholder="Add something to pack" aria-label="Add something to pack"><button class="btn sm" type="submit">Add</button></form>`
-      + (sug.length ? `<div class="chips sm tp-sug">${sug.map(s => `<button type="button" class="chip" data-pks="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>` : '') + '</section>';
-    const notesH = `<section class="fin-card tp-notes"><h4>📝 Bookings &amp; notes<small id="tpNotesSt" aria-live="polite"></small></h4>`
-      + `<textarea class="f" id="tpNotes" maxlength="2000" rows="6" placeholder="Hotel address, booking codes, emergency contacts, what to bring…" aria-label="Bookings and notes">${esc(t.notes || '')}</textarea></section>`;
-    const own = t.owner === me(), mem = t.members || [me()], grp = mem.length > 1, inv = (t.invited || []).length;
-    const memRows = mem.slice().sort((x, y) => (y === t.owner) - (x === t.owner) || nm(x).localeCompare(nm(y))).map(m => `<li>${avS(who(m), 'mini')}<span><b>${esc(nm(m))}</b><small>${m === t.owner ? 'Made the trip' : 'Can add and change plans'}</small></span>${m === t.owner ? '<span class="fin-role r-owner">Owner</span>' : ''}`
-      + (own && m !== me() ? `<button type="button" class="ic x" data-tkick="${esc(m)}" aria-label="Remove ${esc(nm(m))} from the trip" title="Remove from trip">&times;</button>` : '') + '</li>').join('');
-    const memH = `<section class="fin-card"><h4>${grp ? `👥 Going · ${mem.length}` : '🙋 Just you'}${inv && own ? `<small>${inv} invited</small>` : ''}</h4><ul class="fin-rows">${memRows}</ul>`
-      + (local() ? '<p class="fin-none">Turn on sync to plan this trip with friends.</p>' : own ? `<button type="button" class="btn sm wide" data-tinv>Invite friends or circles</button>` : '') + '</section>';
-    const cal = !hiddenCal().has(t.id);
-    const setH = `<section class="fin-card fin-bset"><button type="button" class="w-row tog" role="switch" data-tcal aria-checked="${cal}"><span class="w-t"><b>Show on calendar</b><small>The trip and its plans show on your Calendar and on the Tasks time grid</small></span><i aria-hidden="true"></i></button>`
-      + `<div class="fin-acts"><button type="button" class="btn sm" data-tedit><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit trip</button><button type="button" class="btn sm danger" data-tleave>${own ? 'Delete trip' : 'Leave trip'}</button></div></section>`;
-    return `<div class="fin-lower">${packH}${notesH}</div><div class="fin-lower">${memH}${setH}</div>`;
+      + (sug.length ? `<div class="chips sm tp-sug">${sug.map(s => `<button type="button" class="chip" data-pks="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>` : '')
+      + (pack.length ? `<ul class="tp-checks">${pack.map(x => `<li><button type="button" class="plain tp-ck" role="checkbox" aria-checked="${!!x.done}" data-pk="${esc(x.id)}"><i aria-hidden="true">${x.done ? '✓' : ''}</i><span>${esc(x.t)}</span></button><button type="button" class="ic x" data-pkx="${esc(x.id)}" aria-label="Remove ${esc(x.t)}">&times;</button></li>`).join('')}</ul>` : '<p class="fin-none">Nothing on the list yet. Tap a suggestion or type your own.</p>') + '</section>';
+  }
+  const planLi = (t, p, v) => `<li><button type="button" class="plain tp-li" data-pedit="${esc(p.id)}"><span><b>${kindOf(p)[0]} ${esc(p.name)}</b><small>${esc(dayTxt(t, p.day))}${p.time ? ' · ' + fmtTime(p.time) : ''}</small></span><span class="tp-v">${v}</span></button></li>`;
+  const inOrder = ps => ps.slice().sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b));
+  function notesHtml(t, ps) {
+    const b = inOrder(ps.filter(p => p.booked)), todo = inOrder(ps.filter(p => !p.booked && (p.kind === 'stay' || p.kind === 'travel')));
+    return `<section class="fin-card tp-notes"><h4>📝 Notes<small id="tpNotesSt" aria-live="polite"></small></h4><textarea class="f" id="tpNotes" maxlength="2000" rows="6" placeholder="Hotel address, booking codes, emergency contacts…" aria-label="Notes">${esc(t.notes || '')}</textarea></section>`
+      + `<section class="fin-card"><h4>✓ Booked<small>${b.length || 'none yet'}</small></h4>${b.length ? `<ul class="fin-rows">${b.map(p => planLi(t, p, esc(p.note || ''))).join('')}</ul>` : '<p class="fin-none">Open a plan and turn on Booked to see it here.</p>'}</section>`
+      + (todo.length ? `<section class="fin-card"><h4>Not booked yet<small>travel and stays</small></h4><ul class="fin-rows">${todo.map(p => planLi(t, p, '')).join('')}</ul></section>` : '');
+  }
+  function costs(t, ps) {
+    const l = inOrder(ps.filter(p => +p.cost > 0)), total = r2(l.reduce((a, p) => a + +p.cost, 0)), by = {}, n = (t.members || []).length;
+    for (const p of l) { const k = KINDS[p.kind] ? p.kind : 'act'; by[k] = r2((by[k] || 0) + +p.cost); }
+    return { l, total, n: l.length, each: n > 1 && total ? money(Math.ceil(total / n * 100) / 100, t.cur) : '', kinds: Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ ic: KINDS[k][0], name: KINDS[k][1], amt: money(v, t.cur), pct: v / total * 100, col: KINDS[k][2] })) };
+  }
+  function costHtml(t, ps) {
+    const c = costs(t, ps);
+    if (!c.n) return '<div class="fin-card fin-empty"><p class="fin-big" aria-hidden="true">💸</p><h3>No costs yet</h3><p>Add a price when you type a plan, like “bus 6am ₱650”, or open a plan and fill in its cost.</p></div>';
+    return `<section class="fin-card fw-sum"><span class="fw-big">${money(c.total, t.cur)}</span><p>${c.each ? `${c.each} each if ${t.members.length} people split it evenly` : 'for the whole trip so far'}</p></section>`
+      + `<section class="fin-card"><h4>By kind</h4><div class="tp-kn">${c.kinds.map(k => `<div><span><b>${k.ic} ${k.name}</b><b class="tp-v">${k.amt}</b></span><span class="fin-bar" aria-hidden="true"><i style="width:${k.pct.toFixed(1)}%"></i></span></div>`).join('')}</div></section>`
+      + `<section class="fin-card"><h4>By plan<small>${c.n}</small></h4><ul class="fin-rows">${c.l.map(p => planLi(t, p, money(+p.cost, t.cur))).join('')}</ul></section>`;
+  }
+  function whoHtml(t) {
+    const own = t.owner === me(), mem = t.members || [me()], inv = t.invited || [];
+    return `<section class="fin-card"><h4>${mem.length > 1 ? `👥 Going · ${mem.length}` : '🙋 Just you'}</h4><ul class="fin-rows">`
+      + mem.slice().sort((x, y) => (y === t.owner) - (x === t.owner) || nm(x).localeCompare(nm(y))).map(m => `<li>${avS(who(m), 'mini')}<span><b>${esc(nm(m))}</b><small>${m === t.owner ? 'Made the trip' : 'Can add and change plans'}</small></span>${m === t.owner ? '<span class="fin-role r-owner">Owner</span>' : ''}`
+        + (own && m !== me() ? `<button type="button" class="ic x" data-tkick="${esc(m)}" aria-label="Remove ${esc(nm(m))} from the trip" title="Remove from trip">&times;</button>` : '') + '</li>').join('')
+      + (own ? inv.map(m => `<li>${avS(who(m), 'mini')}<span><b>${esc(nm(m))}</b><small>Invited · waiting for them</small></span></li>`).join('') : '') + '</ul>'
+      + (local() ? '<p class="fin-none">Turn on sync to plan this trip with friends.</p>' : own ? '<button type="button" class="btn sm wide" data-tinv>Invite friends or circles</button>' : '') + '</section>';
+  }
+  function setHtml(t, ps) {
+    const row = (k, v, ph) => `<div class="tp-ln"><dt>${k}</dt><dd>${v ? esc(v) : `<span class="tp-ph">${ph}</span>`}</dd></div>`, cal = !hiddenCal().has(t.id);
+    return `<section class="fin-card"><dl class="tp-lines">${row('Name', t.name)}${row('Dates', span(t))}${row('Destination', t.dest, 'Add it in Edit trip')}${row('Arrival', t.arrive, 'Flight, bus or time you arrive')}${row('Plans', `${ps.length} · ${ps.filter(p => p.booked).length} booked`)}</dl></section>`
+      + `<section class="fin-card fin-bset"><button type="button" class="w-row tog" role="switch" data-tcal aria-checked="${cal}"><span class="w-t"><b>Show on calendar</b><small>The trip and its plans show on your Calendar and on the Tasks time grid</small></span><i aria-hidden="true"></i></button>`
+      + `<div class="fin-acts"><button type="button" class="btn sm" data-tedit><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit trip</button><button type="button" class="btn sm danger" data-tleave>${t.owner === me() ? 'Delete trip' : 'Leave trip'}</button></div></section>`;
   }
 
   // Plans whose day is outside the trip (its dates changed): offer to bring them back in
@@ -215,34 +290,78 @@ export function initTrips(api) {
       + '<span class="fin-inv-b"><button type="button" class="btn sm" data-tstray>Move into the trip</button></span></div>';
   }
 
+  // ---------- What the widgets show (triphome.js) ----------
+  const seen = (t, p, long) => ({ id: p.id, ic: kindOf(p)[0], name: p.name, place: p.place || p.to || '', past: p.day === today() && gone(p), time: long ? `Day ${dayNo(t, p.day)} · ${p.time ? fmtTime(p.time) : 'any time'}` : p.time ? fmtTime(p.time) : 'Any time' });
+  const C = f => (...a) => f(current(), ...a);
+  const home = initTripHome(api, {
+    render: () => render(),
+    next: C(t => { const { now, next } = nowNext(t), p = now || next; return p && { ...seen(t, p), now: !!now, when: now ? until(now) : inWhen(t, p), map: mapA(p) }; }),
+    ahead: C((t, n) => ahead(t, n).map(p => seen(t, p, true))),
+    over: C(over), total: C(t => plansOf(t.id).filter(p => inTrip(t, p.day)).length), days: C(t => daysOf(t).length),
+    day: C(t => { const k = dayOf(t); return { n: dayNo(t, k), label: fmt(parse(k), { weekday: 'short', ...SHORT }), plans: plansOf(t.id).filter(p => p.day === k).sort(byTime).map(p => seen(t, p)) }; }),
+    tabs: C(t => tabsHtml(t, plansOf(t.id), false)),
+    count: C(t => { const a = diff(parse(t.start), T.today), n = daysOf(t).length; return over(t) ? { n: '✓', sub: `Ended ${fmt(parse(t.end), SHORT)}` } : a > 0 ? { n: a, u: a === 1 ? 'day to go' : 'days to go', sub: `Starts ${fmt(parse(t.start), { weekday: 'short', ...SHORT })}` } : { n: `Day ${1 - a}`, sub: n > 1 ? `of ${n} days` : 'Today is the day' }; }),
+    cost: C(t => { const c = costs(t, plansOf(t.id)); return { ...c, total: money(c.total, t.cur) }; }),
+    pack: C(t => packOf(t)), notes: C(t => (t.notes || '').trim()), booked: C(t => inOrder(plansOf(t.id).filter(p => p.booked)).map(p => seen(t, p, true))),
+    who: C(t => (t.members || [me()]).map(m => ({ name: nm(m), av: avS(who(m), 'mini'), me: m === me(), owner: m === t.owner }))),
+    invited: C(t => (t.invited || []).length), canInvite: C(t => t.owner === me() && !local()),
+  }, main);
+
   function render() {
     if (view.hidden) return;
-    // keep what you're typing (the page redraws when a trip member changes something)
-    const a = document.activeElement, fid = a && view.contains(a) && a.id ? a.id : '', fv = fid ? a.value : null, s0 = a?.selectionStart, s1 = a?.selectionEnd;
-    top.innerHTML = headHtml();
     const t = ready() ? current() : null;
-    if (!ready()) { main.innerHTML = '<p class="fin-load" role="status">Loading your trips…</p>'; gwrap.hidden = list.hidden = true; low.innerHTML = ''; return; }
-    if (!t) { main.innerHTML = emptyHtml(); gwrap.hidden = list.hidden = true; low.innerHTML = ''; return; }
-    if (t.id !== sel) sel = t.id;
+    if (t && t.id !== sel) sel = t.id;
+    if (t && fresh) { fresh = false; if (inTrip(t, today())) { tab = 'days'; dsel = today(); } } // on the trip: straight to today
+    // keep what you're typing and where you are (the page redraws when a trip member changes something)
+    const a = document.activeElement, inside = a && view.contains(a), fid = inside && a.id ? a.id : '', fv = fid ? a.value : null, s0 = a?.selectionStart, s1 = a?.selectionEnd;
+    const back = inside && !fid && ['tday', 'pk', 'pedit', 'tpage', 'padd', 'tview', 'tsel'].map(k => a.dataset[k] && `[data-${k}="${CSS.escape(a.dataset[k])}"]`).find(Boolean), slide = $('#tpMain > .tp-tabs')?.scrollLeft;
+    const head = t && tab ? pageHead(t) : headHtml(); if (head !== topWas || !top.firstChild) {
+      top.innerHTML = topWas = head; const r = $('.tp-trips', top), c = r && $('[aria-pressed=true]', r); // the trip you're on stays in sight
+      if (c) r.scrollLeft = c.offsetLeft - r.offsetLeft - (r.clientWidth - c.offsetWidth) / 2;
+    }
+    const days = !!t && tab === 'days', grid = days && mode === 'grid';
+    gwrap.hidden = !grid; list.hidden = !days || grid; low.innerHTML = '';
+    if (!t) { home.left(); main.innerHTML = ready() ? emptyHtml() : '<p class="fin-load" role="status">Loading your trips…</p>'; return; }
     const ps = plansOf(t.id);
-    main.innerHTML = sheetHtml(t, ps) + strayHtml(t, ps) + toolsHtml(t);
-    gwrap.hidden = mode !== 'grid'; list.hidden = mode !== 'list';
-    if (mode === 'grid') drawGrid(t, ps); else list.innerHTML = listHtml(t, ps);
-    low.innerHTML = lowHtml(t);
-    if (fid) { const n = document.getElementById(fid); if (n) { if (fv != null && 'value' in n) n.value = fv; n.focus({ preventScroll: true }); try { n.setSelectionRange(s0, s1); } catch {} } }
+    if (!tab) home.render(titleHtml(t) + strayHtml(t, ps) + (over(t) ? '' : quickHtml(t)) + goHtml(t, ps));
+    else {
+      home.left();
+      main.innerHTML = days ? tabsHtml(t, ps, true) + (!all && dayOf(t) === today() ? todayHtml(t) : '') + strayHtml(t, ps) + quickHtml(t)
+        : tab === 'pack' ? packHtml(t) : tab === 'notes' ? notesHtml(t, ps) : tab === 'cost' ? costHtml(t, ps) : tab === 'who' ? whoHtml(t) : setHtml(t, ps);
+      const ds = all ? daysOf(t) : [parse(dayOf(t))];
+      if (grid) { drawGrid(t, ps, ds); low.innerHTML = '<p class="hint tp-tip">Hold a plan, then drag it, or drag its top or bottom edge to change the time. Tap an empty spot to add a plan there.</p>'; } else if (days) list.innerHTML = listHtml(t, ps, ds);
+      const tabs = $('#tpMain > .tp-tabs'), on = tabs && $('[aria-pressed=true]', tabs);
+      if (on) { tabs.scrollLeft = slide || 0; const l = on.offsetLeft - tabs.offsetLeft; if (l < tabs.scrollLeft || l + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = l - 40; }
+    }
+    if (!inside || a.isConnected) return;
+    const n = back ? $(back, view) : fid && document.getElementById(fid); if (!n) return;
+    if (fid && fv != null && 'value' in n && n.tagName !== 'BUTTON') n.value = fid === 'tpQ' ? qText : fv;
+    n.focus({ preventScroll: true }); if (fid) try { n.setSelectionRange(s0, s1); } catch {}
   }
-  function drawGrid(t, ps) {
+  let gDay = ''; // the first day on the time grid
+  function drawGrid(t, ps, ds) {
     if (api.drag?.active()) return; // a plan is being dragged: redraw when it's dropped
-    const ds = daysOf(t), items = ps.filter(p => inTrip(t, p.day)).map(p => ({ ...item(t, p), d: parse(p.day) }));
-    const timed = ps.filter(p => p.time && inTrip(t, p.day)).map(p => +p.time.slice(0, 2) * 60 + +p.time.slice(3));
-    api.renderGrid(items, ds[0], ds[ds.length - 1], pg, {
-      head: (d, i) => `<span class="${ymd(d) === today() ? 'now' : ''}"><i class="tp-dn">Day ${i + 1}</i>${DOW[d.getDay()]}<b>${d.getDate()}</b></span>`,
+    gDay = ymd(ds[0]);
+    const shown = ps.filter(p => inTrip(t, p.day) && p.day >= gDay && p.day <= ymd(ds[ds.length - 1])), timed = shown.filter(p => p.time).map(minsOf);
+    api.renderGrid(shown.map(p => ({ ...item(t, p), d: parse(p.day) })), ds[0], ds[ds.length - 1], pg, {
+      head: d => `<span class="${ymd(d) === today() ? 'now' : ''}"><i class="tp-dn">Day ${dayNo(t, ymd(d))}</i>${DOW[d.getDay()]}<b>${d.getDate()}</b></span>`,
       scroll: timed.length ? Math.min(...timed) - 30 : 7 * 60,
     });
   }
+  // Move between the widgets and the full pages
+  function go(page) {
+    if (!tab) homeY = scrollY;
+    tab = page; all = false; qText = ''; gwrap.dataset.scrolled = ''; render(); scrollTo(0, page ? 0 : homeY);
+  }
+  function openDay(t, day) { pick(t.id); if (S.sec !== 'plans') api.setSec('plans'); fresh = false; tab = 'days'; dsel = day; render(); }
+  view.addEventListener('keydown', e => { if (e.key !== 'Escape' || $('dialog[open]')) return; if (home.editing) home.stop(); else if (tab) go(''); });
+  setInterval(() => { const t = !view.hidden && !document.hidden && !$('dialog[open]') && current(); if (t && inTrip(t, today())) render(); }, 60000); // "in 40 min" stays right
 
   // ---------- Trip window ----------
   const tdlg = $('#tpTripDlg');
+  // "More details" in the trip and plan windows
+  const fold = (b, open) => { b.setAttribute('aria-expanded', String(open)); $('#' + b.getAttribute('aria-controls')).hidden = !open; };
+  for (const s of ['#tpTMoreT', '#tpPMoreT']) $(s).onclick = e => { const b = e.currentTarget; fold(b, b.getAttribute('aria-expanded') !== 'true'); };
   let TE = null, TS = null; // the trip being changed; a place from the Love page waiting for its new trip
   function openTrip(t, seed) {
     TE = t || null; TS = seed || null;
@@ -251,7 +370,7 @@ export function initTrips(api) {
     $('#tpTName').value = t?.name || ''; $('#tpTDest').value = t?.dest || ''; $('#tpTArr').value = t?.arrive || '';
     $('#tpTStart').value = t?.start || ymd(addD(T.today, 7)); $('#tpTEnd').value = t?.end || ymd(addD(T.today, 9));
     if (TS) { $('#tpTName').value = TS.place.slice(0, 60); $('#tpTDest').value = TS.place.slice(0, 80); $('#tpTStart').value = $('#tpTEnd').value = TS.day >= today() ? TS.day : ymd(addD(T.today, 7)); }
-    $('#tpTErr').textContent = ''; prevTrip();
+    fold($('#tpTMoreT'), !!(t || TS)); $('#tpTErr').textContent = ''; prevTrip();
     show(tdlg); if (!t) setTimeout(() => $('#tpTName').focus(), 60);
   }
   function readTrip() {
@@ -298,7 +417,7 @@ export function initTrips(api) {
           await ops.create(nt);
           pick(id);
           if (seed) { close(tdlg); api.render(); return openPlan(nt, null, seed); }
-          toast(`${v.name} is ready 🧳 Add your first plan.`);
+          toast(`${v.name} is ready 🧳`, S.sec === 'plans' ? null : { label: 'Open', fn: () => { pick(id); api.setSec('plans'); } }); if (S.sec === 'plans') scrollTo(0, 0);
         }
         close(tdlg); api.render();
       } catch (err) { console.warn('[Bukas] trip', err); $('#tpTErr').textContent = "Couldn't save. Check your connection."; }
@@ -307,7 +426,7 @@ export function initTrips(api) {
 
   // ---------- Plan window ----------
   const pdlg = $('#tpPlanDlg');
-  let PE = null, PT = null, PS = null, pKind = 'act', pFin = false, pBook = false;
+  let PE = null, PT = null, PS = null, pKind = 'act', kAuto = false, pFin = false, pBook = false; // kAuto: the kind follows the name until you pick one
   const setStart = api.picker($('#tpPTime'), 'time'), setEnd = api.picker($('#tpPEnd'), 'time');
   const HM = /^\d{2}:\d{2}$/;
   function drawKinds() {
@@ -334,14 +453,14 @@ export function initTrips(api) {
     if (!h.hidden) { h.href = mapsUrl(pl || to, pl && to ? to : ''); h.textContent = pl && to ? '📍 Directions in Google Maps' : '📍 Find it in Google Maps'; }
   }
   // t: the trip; p: a plan to change (null: a new one); at: { day, time } for a new plan
-  function openPlan(t, p, at) {
+  function openPlan(t, p, at, more) { // more: open with every field showing
     PT = t; PE = p || null; PS = !p && at?.place ? at : null; // PS: a place from the Love page, filled in below
     const ds = daysOf(t);
     $('#tpPlanT').textContent = p ? 'Edit plan' : 'New plan';
     $('#tpPSub').textContent = t.name;
     $('#tpPOk').textContent = p ? 'Save' : 'Add plan';
     $('#tpPName').value = p?.name || PS?.name || '';
-    pKind = p?.kind || PS?.kind || 'act'; drawKinds();
+    pKind = p?.kind || PS?.kind || 'act'; kAuto = !p && !PS; drawKinds();
     const day = p?.day && inTrip(t, p.day) ? p.day : at?.day && inTrip(t, at.day) ? at.day : inTrip(t, today()) ? today() : t.start;
     $('#tpPDay').innerHTML = ds.map((d, i) => `<option value="${ymd(d)}">Day ${i + 1} · ${esc(fmt(d, { weekday: 'short', ...SHORT }))}</option>`).join('');
     $('#tpPDay').value = day;
@@ -352,10 +471,11 @@ export function initTrips(api) {
     $('#tpPNote').value = (p || PS)?.note || '';
     pBook = !!p?.booked; sw($('#tpBookSw'), pBook);
     pFin = p ? logged(p.id) : false; syncFin(); mapsHint();
-    $('#tpPDel').hidden = !p; $('#tpPErr').textContent = '';
+    $('#tpPDel').hidden = !p; $('#tpPErr').textContent = ''; fold($('#tpPMoreT'), !!more || !!p || !!PS);
     show(pdlg); if (!p) setTimeout(() => $('#tpPName').focus(), 60);
   }
-  $('#tpKinds').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) { pKind = b.dataset.kind; drawKinds(); syncFin(); mapsHint(); } });
+  $('#tpKinds').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) { kAuto = false; pKind = b.dataset.kind; drawKinds(); syncFin(); mapsHint(); } });
+  $('#tpPName').addEventListener('input', () => { const k = kAuto && (guessKind($('#tpPName').value) || 'act'); if (k && k !== pKind) { pKind = k; drawKinds(); syncFin(); mapsHint(); } });
   $('#tpPTime').addEventListener('input', syncEnd); $('#tpPTime').addEventListener('change', syncEnd);
   ['#tpPPlace', '#tpPTo'].forEach(s => $(s).addEventListener('input', mapsHint));
   $('#tpPCost').addEventListener('input', syncFin);
@@ -373,7 +493,7 @@ export function initTrips(api) {
     else if (en && en === tm) err = 'The end time must be different from the start time.';
     else if (url && !safeUrl(url)) err = 'That link doesn\'t look right. It should start with https://';
     else if (cost < 0 || cost > 1e9) err = 'Enter a cost of 0 or more.';
-    if (err) { $('#tpPErr').textContent = err; return; }
+    if (err) { if (/link|cost/.test(err)) fold($('#tpPMoreT'), true); $('#tpPErr').textContent = err; return; }
     busy($('#tpPOk'), async () => {
       try {
         const p = { ...(PE || {}), id: PE?.id || newId().replace(/-/g, '').slice(0, 20), name: name.slice(0, 80), kind: pKind, day, time: tm, dur: en ? durFrom(tm, en) % 1440 : 0,
@@ -382,7 +502,7 @@ export function initTrips(api) {
         delete p.trip;
         await ops.put(t.id, p);
         await syncMoney(t, p, pFin && !$('#tpFinSw').hidden);
-        close(pdlg);
+        close(pdlg); if (S.sec === 'plans' && !all && p.day !== dsel) { dsel = p.day; render(); }
         if (PS) { PS.done(`${t.id}/${p.id}`); return toast(`Added to ${t.name}, Day ${dayNo(t, day)} 🧳`, { label: 'See it', fn: () => seePlan(`${t.id}/${p.id}`, false) }); }
         toast(PE ? 'Plan saved' : `Added to Day ${dayNo(t, day)}${tm ? ' · ' + fmtTime(tm) : ''}`);
       } catch (err2) { console.warn('[Bukas] plan', err2); $('#tpPErr').textContent = "Couldn't save. Check your connection."; }
@@ -402,7 +522,7 @@ export function initTrips(api) {
   const byRef = ref => { const [tid, pid] = String(ref || '').split('/'), t = tid && tripById(tid), p = t && pid && plansOf(tid).find(x => x.id === pid); return p ? { t, p } : null; };
   function seePlan(ref, edit = true) {
     const r = byRef(ref); if (!r) return;
-    pick(r.t.id); api.setSec('plans'); render(); if (edit) openPlan(r.t, r.p);
+    openDay(r.t, r.p.day); if (edit) openPlan(r.t, r.p);
   }
   let TO = null;
   // seed: { name, place, kind, day, url, note }; fid: the partner; done(ref) once it's in a trip
@@ -476,9 +596,10 @@ export function initTrips(api) {
   view.addEventListener('input', e => { if (e.target.id === 'tpNotes') { $('#tpNotesSt').textContent = ''; saveNotes(false); } });
   view.addEventListener('focusout', e => { if (e.target.id === 'tpNotes') saveNotes(true); });
   view.addEventListener('submit', e => {
+    const t = current(); if (e.target.closest('[data-qform]')) { e.preventDefault(); if (t) quickAdd(t); return; }
     if (!e.target.closest('[data-pkform]')) return;
     e.preventDefault();
-    const t = current(), i = $('#tpPkIn'); if (!t || !i) return;
+    const i = $('#tpPkIn'); if (!t || !i) return;
     addPack(t, i.value); i.value = '';
   });
 
@@ -488,12 +609,18 @@ export function initTrips(api) {
     if (g) return gridClick(e);
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset, t = current();
-    if (d.tsel) { pick(d.tsel); render(); }
+    if (t && !tab && home.click(b, d)) return;
+    if (d.tsel) { pick(d.tsel); render(); scrollTo(0, 0); }
     else if ('tnew' in d) openTrip(null);
     else if (d.tjoin) busy(b, async () => { try { const x = invites().find(y => y.id === d.tjoin); await social.joinTrip(d.tjoin); pick(d.tjoin); render(); toast(`You joined ${x?.name || 'the trip'} 🧳`); } catch (err) { console.warn('[Bukas] trip join', err); oops(); } });
     else if (d.tdecl) { if (await ask('Decline this trip? They can invite you again later.', { ok: 'Decline' })) social.declineTrip(d.tdecl).catch(oops); }
     else if (!t) return;
-    else if (d.tview) { mode = d.tview; keep('doo.trp.view', mode); gwrap.dataset.scrolled = ''; render(); }
+    else if (d.tpage) go(d.tpage);
+    else if ('thome' in d) go('');
+    else if (d.tday) { all = d.tday === 'all'; if (!all) dsel = d.tday; gwrap.dataset.scrolled = ''; render(); }
+    else if ('tpq' in d) { const q = $('#tpQ'); q.focus(); q.scrollIntoView({ block: 'center' }); }
+    else if ('tgohide' in d) { const was = setn(); store.setPrefs({ trp: { ...was, go: [...(was.go || []), t.id].slice(-60) } }); render(); toast('Checklist hidden', { label: 'Undo', fn: () => { store.setPrefs({ trp: { ...setn(), go: (setn().go || []).filter(x => x !== t.id) } }); render(); } }); }
+    else if (d.tview) { mode = d.tview; keep('doo.trp.days', mode); gwrap.dataset.scrolled = ''; render(); }
     else if (d.padd !== undefined) openPlan(t, null, d.padd ? { day: d.padd } : null);
     else if (d.pedit) { const p = plansOf(t.id).find(x => x.id === d.pedit); if (p) openPlan(t, p); }
     else if ('tedit' in d) openTrip(t);
@@ -532,11 +659,11 @@ export function initTrips(api) {
     if (c) {
       const i = [...pg.querySelectorAll('.tg-c')].indexOf(c), r = c.getBoundingClientRect();
       const m = Math.max(0, Math.min(23 * 60 + 30, Math.floor((e.clientY - r.top) / HH * 2) * 30));
-      openPlan(t, null, { day: ymd(addD(parse(t.start), i)), time: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` });
+      openPlan(t, null, { day: ymd(addD(parse(gDay), i)), time: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` });
       return;
     }
     const ad = e.target.closest('.tg-ad > div');
-    if (ad) { const i = [...pg.querySelectorAll('.tg-ad > div')].indexOf(ad); openPlan(t, null, { day: ymd(addD(parse(t.start), i)) }); }
+    if (ad) { const i = [...pg.querySelectorAll('.tg-ad > div')].indexOf(ad); openPlan(t, null, { day: ymd(addD(parse(gDay), i)) }); }
   }
 
   // ---------- Calendar card ----------
@@ -554,9 +681,9 @@ export function initTrips(api) {
 
   // ---------- Sidebar widget: the next or current trip ----------
   const soonest = () => sorted().find(x => x.end >= today());
-  function ahead(t) { // the next three plans of a trip
+  function ahead(t, n = 3) { // the next plans of a trip
     const ps = plansOf(t.id).filter(p => inTrip(t, p.day)), now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
-    return ps.filter(p => p.day > today() || (p.day === today() && (!p.time || +p.time.slice(0, 2) * 60 + +p.time.slice(3) >= nowM))).sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b)).slice(0, 3);
+    return ps.filter(p => p.day > today() || (p.day === today() && (!p.time || +p.time.slice(0, 2) * 60 + +p.time.slice(3) >= nowM))).sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b)).slice(0, n);
   }
   function widget() {
     const el = $('#tpW'); if (!el) return;
@@ -576,22 +703,22 @@ export function initTrips(api) {
   return {
     // the home page's Next trip widget
     next() { const t = soonest(); return t ? { id: t.id, name: t.name, when: when(t).replace(' · today', ''), span: span(t), dest: t.dest || '', plans: ahead(t).map(p => ({ i: kindOf(p)[0], name: p.name, sub: `Day ${dayNo(t, p.day)}${p.time ? ' · ' + fmtTime(p.time) : ''}` })) } : null; },
-    render, calItems, dcard, widget, byKey, byId, savePlan, addFrom, seePlan, hasPlan: ref => !!byRef(ref),
+    render, home: enter, calItems, dcard, widget, byKey, byId, savePlan, addFrom, seePlan, hasPlan: ref => !!byRef(ref),
     badge: () => invites().length,
     // trips you and this friend are both on (Friend card)
     together: fid => sorted().filter(t => (t.members || []).includes(fid) && (t.members || []).includes(me())).map(t => ({ ic: '🧳', t: t.name,
-      sub: [t.dest, t.start && t.end ? `${fmt(parse(t.start), SHORT)} – ${fmt(parse(t.end), SHORT)}` : ''].filter(Boolean).join(' · '), go: () => { api.setSec('plans'); pick(t.id); render(); } })),
+      sub: [t.dest, t.start && t.end ? `${fmt(parse(t.start), SHORT)} – ${fmt(parse(t.end), SHORT)}` : ''].filter(Boolean).join(' · '), go: () => { pick(t.id); api.setSec('plans'); } })),
     openId(id) { if (id) pick(id); render(); },
     // Search: trips by name or place, and each trip's plans (opens the plan to edit when you can)
     find(w, all) {
       const out = [];
       for (const tr of sorted()) {
         const days = tr.start && tr.end ? `${fmt(parse(tr.start), SHORT)} – ${fmt(parse(tr.end), SHORT)}` : '';
-        if (all(w, tr.name, tr.dest)) out.push({ key: 'tr:' + tr.id, ic: '🧳', t: tr.name, sub: [tr.dest, days].filter(Boolean).join(' · '), go: () => { api.setSec('plans'); pick(tr.id); render(); } });
+        if (all(w, tr.name, tr.dest)) out.push({ key: 'tr:' + tr.id, ic: '🧳', t: tr.name, sub: [tr.dest, days].filter(Boolean).join(' · '), go: () => { pick(tr.id); api.setSec('plans'); } });
         for (const p of plansOf(tr.id)) if (all(w, p.name, p.place, p.to, kindOf(p)[1])) {
           const d = p.day && fmt(parse(p.day), SHORT);
           out.push({ key: 'tp:' + p.id, ic: kindOf(p)[0], t: p.name, sub: [tr.name, d, p.time && fmtTime(p.time), p.place].filter(Boolean).join(' · '),
-            go: () => { api.setSec('plans'); pick(tr.id); render(); openPlan(tr, p); } });
+            go: () => { openDay(tr, p.day); openPlan(tr, p); } });
         }
       }
       return out;

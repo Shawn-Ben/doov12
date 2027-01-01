@@ -98,3 +98,64 @@ export function quickBits(q) {
   if (q.priority) b.push(q.priority === 'high' ? 'High' : q.priority === 'incoming' ? 'Incoming' : 'No priority');
   return b;
 }
+
+// ---------- Plans: "lunch 12pm Good Taste ₱350" → { name, kind, day, time, dur, place, to, cost } ----------
+const KIND_WORDS = [
+  ['travel', 'bus|flight|fly|plane|train|grab|taxi|drive|ferry|boat|jeep|jeepney|van|airport|commute|ride|terminal|travel'],
+  ['food', 'breakfast|brunch|lunch|dinner|snacks?|merienda|coffee|cafe|café|eat|resto|restaurant|food|ramen|samgyup|samgyupsal|dessert|buffet|almusal|tanghalian|hapunan|kain|bbq|pizza'],
+  ['stay', 'hotel|airbnb|hostel|resort|inn|check[ -]?in|check[ -]?out|sleep'],
+  ['shop', 'shopping|shop|mall|market|pasalubong|souvenirs?|buy|ukay'],
+  ['sight', 'sightseeing|museum|park|falls|view|viewpoint|temple|church|cathedral|beach|tour|sunrise|sunset|photos?|lake|mountain|garden'],
+].map(([k, w]) => [k, new RegExp(`(?:^|[^\\p{L}])(?:${w})(?![\\p{L}])`, 'iu')]);
+// Reads the name first, then the place; '' when nothing fits
+export const guessKind = (name, place = '') => KIND_WORDS.find(([, re]) => re.test(name))?.[0] || KIND_WORDS.find(([, re]) => re.test(place))?.[0] || '';
+
+// start, end: the trip's first and last day ('YYYY-MM-DD'). A day outside the trip isn't taken: its words stay in the name.
+export function parsePlan(input, start, end, today = mid(new Date())) {
+  const out = { name: '', kind: '', day: '', time: '', dur: 0, place: '', to: '', cost: 0 }, CUT = '\u0001';
+  let s = ' ' + String(input || '').replace(/[\s\u0001]+/g, ' ').trim() + ' ';
+  const take = (re, fn, mark = '') => { const m = s.match(re); if (!m || fn(m) === false) return false; s = s.slice(0, m.index) + ' ' + mark + ' ' + s.slice(m.index + m[0].length); return true; };
+  const [sy, sm, sd] = start.split('-').map(Number), d0 = new Date(sy, sm - 1, sd);
+  const day = d => { const k = ymd(d); if (k < start || k > end) return false; out.day = k; };
+  const min = (h, m, ap) => { h = +h; m = +(m || 0); if (m > 59 || h > 23 || (ap && (h < 1 || h > 12))) return -1; return (ap ? h % 12 + (/p/i.test(ap) ? 12 : 0) : h) * 60 + m; };
+  const hm = n => `${pad(Math.floor(n / 60) % 24)}:${pad(n % 60)}`;
+
+  take(/\s(?:₱|php\s?)(\d[\d,]*(?:\.\d{1,2})?)(?=\s)/i, m => { out.cost = +m[1].replace(/,/g, ''); })
+    || take(/\s(?:(?:[a-z]{1,2})?[$€£¥₩₫฿₹]|(?:rm|rp|idr|myr|aed|sar|usd|eur)\s?|p(?=\d[\d,]))(\d[\d,]*(?:\.\d{1,2})?)(?=\s)/i, m => { out.cost = +m[1].replace(/,/g, ''); });
+
+  // Times: 1-3pm, 11am to 1pm, 12pm, 14:30, at 3, noon
+  take(/\s(?:at\s+|from\s+)?(\d{1,2})(?::(\d{2}))?\s?(am|pm)?\s?(?:-|–|to|until)\s?(\d{1,2})(?::(\d{2}))?\s?(am|pm)(?=\s)/i, m => {
+    const e = min(m[4], m[5], m[6]); let a = min(m[1], m[2], m[3] || m[6]); if (e < 0 || a < 0) return false;
+    if (!m[3] && a > e) a = min(m[1], m[2], /p/i.test(m[6]) ? 'am' : 'pm');
+    out.time = hm(a); out.dur = (e - a + 1440) % 1440;
+  }, CUT)
+    || take(/\s(?:at\s+|@\s?)?(\d{1,2})(?::(\d{2}))?\s?(am|pm)(?=\s)/i, m => { const a = min(m[1], m[2], m[3]); if (a < 0) return false; out.time = hm(a); }, CUT)
+    || take(/\s(?:at\s+|@\s?)?([01]?\d|2[0-3]):([0-5]\d)(?=\s)/, m => { out.time = hm(min(m[1], m[2])); }, CUT)
+    || take(/\s(?:at\s+)?(noon|midnight)(?=\s)/i, m => { out.time = /n$/i.test(m[1]) ? '12:00' : '00:00'; }, CUT)
+    || take(/\s(?:at|@)\s*(\d{1,2})(?=\s)/i, m => { const h = +m[1]; if (h < 1 || h > 12) return false; out.time = hm((h < 8 && !/breakfast|almusal|sunrise/i.test(s) ? h + 12 : h) * 60); }, CUT);
+  if (out.time && !out.dur) {
+    take(/\s(?:for\s+)?(\d{1,2}(?:\.\d)?)\s?(?:h|hrs?|hours?)(?=\s)/i, m => { if (+m[1] <= 0 || +m[1] > 23) return false; out.dur = Math.round(+m[1] * 60); })
+      || take(/\s(?:for\s+)?(\d{1,3})\s?(?:mins?|minutes?)(?=\s)/i, m => { if (+m[1] <= 0) return false; out.dur = +m[1]; });
+  }
+
+  // Days: day 2, sat, jan 9, 1/9, tomorrow
+  take(/\s(?:on\s+)?day\s?(\d{1,2})(?=\s)/i, m => (+m[1] < 1 ? false : day(addD(d0, m[1] - 1))), CUT)
+    || take(new RegExp(`\\s(?:on\\s+)?${MRE}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?=\\s)`, 'i'), m => { const d = new Date(sy, mo(m[1].toLowerCase()), +m[2]); return day(d < d0 ? new Date(sy + 1, d.getMonth(), d.getDate()) : d); }, CUT)
+    || take(/\s(?:on\s+)?(\d{1,2})\/(\d{1,2})(?=\s)/, m => { const d = new Date(sy, m[1] - 1, +m[2]); return day(d < d0 ? new Date(sy + 1, d.getMonth(), d.getDate()) : d); }, CUT)
+    || take(/\s(?:today|tonight|ngayon)(?=\s)/i, () => day(today), CUT)
+    || take(/\s(?:tomorrow|tmrw|bukas)(?=\s)/i, () => day(addD(today, 1)), CUT)
+    || take(new RegExp(`\\s(?:on\\s+)?${WDRE}(?=\\s)`, 'i'), m => day(addD(d0, (wd(m[1].toLowerCase()) - d0.getDay() + 7) % 7)), CUT);
+
+  // What's before the time is the plan, what's after it is the place
+  const tidy = x => x.replace(/\s+/g, ' ').trim().replace(/^[,\-–·]+\s*|\s*[,\-–·]+$/g, '').replace(/\s+(?:on|at|by|for|from|@|sa)$/i, '').trim();
+  const part = s.split(CUT).map(tidy).filter(Boolean);
+  let name = part[0] || '', place = part.slice(1).join(' ').replace(/^(?:at|in|sa|@)\s*(?=\S)/i, '');
+  const r = name.match(/^(.*?\S)?\s*\bfrom\s+(.+?)\s+to\s+(.+)$/i);
+  if (r) { out.place = r[2]; out.to = r[3] + (place ? ' ' + place : ''); place = ''; }
+  else if (!place) { const a = name.match(/^(.*\S)\s+(?:at|@|sa)\s*(\S.*)$/i); if (a) { name = a[1]; place = a[2]; } }
+  out.place = (out.place || place).slice(0, 120); out.to = out.to.slice(0, 120);
+  out.name = (name.charAt(0).toUpperCase() + name.slice(1)).slice(0, 80);
+  out.kind = r ? 'travel' : guessKind(out.name, out.place);
+  if (!(out.cost > 0 && out.cost <= 1e9)) out.cost = 0;
+  return out;
+}

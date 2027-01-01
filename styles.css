@@ -3675,3 +3675,54 @@ body:has(.bnav.mini) #addBtn{display:block}
 .fw-line span{flex:1;min-width:0;line-height:1.3}.fw-line b{flex:none;font-weight:600}.fw-line .arw{flex:none;margin:0;opacity:.6}
 .fw-home :focus-visible{outline:3px solid var(--today);outline-offset:2px}
 @media (max-width:420px){.fw-line{flex-wrap:wrap;position:relative;padding-right:40px}.fw-line span{flex-basis:100%}.fw-line .arw{position:absolute;right:16px;top:50%;translate:0 -50%}}
+/* ---------- A trip's widgets and days (triphome.js, trips.js) ---------- */
+#tpMain>.tw-home{max-width:1120px;padding:0;gap:14px}
+.tp-newb{display:inline-flex;align-items:center;gap:6px}.tp-newb svg{width:16px;height:16px;fill:currentColor}
+#plans .fw-top .btn{max-width:100%}#plans .fw-top span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#plans .fin-card.tp-tt{flex-direction:row;align-items:center;gap:12px;display:flex}
+.tp-tt>div{flex:1;min-width:0}.td .tp-tt h3{margin:0;font-size:clamp(1.5em,5.4vw,2.1em);line-height:1.1;overflow-wrap:anywhere}
+.tp-tt p{margin:4px 0 2px;line-height:1.35;overflow-wrap:anywhere}.tp-tt .ic{flex:none}
+#plans .tp-q{display:flex;flex-direction:column;gap:8px;padding:12px}
+.tp-q>div{display:flex;gap:8px}
+.tp-q .f{flex:1;min-width:0;height:52px;padding:0 18px;text-align:left;font-size:17px}
+.tp-q .btn{flex:none}
+.tp-qp{margin:0;padding:0 6px;font-size:.9em;line-height:1.35;overflow-wrap:anywhere}
+#plans .tp-go{display:flex;flex-direction:column;gap:2px}
+.tp-go h4{display:flex;align-items:center;gap:10px;margin:0 0 4px}.tp-go h4 small{margin-left:auto;font-weight:400}
+.tp-gs{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:5px 4px;border-radius:12px;color:inherit;text-align:left;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.tp-gs>i{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--muted);font-style:normal;font-size:14px}
+.tp-gs.ok>i{background:#2E9E57;color:#fff;box-shadow:none}
+.tp-gs>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.tp-gs b{font-weight:500}.tp-gs small{opacity:.85;font-size:.86em}
+.tp-gs.ok{opacity:1}.tp-gs.ok b{text-decoration:line-through;opacity:.75}.tp-gs .arw{flex:none;margin:0 4px 0 0;opacity:.6}
+.tp-tabs{position:relative;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px 2px 5px;margin:0 -2px;flex:none;-webkit-overflow-scrolling:touch}
+.tp-tabs::-webkit-scrollbar{display:none}
+.chip[data-tday]{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:76px;min-height:50px;margin:0;padding:5px 10px;line-height:1.2;white-space:nowrap}
+.chip[data-tday]:not([aria-pressed=true]){background:var(--panel-g)}#plans .chip[data-tday] :is(b,small){color:inherit;opacity:1}.chip[data-tday] b{font-weight:600}.chip[data-tday] small{font-size:.8em}
+.hw .chip[data-tday]{min-height:44px;min-width:70px;padding:3px 8px}.hw.medium .tp-tabs .chip{flex:0 0 auto;min-width:64px}
+.tp-day.solo{display:block}.tp-row small:empty,.tp-place:empty{display:none}
+#plans :is(.tp-rows li,.td-row).past{opacity:.74}
+#plans .fin-card.tp-now{max-width:1100px;padding:clamp(14px,2vw,20px)}.tp-now h4{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0}
+.tp-rest{margin:0;line-height:1.4}
+.tw-next{display:flex;align-items:center;gap:12px;min-width:0}
+.tw-next .td-next{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;color:inherit;text-align:left}
+.tw-next .td-next :is(span,small){color:color-mix(in srgb,var(--muted) 30%,var(--ink));line-height:1.3}
+.tp-now .tw-next+.tw-next{padding-top:10px;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.tp-map{flex:none;text-decoration:none;white-space:nowrap}
+.hw.wide .tw-next{flex:1}.hw.wide .tw-next .td-next b{font-size:1.35em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}.hw.wide .tw-next span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.hw.medium .tw-next{flex-direction:column;align-items:stretch;gap:8px}.hw.medium .tw-next .td-next{flex:none}.hw.medium .tw-next .td-next b{-webkit-line-clamp:2;font-size:1.25em}.hw.medium .tp-map{align-self:flex-start}
+.hw.large .tw-next{flex:none}
+.hw:is(.medium,.large) .tp-tabs{margin:0 -4px}
+.tw-pk{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:3px 2px;color:inherit;text-align:left}
+.tw-pk i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;font-style:normal;font-size:14px;box-shadow:inset 0 0 0 2px var(--muted)}
+.tw-pk span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tw-pk[aria-checked=true] i{background:#2E9E57;color:#fff;box-shadow:none}.tw-pk[aria-checked=true] span{opacity:.65;text-decoration:line-through}
+.tw-av{display:flex;gap:4px;overflow:visible}
+.tw-m{display:flex;align-items:center;gap:10px;min-height:42px}.tw-m>span:last-child{display:flex;flex-direction:column;min-width:0}.tw-m b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tw-m small{font-size:.84em;opacity:.85}
+.tw-note{flex:none;margin:0;font-size:.9em;line-height:1.35;white-space:pre-line;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.tw-big{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}.hw:not(.small) .tw-big .lw-n{font-size:2.8em}.hw.medium .tw-big .lw-n{white-space:normal}.hw.medium .tw-big .lw-n i{display:block}
+.tw-home.editing .lw-tip{padding:8px 14px;border-radius:14px;background:var(--panel-g);color:var(--ink)}
+.tp-li{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;color:inherit;text-align:left}
+.tp-li>span:first-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.tp-li b{font-weight:500;overflow-wrap:anywhere}.tp-li small{font-size:.86em}
+.tp-v{flex:none;max-width:45%;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-weight:500}
+.tp-kn{display:flex;flex-direction:column;gap:12px}.tp-kn>div>span:first-child{display:flex;justify-content:space-between;gap:12px;margin-bottom:5px}.tp-kn b{font-weight:500}
+#plans :is(.tp-gs,.tw-pk,.tp-li,.tp-row,.chip,.td-next):focus-visible{outline:3px solid var(--today);outline-offset:1px}

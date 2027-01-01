@@ -214,7 +214,7 @@ function setSec(sec) {
   if (sec !== 'look') preMode = false;
   if (sec === 'settings') { $('#setFind').value = ''; findSet(); renderSet(); drawPresets(); updPushLbl(); }
   if (sec !== 'portfolio') folders?.reset();
-  fin?.reset(); love?.home(); day?.home(); // back to their widgets, not arranging
+  fin?.reset(); trips?.home(); love?.home(); day?.home(); // back to their widgets, not arranging
   scrollTo(0, 0);
   render();
 }
