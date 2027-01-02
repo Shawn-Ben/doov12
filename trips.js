@@ -7,6 +7,7 @@
 import { social } from './social.js';
 import { store } from './store.js';
 import { initTripHome } from './triphome.js';
+import { balances, settle } from './settle.js';
 import { parsePlan, guessKind } from './quick.js';
 import { $, $$, esc, newId, ymd, parse, fmt, addD, diff, T, avS, ask, DOW, SHORT, fmtTime, timeSpan, durFrom, endTime, safeUrl, hostOf } from './util.js';
 
@@ -261,7 +262,7 @@ export function initTrips(api) {
       + (sug.length ? `<div class="chips sm tp-sug">${sug.map(s => `<button type="button" class="chip" data-pks="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>` : '')
       + (pack.length ? `<ul class="tp-checks">${pack.map(x => `<li><button type="button" class="plain tp-ck" role="checkbox" aria-checked="${!!x.done}" data-pk="${esc(x.id)}"><i aria-hidden="true">${x.done ? '✓' : ''}</i><span>${esc(x.t)}</span></button><button type="button" class="ic x" data-pkx="${esc(x.id)}" aria-label="Remove ${esc(x.t)}">&times;</button></li>`).join('')}</ul>` : '<p class="fin-none">Nothing on the list yet. Tap a suggestion or type your own.</p>') + '</section>';
   }
-  const planLi = (t, p, v) => `<li><button type="button" class="plain tp-li" data-pedit="${esc(p.id)}"><span><b>${kindOf(p)[0]} ${esc(p.name)}</b><small>${esc(dayTxt(t, p.day))}${p.time ? ' · ' + fmtTime(p.time) : ''}</small></span><span class="tp-v">${v}</span></button></li>`;
+  const planLi = (t, p, v, more = '') => `<li><button type="button" class="plain tp-li" data-pedit="${esc(p.id)}"><span><b>${kindOf(p)[0]} ${esc(p.name)}</b><small>${esc(dayTxt(t, p.day))}${p.time ? ' · ' + fmtTime(p.time) : ''}${more ? ' · ' + more : ''}</small></span><span class="tp-v">${v}</span></button></li>`;
   const inOrder = ps => ps.slice().sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b));
   function notesHtml(t, ps) {
     const b = inOrder(ps.filter(p => p.booked)), todo = inOrder(ps.filter(p => !p.booked && (p.kind === 'stay' || p.kind === 'travel')));
@@ -274,12 +275,42 @@ export function initTrips(api) {
     for (const p of l) { const k = KINDS[p.kind] ? p.kind : 'act'; by[k] = r2((by[k] || 0) + +p.cost); }
     return { l, total, n: l.length, each: n > 1 && total ? money(Math.ceil(total / n * 100) / 100, t.cur) : '', kinds: Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ ic: KINDS[k][0], name: KINDS[k][1], amt: money(v, t.cur), pct: v / total * 100, col: KINDS[k][2] })) };
   }
+  // ---------- Who owes whom (settle.js does the math) ----------
+  const paidOf = t => (Array.isArray(t.paid) ? t.paid : []);
+  const amt = (c, t) => money(c / 100, t.cur);
+  const verb = (u, one, many) => (u === me() ? one : many); // "You owe", "Sam owes"
+  function settled(t, ps) {
+    const b = balances(ps, t.members || [me()], paidOf(t)), pays = settle(b.people), mine = b.people.get(me())?.net || 0;
+    return { ...b, pays, mine, on: (t.members || []).length > 1 || pays.length > 0 || paidOf(t).length > 0, any: ps.some(p => +p.cost > 0 && p.payer) };
+  }
+  const owes = (t, s) => (s.mine < 0 ? `You owe ${amt(-s.mine, t)}` : s.mine > 0 ? `You get back ${amt(s.mine, t)}` : '');
+  function oweHtml(t, ps) {
+    const s = settled(t, ps); if (!s.on) return '';
+    const openSum = money(r2(s.open.reduce((a, p) => a + +p.cost, 0)), t.cur), hist = paidOf(t);
+    const todo = s.open.length ? `<p class="gr-note">${s.any ? '' : 'Open a plan below and pick who paid, and this works out who owes whom. '}${openSum} in ${many(s.open.length, 'cost')} ${s.open.length === 1 ? 'has' : 'have'} no payer yet.</p>` : '';
+    return `<section class="fin-card" id="tpOwe"><h4>Who owes whom</h4>${s.any || hist.length ? `<p class="so-me">${s.mine ? `<b>${owes(t, s)}</b>` : s.pays.length ? 'You\'re settled' : 'Everyone is settled 🎉'}</p>` : ''}`
+      + (s.pays.length ? `<ul class="so-list">${s.pays.map(x => `<li${x.f === me() || x.t === me() ? ' class="me"' : ''}>${avS(who(x.f), 'mini')}<span>${esc(nm(x.f))} ${verb(x.f, 'give', 'gives')} ${esc(x.t === me() ? 'you' : nm(x.t))} <b>${money(x.a, t.cur)}</b></span><button type="button" class="btn sm" data-tpaid="${esc(`${x.f}|${x.t}|${x.a}`)}" aria-label="Mark as paid: ${esc(nm(x.f))} to ${esc(x.t === me() ? 'you' : nm(x.t))}, ${money(x.a, t.cur)}">Mark paid</button></li>`).join('')}</ul>` : '')
+      + todo + '</section>'
+      + (s.any ? `<section class="fin-card"><h4>Each person</h4><ul class="fin-rows">${[...s.people].sort((a, b) => b[1].paid - a[1].paid || nm(a[0]).localeCompare(nm(b[0]))).map(([u, x]) => `<li class="so-p">${avS(who(u), 'mini')}<span><b>${esc(nm(u))}</b><small>Share: ${amt(x.share, t)}</small></span><span class="tp-v"><b>${amt(x.paid, t)}</b><small>paid</small></span></li>`).join('')}</ul></section>` : '')
+      + (hist.length ? `<section class="fin-card"><h4>Paid back<small>${hist.length}</small></h4><ul class="fin-rows">${hist.slice().reverse().map(x => `<li><span><b>${esc(nm(x.f))} → ${esc(x.t === me() ? 'you' : nm(x.t))}</b><small>${fmt(new Date(x.at || 0), SHORT)}</small></span><span class="fin-amt">${money(+x.a || 0, t.cur)}</span><button type="button" class="ic x" data-tpaidx="${esc(x.id)}" aria-label="Remove this payment">&times;</button></li>`).join('')}</ul></section>` : '');
+  }
+  // Add or take out one payment; Undo does the opposite to the list as it is by then, so nobody else's payment gets lost
+  async function setPaid(t, x, add, undoing) {
+    const now = tripById(t.id), list = now && paidOf(now).filter(y => y.id !== x.id); if (!now) return;
+    // Two taps, or two people marking the same one: only the first counts
+    if (add && !undoing && !settled(now, plansOf(t.id)).pays.some(y => y.f === x.f && y.t === x.t && Math.round(y.a * 100) === Math.round(x.a * 100))) { render(); return toast('That changed just now. Check the amounts again.'); }
+    if (add && list.length >= 200) return toast('That\'s the most payments a trip can keep.');
+    try { await ops.patch(t.id, { paid: add ? [...list, x] : list }); } catch (err) { console.warn('[Bukas] settle', err); return oops(); }
+    if (undoing) return;
+    toast(add ? `${money(x.a, t.cur)} marked as paid` : 'Payment removed', { label: 'Undo', fn: () => setPaid(t, x, !add, true) });
+  }
   function costHtml(t, ps) {
     const c = costs(t, ps);
-    if (!c.n) return '<div class="fin-card fin-empty"><p class="fin-big" aria-hidden="true">💸</p><h3>No costs yet</h3><p>Add a price when you type a plan, like “bus 6am ₱650”, or open a plan and fill in its cost.</p></div>';
+    if (!c.n) return '<div class="fin-card fin-empty"><p class="fin-big" aria-hidden="true">💸</p><h3>No costs yet</h3><p>Add a price when you type a plan, like “bus 6am ₱650”, or add one here.</p><div class="fin-acts"><button type="button" class="btn" data-tcost>＋ Add a cost</button></div></div>' + (paidOf(t).length ? oweHtml(t, ps) : '');
     return `<section class="fin-card fw-sum"><span class="fw-big">${money(c.total, t.cur)}</span><p>${c.each ? `${c.each} each if ${t.members.length} people split it evenly` : 'for the whole trip so far'}</p></section>`
+      + oweHtml(t, ps)
       + `<section class="fin-card"><h4>By kind</h4><div class="tp-kn">${c.kinds.map(k => `<div><span><b>${k.ic} ${k.name}</b><b class="tp-v">${k.amt}</b></span><span class="fin-bar" aria-hidden="true"><i style="width:${k.pct.toFixed(1)}%"></i></span></div>`).join('')}</div></section>`
-      + `<section class="fin-card"><h4>By plan<small>${c.n}</small></h4><ul class="fin-rows">${c.l.map(p => planLi(t, p, money(+p.cost, t.cur))).join('')}</ul></section>`;
+      + `<section class="fin-card"><h4>By plan<small>${c.n}</small></h4><ul class="fin-rows">${c.l.map(p => planLi(t, p, money(+p.cost, t.cur), (t.members || []).length > 1 || p.payer ? (p.payer ? `Paid by ${esc(nm(p.payer) === 'You' ? 'you' : nm(p.payer))}` : 'Who paid?') : '')).join('')}</ul><button type="button" class="lv-addb" data-tcost>＋ Add a cost</button></section>`;
   }
   function whoHtml(t) {
     const own = t.owner === me(), mem = t.members || [me()], inv = t.invited || [];
@@ -315,7 +346,7 @@ export function initTrips(api) {
     day: C(t => { const k = dayOf(t); return { n: dayNo(t, k), label: fmt(parse(k), { weekday: 'short', ...SHORT }), plans: plansOf(t.id).filter(p => p.day === k).sort(byTime).map(p => seen(t, p)) }; }),
     tabs: C(t => tabsHtml(t, plansOf(t.id), false)),
     count: C(t => { const a = diff(parse(t.start), T.today), n = daysOf(t).length; return over(t) ? { n: '✓', sub: `Ended ${fmt(parse(t.end), SHORT)}` } : a > 0 ? { n: a, u: a === 1 ? 'day to go' : 'days to go', sub: `Starts ${fmt(parse(t.start), { weekday: 'short', ...SHORT })}` } : { n: `Day ${1 - a}`, sub: n > 1 ? `of ${n} days` : 'Today is the day' }; }),
-    cost: C(t => { const c = costs(t, plansOf(t.id)); return { ...c, total: money(c.total, t.cur) }; }),
+    cost: C(t => { const c = costs(t, plansOf(t.id)), s = settled(t, plansOf(t.id)); return { ...c, owe: s.on ? owes(t, s) || (s.any && !s.open.length && !s.pays.length ? 'Everyone is settled' : '') : '', total: money(c.total, t.cur) }; }),
     pack: C(t => packOf(t)), notes: C(t => (t.notes || '').trim()), booked: C(t => inOrder(plansOf(t.id).filter(p => p.booked)).map(p => seen(t, p, true))),
     who: C(t => (t.members || [me()]).map(m => ({ name: nm(m), av: avS(who(m), 'mini'), me: m === me(), owner: m === t.owner }))),
     invited: C(t => (t.invited || []).length), canInvite: C(t => t.owner === me() && !local()),
@@ -436,7 +467,7 @@ export function initTrips(api) {
 
   // ---------- Plan window ----------
   const pdlg = $('#tpPlanDlg');
-  let PE = null, PT = null, PS = null, pKind = 'act', kAuto = false, pFin = false, pBook = false; // kAuto: the kind follows the name until you pick one
+  let PE = null, PT = null, PS = null, pKind = 'act', kAuto = false, pFin = false, pBook = false, pPay = '', pFor = new Set(), pWas = []; // kAuto: the kind follows the name until you pick one
   const setStart = api.picker($('#tpPTime'), 'time'), setEnd = api.picker($('#tpPEnd'), 'time');
   const HM = /^\d{2}:\d{2}$/;
   function drawKinds() {
@@ -479,16 +510,37 @@ export function initTrips(api) {
     $('#tpPPlace').value = (p || PS)?.place || ''; $('#tpPTo').value = p?.to || ''; $('#tpPUrl').value = (p || PS)?.url || '';
     $('#tpPCost').value = +p?.cost > 0 ? p.cost : ''; $('#tpCur').textContent = sym(t.cur || fin()?.cur());
     $('#tpPNote').value = (p || PS)?.note || '';
+    pPay = p?.payer || ''; pWas = p?.split || []; pFor = new Set(p?.all ? [] : pWas); drawPay();
     pBook = !!p?.booked; sw($('#tpBookSw'), pBook);
     pFin = p ? logged(p.id) : false; syncFin(); mapsHint();
     $('#tpPDel').hidden = !p; $('#tpPErr').textContent = ''; fold($('#tpPMoreT'), !!more || !!p || !!PS);
     show(pdlg); if (!p) setTimeout(() => $('#tpPName').focus(), 60);
   }
+  // Who paid, and who it's for (nobody picked: everyone on the trip)
+  const payers = () => { const t = PT && tripById(PT.id); return [...new Set([...(t?.members || []), pPay, ...pWas].filter(Boolean))]; }; // someone who left stays on the costs they're part of
+  function drawPay() {
+    const l = payers(), cost = r2(+$('#tpPCost').value || 0), all = !pFor.size || pFor.size === l.length, chip = (u, on) => `<button type="button" class="chip pchip" data-u="${esc(u)}" aria-pressed="${on}">${avS(who(u), 'mini')}${esc(nm(u))}</button>`;
+    $('#tpPayW').hidden = l.length < 2 || !(cost > 0); if ($('#tpPayW').hidden) return;
+    const f = document.activeElement?.closest?.('#tpPay,#tpFor') && [document.activeElement.parentElement.id, document.activeElement.dataset.u];
+    $('#tpPay').innerHTML = l.map(u => chip(u, u === pPay)).join('');
+    $('#tpFor').innerHTML = l.map(u => chip(u, all || pFor.has(u))).join('');
+    $('#tpFor').hidden = $('#tpForL').hidden = !pPay;
+    const n = all ? l.length : pFor.size, cur = PT && tripById(PT.id)?.cur;
+    $('#tpPayH').textContent = !pPay ? 'Pick who paid to see who owes whom in Costs.' : `${money(Math.ceil(cost / n * 100 - 1e-6) / 100, cur)} each for ${n} ${n === 1 ? 'person' : 'people'}`;
+    if (f) $(`#${f[0]} [data-u="${CSS.escape(f[1])}"]`)?.focus({ preventScroll: true });
+  }
+  $('#tpPay').addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (b) { pPay = pPay === b.dataset.u ? '' : b.dataset.u; drawPay(); } });
+  $('#tpFor').addEventListener('click', e => {
+    const b = e.target.closest('[data-u]'); if (!b) return;
+    const l = payers(), on = new Set(pFor.size ? pFor : l), u = b.dataset.u;
+    if (on.has(u)) { if (on.size < 2) return toast('A cost has to be for someone.'); on.delete(u); } else on.add(u);
+    pFor = on.size === l.length ? new Set() : on; drawPay();
+  });
   $('#tpKinds').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) { kAuto = false; pKind = b.dataset.kind; drawKinds(); syncFin(); mapsHint(); } });
   $('#tpPName').addEventListener('input', () => { const k = kAuto && (guessKind($('#tpPName').value) || 'act'); if (k && k !== pKind) { pKind = k; drawKinds(); syncFin(); mapsHint(); } });
   $('#tpPTime').addEventListener('input', syncEnd); $('#tpPTime').addEventListener('change', syncEnd);
   ['#tpPPlace', '#tpPTo'].forEach(s => $(s).addEventListener('input', mapsHint));
-  $('#tpPCost').addEventListener('input', syncFin);
+  $('#tpPCost').addEventListener('input', () => { syncFin(); drawPay(); });
   $('#tpFinSw').onclick = () => { pFin = !pFin; sw($('#tpFinSw'), pFin); };
   $('#tpBookSw').onclick = () => { pBook = !pBook; sw($('#tpBookSw'), pBook); };
   $('#tpPlanForm').addEventListener('submit', e => {
@@ -508,7 +560,7 @@ export function initTrips(api) {
       try {
         const p = { ...(PE || {}), id: PE?.id || newId().replace(/-/g, '').slice(0, 20), name: name.slice(0, 80), kind: pKind, day, time: tm, dur: en ? durFrom(tm, en) % 1440 : 0,
           place: $('#tpPPlace').value.trim().slice(0, 120), to: pKind === 'travel' ? $('#tpPTo').value.trim().slice(0, 120) : '', url: url ? safeUrl(url).slice(0, 500) : '',
-          cost, booked: pBook, note: $('#tpPNote').value.trim().slice(0, 500), by: PE?.by || me(), at: PE?.at || Date.now(), updated: Date.now() };
+          cost, payer: cost ? pPay : '', split: cost && pPay ? (pFor.size ? [...pFor] : payers()) : [], all: !!(cost && pPay && !pFor.size), booked: pBook, note: $('#tpPNote').value.trim().slice(0, 500), by: PE?.by || me(), at: PE?.at || Date.now(), updated: Date.now() };
         delete p.trip;
         await ops.put(t.id, p);
         await syncMoney(t, p, pFin && !$('#tpFinSw').hidden);
@@ -634,6 +686,9 @@ export function initTrips(api) {
     else if ('tgohide' in d) { const was = setn(); store.setPrefs({ trp: { ...was, go: [...(was.go || []), t.id].slice(-60) } }); render(); toast('Checklist hidden', { label: 'Undo', fn: () => { store.setPrefs({ trp: { ...setn(), go: (setn().go || []).filter(x => x !== t.id) } }); render(); } }); }
     else if (d.tview) { mode = d.tview; keep('doo.trp.days', mode); gwrap.dataset.scrolled = ''; render(); }
     else if (d.padd !== undefined) openPlan(t, null, d.padd ? { day: d.padd } : null);
+    else if (d.tpaid) { const [f, to, a] = d.tpaid.split('|'); setPaid(t, { id: newId().replace(/-/g, '').slice(0, 12), f, t: to, a: +a, by: me(), at: Date.now() }, true); }
+    else if (d.tpaidx) { const x = paidOf(t).find(y => y.id === d.tpaidx); if (x) setPaid(t, x, false); }
+    else if ('tcost' in d) openPlan(t, null, null, true);
     else if (d.pedit) { const p = plansOf(t.id).find(x => x.id === d.pedit); if (p) openPlan(t, p); }
     else if ('tedit' in d) openTrip(t);
     else if ('tinv' in d) { TI = t.id; drawInv(); show(idlg); }

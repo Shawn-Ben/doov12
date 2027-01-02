@@ -2672,7 +2672,7 @@ function remind() {
     }
   }
   keep('doo.rem', [...sent].slice(-100));
-  fin?.remind(); rems?.remind(); counters.remind(love?.since());
+  fin?.remind(); rems?.remind(); counters.remind(love?.since()); love?.remind();
 }
 // A notification from the open app. When this device already gets it from the server, it's only a small pop-up in the app, so it never comes twice.
 // timed: it needs the server's every-15-minutes schedule (the morning summary doesn't)

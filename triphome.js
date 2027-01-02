@@ -9,7 +9,7 @@ const W = {
   next: { t: 'Next up', i: '⏭️', d: 'Your next plan, with a button to its place on the map' },
   days: { t: 'Days', i: '🗓', d: 'Each day\'s plans, in order' },
   count: { t: 'Countdown', i: '⏳', d: 'Days to go, or which day you\'re on' },
-  cost: { t: 'Costs', i: '💸', d: 'What the trip adds up to' },
+  cost: { t: 'Costs', i: '💸', d: 'What the trip adds up to, and who owes whom' },
   pack: { t: 'Packing', i: '🎒', d: 'Tick things off as you pack' },
   who: { t: 'Who\'s going', i: '👥', d: 'Everyone on the trip' },
   notes: { t: 'Bookings', i: '📝', d: 'What\'s booked, and your notes' },
@@ -71,7 +71,7 @@ export function initTripHome(api, F, view) {
     cost(z) {
       const c = F.cost();
       if (!c.n) return { h: z === 'small' ? small('cost', '<span class="hw-nm">No costs yet</span>', 'Add one to a plan') : `<h3>Costs</h3>${none('Add a cost to any plan, and the trip\'s total shows here.')}`, page: 'cost' };
-      const n = `<span class="lw-n fw-n" style="--l:${Math.max(5, c.total.length)}">${c.total}</span>`, sub = c.each ? `${c.each} each, split evenly` : plural(c.n, 'plan') + ' with a cost';
+      const n = `<span class="lw-n fw-n" style="--l:${Math.max(5, c.total.length)}">${c.total}</span>`, sub = c.owe ? c.owe : c.each ? `${c.each} each, split evenly` : plural(c.n, 'plan') + ' with a cost';
       if (z === 'small') return { h: small('cost', n, sub), page: 'cost' };
       const rows = `<span class="lw-rows fw-sums">${c.kinds.slice(0, z === 'large' ? 6 : 3).map(k => `<span><b>${k.ic} ${k.name}</b><small>${k.amt}</small></span>`).join('')}</span>`;
       return z === 'wide' ? { h: `<h3>Costs</h3><span class="hw-tx">${n}<span class="lw-s">${sub}</span></span>${rows}`, page: 'cost', cls: ' hw-two' } : { h: `<h3>Costs</h3>${n}<span class="lw-s">${sub}</span>${rows}`, page: 'cost' };

@@ -234,6 +234,18 @@ service cloud.firestore {
           && request.resource.data.title is string && request.resource.data.title.size() <= 120
           && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() < 400000));
       }
+      // What's inside an open-later letter. Your partner can read it only once its time has come; until then the writer can
+      // still change it, and after that nobody can. Never listed, only asked for one at a time.
+      match /letters/{lid} {
+        function okLetter(d) {
+          return d.keys().hasOnly(['by', 'text', 'open']) && d.by == me() && d.open is timestamp
+            && d.text is string && d.text.size() > 0 && d.text.size() <= 5000;
+        }
+        allow get: if signedIn() && inLove(id) && (resource == null || resource.data.by == me() || request.time >= resource.data.open);
+        allow create: if signedIn() && inLove(id) && okLetter(request.resource.data);
+        allow update: if signedIn() && inLove(id) && resource.data.by == me() && request.time < resource.data.open && okLetter(request.resource.data);
+        allow delete: if signedIn() && inLove(id);
+      }
     }
 
     // Day counters about a friend: private (members = [owner]) or shared (members = [owner, friend]).
@@ -429,6 +441,7 @@ service cloud.firestore {
           && (!('arrive' in d) || (d.arrive is string && d.arrive.size() <= 120))
           && (!('notes' in d) || (d.notes is string && d.notes.size() <= 2000))
           && (!('pack' in d) || (d.pack is list && d.pack.size() <= 100))
+          && (!('paid' in d) || (d.paid is list && d.paid.size() <= 200))
           && (!('cur' in d) || (d.cur is string && d.cur.size() <= 4));
       }
       allow read: if signedIn() && (me() in resource.data.members || me() in resource.data.invited);
@@ -472,7 +485,9 @@ service cloud.firestore {
           && (!('to' in request.resource.data) || (request.resource.data.to is string && request.resource.data.to.size() <= 120))
           && (!('url' in request.resource.data) || (request.resource.data.url is string && request.resource.data.url.size() <= 500))
           && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 500))
-          && (!('cost' in request.resource.data) || (request.resource.data.cost is number && request.resource.data.cost >= 0 && request.resource.data.cost <= 1000000000));
+          && (!('cost' in request.resource.data) || (request.resource.data.cost is number && request.resource.data.cost >= 0 && request.resource.data.cost <= 1000000000))
+          && (!('payer' in request.resource.data) || (request.resource.data.payer is string && request.resource.data.payer.size() <= 128))
+          && (!('split' in request.resource.data) || (request.resource.data.split is list && request.resource.data.split.size() <= 40));
       }
     }
 

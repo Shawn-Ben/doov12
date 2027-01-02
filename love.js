@@ -7,13 +7,15 @@
 //                          title, date, note, rating, status, url, photo, folder, done, doneOn, emoji, type, pl, by, at
 //                          To go! places are saved as kind item with sec "togo"; type: Dinner, Beach or your own; pl: "tripId/planId" once added to Plans
 //                          Year Wrapped entries are kind item with sec "wrap": title (the place), date, note
+//                          Open-later letters have sec "letter" (the envelope; see letters.js)
 //                          Photobooth strips have sec "booth" (see booth.js)
 import { social } from './social.js';
 import { store } from './store.js';
 import { initGrid, nextSize, sizeOf } from './widgets.js';
 import { initBooth } from './booth.js';
+import { initLetters } from './letters.js';
 import { squeeze } from './crop.js';
-import { $, $$, esc, newId, ymd, parse, fmt, LONG, MONTHS, T, avS, safeUrl, hostOf, ask, diff, IMG } from './util.js';
+import { $, $$, esc, newId, ymd, parse, fmt, addM, LONG, MONTHS, T, avS, safeUrl, hostOf, ask, diff, IMG } from './util.js';
 
 const HEARTS = '<svg class="lv-logo" viewBox="0 0 64 48" aria-hidden="true"><path d="M22 44C10 34 3 27 3 17A10 10 0 0 1 22 12a10 10 0 0 1 19 5c0 10-7 17-19 27z" fill="#F06292"/><path d="M42 44C30 34 23 27 23 17a10 10 0 0 1 19-5 10 10 0 0 1 19 5c0 10-7 17-19 27z" fill="none" stroke="#E2336B" stroke-width="3.5"/></svg>';
 // Built-in cards. tabs: two lists (like Watched / Want to watch); rate: hearts; check: tick off when done
@@ -26,10 +28,11 @@ const BUILT = {
   bucket: { t: 'Bucket list', i: '🪣', one: 'Bucket list item', ph: 'e.g. Watch the sunrise in Batanes', check: true, empty: ['Things to do together someday. Tick them off as you go.'] },
   link: { t: 'Docs & links', i: '🔗', one: 'Link', ph: 'Name (e.g. Our trip plan)', url: true, empty: ['Keep your shared Google Docs, playlists and lists here.'] },
   wrap: { t: 'Year Wrapped', i: '🎁', one: 'Place', ph: 'e.g. El Poco Cantina, Taft', as: 'item', date: true, need: true, note: true, own: true }, // own: drawn by wrapped()
+  letter: { t: 'Open-later letters', s: 'Letters', i: '💌', one: 'Letter', as: 'item', own: true }, // drawn by letters.js
 };
 // Widgets: the page to start with, and what the Add widget list says
-const START = [['days', 'small'], ['ctr', 'medium'], ['wrap', 'small'], ['booth', 'large'], ['togo', 'small'], ['date', 'medium'], ['movie', 'small'], ['game', 'small'], ['idea', 'small'], ['bucket', 'medium'], ['link', 'medium']];
-const ABOUT = { days: 'How long you two have been together', ctr: 'One of your day counters, with its theme and photo', booth: 'One photo strip a month, 0/12 to 12/12', wrap: 'The places you went to, by year and month', togo: 'Places you want to go', date: 'Your dates, with photos', movie: 'Watched and want to watch', game: 'Played and want to play', idea: 'Date ideas, and one picked for you', bucket: 'Things to do together someday', link: 'Shared docs, playlists and lists' };
+const START = [['days', 'small'], ['ctr', 'medium'], ['wrap', 'small'], ['booth', 'large'], ['togo', 'small'], ['date', 'medium'], ['movie', 'small'], ['game', 'small'], ['idea', 'small'], ['bucket', 'medium'], ['link', 'medium'], ['letter', 'small']];
+const ABOUT = { days: 'How long you two have been together', ctr: 'One of your day counters, with its theme and photo', booth: 'One photo strip a month, 0/12 to 12/12', wrap: 'The places you went to, by year and month', togo: 'Places you want to go', date: 'Your dates, with photos', movie: 'Watched and want to watch', game: 'Played and want to play', idea: 'Date ideas, and one picked for you', bucket: 'Things to do together someday', link: 'Shared docs, playlists and lists', letter: 'Notes that stay sealed until a day you pick' };
 // Types of date for To go! (a typed one works too). food: goes to Plans as a meal
 const TYPES = { Dinner: '🍽️', Lunch: '🥪', Coffee: '☕', Movie: '🎬', Beach: '🏖️', 'Out of town': '🚗', 'Stay in': '🏠' };
 const PLAN_KIND = { Dinner: 'food', Lunch: 'food', Coffee: 'food', Beach: 'sight', 'Out of town': 'sight' };
@@ -105,7 +108,7 @@ export function initLove(api) {
     if (openK && !names(openK)) openK = ''; // your partner deleted that card
     if (openK) {
       const at = $('.lv-wrl', view), was = at?.dataset.p, top = at?.scrollTop;
-      if (paint(`<div class="lw-back"><button type="button" class="btn sm" id="lwBack"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg> Love</button></div><div class="lw-open">${openK === 'ctr' ? ctrPage() : openK === 'booth' ? booth.wall() : openK === 'wrap' ? wrapped() : card(openK)}</div>`)) {
+      if (paint(`<div class="lw-back"><button type="button" class="btn sm" id="lwBack"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg> Love</button></div><div class="lw-open">${openK === 'ctr' ? ctrPage() : openK === 'booth' ? booth.wall() : openK === 'wrap' ? wrapped() : openK === 'letter' ? letters.page() : card(openK)}</div>`)) {
         const now = $('.lv-wrl', view); if (now && now.dataset.p === was) now.scrollTop = top; // stay in place after an edit
       }
       return;
@@ -142,7 +145,7 @@ export function initLove(api) {
 
   function tile({ k, s }) {
     const c = names(k), ct = k === 'ctr' && ctr(), t = esc(s === 'small' ? c.s || c.t : c.t);
-    return `<div class="lw lv-card ${s}${k === 'days' ? ' pink' : ct ? ' cx' : ''}" data-k="${esc(k)}"><button type="button" class="plain lw-in">${ct ? api.counters.cardHTML(ct, 'span') : `<span class="lw-t"><span aria-hidden="true">${esc(c.i)}</span> ${t}</span>`}${ct ? '' : k === 'ctr' ? `<span class="lw-s">${ctrs().length ? 'Tap to pick one of your counters' : 'Tap to add one'}</span>` : k === 'days' ? daysTile(s) : k === 'booth' ? booth.tile(s) : listTile(k, c, s)}</button>
+    return `<div class="lw lv-card ${s}${k === 'days' ? ' pink' : ct ? ' cx' : ''}" data-k="${esc(k)}"><button type="button" class="plain lw-in">${ct ? api.counters.cardHTML(ct, 'span') : `<span class="lw-t"><span aria-hidden="true">${esc(c.i)}</span> ${t}</span>`}${ct ? '' : k === 'ctr' ? `<span class="lw-s">${ctrs().length ? 'Tap to pick one of your counters' : 'Tap to add one'}</span>` : k === 'days' ? daysTile(s) : k === 'booth' ? booth.tile(s) : k === 'letter' ? letters.tile(s) : listTile(k, c, s)}</button>
       <button type="button" class="plain lw-tool rm" data-wrm="${esc(k)}" aria-label="Remove ${esc(c.t)}"><i aria-hidden="true">−</i></button><button type="button" class="plain lw-tool rs" data-wrs="${esc(k)}" aria-label="Change the size of ${esc(c.t)}, now ${s}"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button></div>`;
   }
   // Lovers counter: the day counter you picked. Until you pick, your "as lovers" one with your partner, if there is one
@@ -285,7 +288,7 @@ export function initLove(api) {
     paint(`<div class="lv-head">${HEARTS}<h2>Love</h2></div>
       ${inc.map(p => `<div class="lv-card lv-inv">${avS(social.s.profiles.get(p.by), 'lg')}<p><b>${esc(fname(p.by))}</b> wants to set you as their partner 💞</p><div><button class="btn sm ok" data-acc="${esc(p.id)}">Accept</button><button class="btn sm" data-dec="${esc(p.id)}">Decline</button></div></div>`).join('')}
       ${out ? `<div class="lv-card lv-inv"><p>Waiting for <b>${esc(fname(partner(out)))}</b> to accept… 💌</p><button class="btn sm" data-dec="${esc(out.id)}">Cancel</button></div>`
-        : `<div class="lv-card"><p class="lv-intro">A little shared space for the two of you: movies, games, dates, places to go, date ideas, a bucket list, your docs, a photobooth wall and a Year Wrapped. Pick your partner from your friends; they'll need to accept.</p>
+        : `<div class="lv-card"><p class="lv-intro">A little shared space for the two of you: movies, games, dates, places to go, date ideas, a bucket list, your docs, letters to open later, a photobooth wall and a Year Wrapped. Pick your partner from your friends; they'll need to accept.</p>
           ${fr.length ? `<div class="lv-pickfr">${fr.map(fid => `<button type="button" class="chip pchip" data-ask="${esc(fid)}">${avS(social.s.profiles.get(fid), 'mini')}${esc(fname(fid))}</button>`).join('')}</div>` : '<p class="hint">Add a friend first.</p>'}</div>`}`);
   }
 
@@ -310,7 +313,7 @@ export function initLove(api) {
     if (t.closest('#lvEnd')) {
       const p = active(); if (!p) return;
       if (!(await ask(`Remove ${fname(partner(p))} as your partner? This deletes the Love page for both of you, including everything on it.`))) return;
-      try { for (const x of items) await social.delLoveItem(p.id, x.id); await social.endLove(p.id); toast('Partner removed'); } catch (x) { console.warn(x); oops(); }
+      try { for (const x of items) { if (x.sec === 'letter') await social.delLetter(p.id, x.id); await social.delLoveItem(p.id, x.id); } await social.endLove(p.id); toast('Partner removed'); } catch (x) { console.warn(x); oops(); }
       return;
     }
     if (t.closest('#lwEdit')) return setEdit(!editing), $('#lwEdit').focus();
@@ -325,7 +328,7 @@ export function initLove(api) {
     const rs = t.closest('[data-wrs]');
     if (rs) { const { on, off } = layout(), k = rs.dataset.wrs; saveLayout(on.map(w => (w.k === k ? { k, s: nextSize(w.s) } : w)), off); return refocus(k, '.rs'); }
     const w = t.closest('.lw'); if (w) { if (!editing) openW(w.dataset.k); return; }
-    if (booth.click(t)) return;
+    if (booth.click(t) || letters.click(t)) return;
     const cu = t.closest('[data-cuse]'); if (cu) { useCtr(cu.dataset.cuse); return $(`[data-cuse="${CSS.escape(cu.dataset.cuse)}"]`, view)?.focus({ preventScroll: true }); }
     const cc = t.closest('[data-cedt]'); if (cc) return api.counters.open(cc.dataset.cedt);
     if (t.closest('[data-cnew]')) { const p = active(); return p && api.counters.open(null, partner(p), { kind: 'lovers', since: meta()?.since, done: useCtr }); }
@@ -371,6 +374,18 @@ export function initLove(api) {
   const booth = initBooth(api, {
     items: () => entries('booth'), look: () => items.find(x => x.id === 'booth-look'), save, render: () => render(), names: () => `${S.user?.name || 'Me'} & ${social.s?.profiles.get(partner(active() || { members: [] }))?.name || 'you'}`,
     del: async id => { const p = active(); if (!p) return false; try { await social.delLoveItem(p.id, id); return true; } catch (y) { console.warn(y); oops(); return false; } },
+  });
+
+  // Days worth a letter: the next monthsary and anniversary, your partner's birthday, and a year from now
+  function letterDays() {
+    const m = meta()?.since, out = [], s = /^\d{4}-\d{2}-\d{2}$/.test(m || '') ? parse(m) : null, after = (from, step) => { for (let i = step; i < 2400; i += step) { const d = addM(from, i); if (d > T.today) return ymd(d); } };
+    if (s && s <= T.today) { const mo = after(s, 1), yr = after(s, 12); if (mo && mo !== yr) out.push(['Next monthsary', mo]); if (yr) out.push(['Anniversary', yr]); }
+    const p = active(), b = p && social.s?.profiles.get(partner(p))?.bday; // 'MM-DD'
+    if (/^\d{2}-\d{2}$/.test(b || '')) { const y = T.today.getFullYear(), at = n => { const d = new Date(n, +b.slice(0, 2) - 1, +b.slice(3)); return d.getMonth() === +b.slice(0, 2) - 1 ? d : new Date(n, 1, 28); }; out.push(['Their birthday', ymd(at(y) > T.today ? at(y) : at(y + 1))]); }
+    return [...out, ['In a year', ymd(addM(T.today, 12))]];
+  }
+  const letters = initLetters(api, {
+    me, pair: () => active()?.id || '', partner: () => partner(active() || { members: [] }), list: () => entries('letter'), put: x => save(x), del: id => social.delLoveItem(active().id, id), id: () => lid(), days: letterDays,
   });
 
   // To go! → Plans: pick a trip (or start one), then the usual plan window opens, filled in
@@ -531,5 +546,5 @@ export function initLove(api) {
     return out.sort((a, b) => a.rank - b.rank || (b.at || '').localeCompare(a.at || ''));
   }
 
-  return { render, since, find, paired: () => social.on && !!active(), addPhoto, home() { openK = ''; editing = false; homeY = 0; booth.home(); }, stop() { unsub?.(); unsub = null; pairOn = ''; items = []; openK = ''; editing = false; last = ''; } };
+  return { render, since, find, remind: () => { if (active()) letters.remind(); }, paired: () => social.on && !!active(), addPhoto, home() { openK = ''; editing = false; homeY = 0; booth.home(); }, stop() { unsub?.(); unsub = null; pairOn = ''; items = []; openK = ''; editing = false; last = ''; } };
 }

@@ -700,6 +700,13 @@
     <input class="f" id="tpPUrl" type="url" inputmode="url" maxlength="500" placeholder="https://">
     <label class="lbl" for="tpPCost">Cost <small>(optional)</small></label>
     <span class="fin-money"><span id="tpCur" aria-hidden="true">₱</span><input class="f" id="tpPCost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"></span>
+    <div id="tpPayW" hidden>
+      <span class="lbl" id="tpPayL">Who paid?</span>
+      <div class="chips sm" id="tpPay" role="group" aria-labelledby="tpPayL"></div>
+      <span class="lbl" id="tpForL">Who is it for?</span>
+      <div class="chips sm" id="tpFor" role="group" aria-labelledby="tpForL"></div>
+      <p class="hint" id="tpPayH" aria-live="polite"></p>
+    </div>
     <button type="button" class="w-row tog" role="switch" id="tpFinSw" aria-checked="false" hidden><span class="w-t"><b>Log it in Finance</b><small></small></span><i aria-hidden="true"></i></button>
     <button type="button" class="w-row tog" role="switch" id="tpBookSw" aria-checked="false"><span class="w-t"><b>Booked</b><small>Tickets bought or a reservation made</small></span><i aria-hidden="true"></i></button>
     <label class="lbl" for="tpPNote">Notes <small>(optional)</small></label>
@@ -892,6 +899,59 @@
   </form>
 </dialog>
 
+<dialog class="dlg small2" id="grCDlg" aria-labelledby="grCT">
+  <form class="dlg-body" id="grCForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="grCT">Add course</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <label class="lbl" for="grCN">Course</label>
+    <input class="f" id="grCN" maxlength="60" placeholder="e.g. Data Structures and Algorithms">
+    <div class="fin-2">
+      <div><label class="lbl" for="grCU">Units</label><input class="f" id="grCU" type="text" inputmode="decimal" maxlength="5" placeholder="e.g. 3"></div>
+      <div><label class="lbl" for="grCC">Code <small>(optional)</small></label><input class="f" id="grCC" maxlength="20" placeholder="e.g. CS 201"></div>
+    </div>
+    <label class="lbl" for="grCTerm">Semester</label>
+    <select class="f" id="grCTerm"></select>
+    <button type="button" class="w-row tog" role="switch" id="grCAvg" aria-checked="true"><span class="w-t"><b>Count it in my average</b><small>Turn off for courses your school leaves out, like PE or NSTP</small></span><i aria-hidden="true"></i></button>
+    <p class="err" role="alert" id="grCErr"></p>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="grCDel" hidden>Remove</button><button type="submit" class="btn">Save</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="grPDlg" aria-labelledby="grPT">
+  <form class="dlg-body" id="grPForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="grPT">Add a part</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="fin-2 gr-nw">
+      <div><label class="lbl" for="grPN">Part</label><input class="f" id="grPN" maxlength="30" placeholder="e.g. Quizzes"></div>
+      <div><label class="lbl" for="grPW">Counts for %</label><input class="f" id="grPW" type="text" inputmode="decimal" maxlength="5" placeholder="e.g. 30"></div>
+    </div>
+    <div class="chips sm" id="grPSug" role="group" aria-label="Common parts"></div>
+    <span class="lbl">Scores <small id="grPPct" aria-live="polite"></small></span>
+    <div id="grPS"></div>
+    <button type="button" class="btn sm" id="grPAdd">＋ Add a score</button>
+    <p class="hint">Leave a score blank until you have it.</p>
+    <p class="err" role="alert" id="grPErr"></p>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="grPDel" hidden>Delete</button><button type="submit" class="btn">Save</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="grTDlg" aria-labelledby="grTT">
+  <form class="dlg-body" id="grTForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="grTT">New semester</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <input class="f" id="grTN" maxlength="30" placeholder="e.g. 1st sem 2027–28" aria-label="Semester name">
+    <p class="err" role="alert" id="grTErr"></p>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="grTDel" hidden>Delete</button><button type="submit" class="btn">Save</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="grBDlg" aria-labelledby="grBT">
+  <form class="dlg-body" id="grBForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="grBT">Grade table</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="fin-dsub">The lowest percent for each grade. Change these to match your school, and leave out grades it doesn't use. Percents are rounded to the nearest whole number first, so 96.5 counts as 97.</p>
+    <ul class="gr-tab" id="grBL"></ul>
+    <p class="err" role="alert" id="grBErr"></p>
+    <div class="dlg-actions"><button type="button" class="btn" id="grBReset" hidden>Reset</button><button type="submit" class="btn">Save</button></div>
+  </form>
+</dialog>
+
 <dialog class="dlg small2" id="fsDlg">
   <form class="dlg-body" id="fsForm" autocomplete="off" novalidate>
     <div class="dlg-top"><h2 id="fsTitle">New section</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
@@ -1001,6 +1061,30 @@
     <button type="button" class="plain bw-x" data-close aria-label="Close">&times;</button>
   </div>
 </dialog>
+<dialog class="dlg small2" id="ltDlg" aria-labelledby="ltT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="ltT">Letter</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="lt-paper"><p id="ltBody" aria-live="polite"></p></div>
+    <p class="hint" id="ltBy"></p>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="ltDel" hidden>Delete</button><button type="button" class="btn" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog class="dlg small2" id="ltEd" aria-labelledby="ltEdT">
+  <form class="dlg-body" id="ltForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="ltEdT">A letter</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <label class="lbl" for="ltTitle">On the envelope <small>(they see this right away)</small></label>
+    <input class="f" id="ltTitle" maxlength="80" placeholder="e.g. For our anniversary">
+    <label class="lbl" for="ltText">Your letter <small id="ltN" aria-live="polite"></small></label>
+    <textarea class="f" id="ltText" maxlength="5000" rows="8"></textarea>
+    <label class="lbl" for="ltDate">Opens on</label>
+    <div class="chips sm" id="ltDays" role="group" aria-label="Days to pick"></div>
+    <input class="f" type="date" id="ltDate">
+    <p class="err" role="alert" id="ltEdErr"></p>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="ltEdDel" hidden>Delete</button><button type="submit" class="btn" id="ltOk">Seal it</button></div>
+  </form>
+</dialog>
+
 <dialog class="dlg small2" id="lvDlg">
   <form class="dlg-body" id="lvForm" autocomplete="off" novalidate>
     <div class="dlg-top"><h2 id="lvTitle">Add</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>

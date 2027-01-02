@@ -7,6 +7,7 @@
 import { social } from './social.js';
 import { store } from './store.js';
 import { normT } from './colors.js';
+import { initGrades } from './grades.js';
 import { $, $$, esc, newId, fmtTime, addD, ymd, T, pick, prio, markable, PNAME, tone, label, dueText, diff, avS, ask, DOW, fmt, parse, LONG } from './util.js';
 
 const TYPES = ['Project', 'Course', 'Thesis'];
@@ -35,6 +36,8 @@ export function initFolders(api) {
   const me = () => S.user?.uid;
   const view = $('#portfolio'), dlg = $('#fdDlg'), sdlg = $('#fsDlg');
   let open = null, D = null, showArch = false, SE = null; // open folder id, folder being edited, archived list open, section being edited
+
+  const grades = initGrades(api, view, { folders: () => list(), render: () => render() });
 
   // ---------- Data ----------
   const all = () => (social.on ? social.s?.folders || [] : store.prefs.folders || []);
@@ -77,6 +80,7 @@ export function initFolders(api) {
   // ---------- Render ----------
   function render() {
     if (view.hidden) return;
+    if (grades.draw()) { view.className = 'view pf'; return; }
     const f = open && byId(open);
     if (open && !f) open = null;
     view.className = 'view pf' + (f ? thCls(f) : '');
@@ -96,7 +100,7 @@ export function initFolders(api) {
     view.innerHTML = `<div class="pf-top"><button class="ic" id="pfBack" aria-label="Back to folders"><svg class="arw l" aria-hidden="true"><use href="#i-arw"/></svg></button>
       <h2 class="pf-name">${esc(f.name)}</h2>${typeB(f)}<button class="ic${pinned ? ' on' : ''}" id="pfPin" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin folder' : 'Pin folder to the top'}" title="${pinned ? 'Unpin' : 'Pin to top'}">📌</button><button class="ic" id="pfEdit" aria-label="Edit folder">✎</button></div>
       <div class="pf-hero" aria-hidden="true"></div>
-      <div class="fin-card pf-info"><p class="pf-sub">${todo} to do · ${ts.length} task${ts.length === 1 ? '' : 's'}${mem.length ? ' · shared with ' + mem.map(m => esc(fname(m))).join(', ') : ''}${archs().includes(f.id) ? ' · archived' : ''}</p>${sched}</div>
+      <div class="fin-card pf-info"><p class="pf-sub">${todo} to do · ${ts.length} task${ts.length === 1 ? '' : 's'}${mem.length ? ' · shared with ' + mem.map(m => esc(fname(m))).join(', ') : ''}${archs().includes(f.id) ? ' · archived' : ''}</p>${sched}</div>${grades.folderRow(f)}
       ${secs.length && ts.length ? '<p class="pf-dnd">Tip: hold and drag a task onto a section to move it.</p>' : ''}<div class="pf-tasks">${body}</div>
       <div class="pf-acts"><button class="btn" id="pfAdd" type="button">＋ Add task</button><button class="btn" id="pfSecAdd" type="button">＋ Add section</button></div>`;
     api.bgfx(f.theme, $('.pf-hero', view), true);
@@ -127,7 +131,7 @@ export function initFolders(api) {
   }
   function renderList() {
     const fs = list(), live = fs.filter(f => !archs().includes(f.id)), arch = fs.filter(f => archs().includes(f.id));
-    view.innerHTML = `<div class="pf-top"><h2 class="pf-name">Portfolio</h2><button class="btn sm" id="pfLoad" type="button">📄 Upload study load</button></div>
+    view.innerHTML = `<div class="pf-top"><h2 class="pf-name">Portfolio</h2><button class="btn sm" id="pfLoad" type="button">📄 Upload study load</button></div>${grades.tile()}
       <div class="pf-grid">${live.map(fcard).join('')}<button class="plain pf-card pf-new" id="pfNew" type="button"><span class="pf-front"><b>＋</b>New folder</span></button></div>
       ${fs.length ? '' : '<p class="hint">Folders collect tasks: a class, a project, your thesis… Tasks in folders still show in Tasks and Calendar.</p>'}
       ${arch.length ? `<button class="pf-archt" id="pfArchT" type="button" aria-expanded="${showArch}">🗄 Archived (${arch.length}) <svg aria-hidden="true"><use href="#i-chev"/></svg></button>${showArch ? `<div class="pf-grid">${arch.map(fcard).join('')}</div>` : ''}` : ''}`;
@@ -182,6 +186,7 @@ export function initFolders(api) {
 
   view.addEventListener('click', e => {
     if (eatClick) { eatClick = false; return; }
+    if (grades.click(e)) return;
     const m = e.target.closest('[data-fm]'); if (m) return fmenu(m);
     const c = e.target.closest('[data-fd]'); if (c) { open = c.dataset.fd; render(); scrollTo(0, 0); return; }
     if (e.target.closest('#pfNew')) return edit(null);
@@ -380,13 +385,13 @@ export function initFolders(api) {
 
   return {
     render, list, byId, classes, publish, put, drop: del, add: () => edit(null),
-    reset() { open = null; },
-    openId(id) { if (byId(id)) { open = id; render(); } },
+    reset() { open = null; grades.reset(); },
+    openId(id) { if (byId(id)) { grades.reset(); open = id; render(); } },
     // Search: folders by name, type or section
     find(w, all) {
-      return list().filter(f => all(w, f.name, f.type, ...(f.sections || []).map(x => x.name)))
+      return [...grades.find(w, all), ...list().filter(f => all(w, f.name, f.type, ...(f.sections || []).map(x => x.name)))
         .map(f => ({ key: 'fo:' + f.id, ic: '📁', t: f.name, sub: [f.type || 'Folder', archs().includes(f.id) && 'Archived'].filter(Boolean).join(' · '),
-          go: () => { api.setSec('portfolio'); open = f.id; render(); } }));
+          go: () => { api.setSec('portfolio'); open = f.id; render(); } }))];
     },
     // Folder + section pickers for the task editor
     options: cur => '<option value="">Folder: None</option>' + list().filter(f => !archs().includes(f.id) || f.id === cur).map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>📁 ${esc(f.name)}${(f.members || []).length > 1 ? ' 👥' : ''}</option>`).join(''),

@@ -18,14 +18,15 @@
 //   folders/{id}                owner, members[] (owner only, or shared with friends), name, theme, at, updated
 //   love/{pairId}               members[2], by, ok{uid: true}, at   (pairId = the two uids sorted, joined by _)
 //   love/{pairId}/items/{id}    kind, title, date, note, rating, status, url, photo, by, at
+//   love/{pairId}/letters/{id}  by, text, open: what's inside an open-later letter; your partner can read it only from then on (letters.js)
 //   funds/{id}                  name, quota, cur, freq, start, target, code, members[], roles{uid: role}, invited[], banned[], rt, jc, at, updated
 //   funds/{id}/contribs/{cid}   uid (whose), by (who logged it), amt, date, note, at
 //   fundCodes/{code}            fund, name   (look up a group code to join)
 //   users/{uid}/money/{id}      kind (in|out), amt, cat, note, date, fc (fundId/cid when it came from a fund), bl (billId/date for a paid bill)
 //   bills/{id}                  name, amt, cur, cycle, kind (bill|sub), start, mode (split|payer), payer, owner, members[], invited[],
 //                               paid{'YYYY-MM-DD_uid': true}, pk (the key a tick changed), rt, at, updated
-//   trips/{id}                  name, dest, start, end, arrive, notes, pack[{id, t, done}], cur, owner, members[], invited[], rt, at, updated
-//   trips/{id}/plans/{pid}      day, time, dur, name, kind, place, to, url, cost, booked, note, by, at, updated
+//   trips/{id}                  name, dest, start, end, arrive, notes, pack[{id, t, done}], paid[{id, f, t, a, by, at}], cur, owner, members[], invited[], rt, at, updated
+//   trips/{id}/plans/{pid}      day, time, dur, name, kind, place, to, url, cost, payer, split[], all, booked, note, by, at, updated
 import { cleanProfile } from './auth.js';
 import { descId, asMine, catOf } from './util.js';
 import { store } from './store.js';
@@ -193,7 +194,7 @@ export const social = {
     const out = [], add = (how, what, run) => out.push({ how, what, run }), has = l => (l || []).includes(fid);
     for (const p of st.love) if (has(p.members)) add('end', p.ok?.[me] && p.ok?.[fid] ? 'your Love page' : 'the partner request', async () => {
       const s = await F.getDocs(col('love', p.id, 'items'));
-      for (const d of s.docs) await F.deleteDoc(d.ref);
+      for (const d of s.docs) { if (d.data().sec === 'letter') await F.deleteDoc(ref('love', p.id, 'letters', d.id)); await F.deleteDoc(d.ref); }
       await social.endLove(p.id);
     });
     for (const t of st.shared) if (has(t.members)) {
@@ -294,6 +295,10 @@ export const social = {
   loveItems: (id, cb) => F.onSnapshot(col('love', id, 'items'), s => cb(s.docs.map(d => ({ ...d.data(), id: d.id }))), warn),
   putLoveItem: (lid, x) => { const { id, ...rest } = x; return F.setDoc(ref('love', lid, 'items', id), rest); },
   delLoveItem: (lid, id) => F.deleteDoc(ref('love', lid, 'items', id)),
+  // The words of a letter are asked for one at a time, when it's opened: the rules refuse them before its day
+  getLetter: (lid, id) => F.getDoc(ref('love', lid, 'letters', id)).then(d => d.data()),
+  putLetter: (lid, id, x) => F.setDoc(ref('love', lid, 'letters', id), x),
+  delLetter: (lid, id) => F.deleteDoc(ref('love', lid, 'letters', id)),
 
   // Finance: sinking funds
   async createFund(f) {

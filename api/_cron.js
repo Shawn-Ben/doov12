@@ -73,6 +73,14 @@ async function specialsOf(db, uid, today) {
   return specialDays(near.map(c => ({ ...c, name: names[c.other] })), today);
 }
 
+// Open-later letters from my partner whose day is today (only the envelope is read, never what's inside)
+export async function lettersOf(db, uid, key) {
+  const love = (await db.collection('love').where('members', 'array-contains', uid).get()).docs.find(d => d.data().members.every(m => d.data().ok?.[m])); if (!love) return [];
+  const l = (await love.ref.collection('items').where('sec', '==', 'letter').get()).docs.map(d => ({ ...d.data(), id: d.id })).filter(x => x.by !== uid && x.date === key && !x.seen); if (!l.length) return [];
+  const [p, n] = await Promise.all([profile(db, l[0].by), db.doc(`users/${uid}/notes/${l[0].by}`).get()]), nm = n.data()?.nick || p.nick || p.name || 'your partner';
+  return l.map(x => ({ k: 'letter-' + x.id, title: `💌 A letter from ${nm} can be opened today`, body: x.title, url: '/?open=love' }));
+}
+
 // mode: 'auto' (every ~15 min: due-soon + digest when it's 7am local), 'digest' (send today's digest now)
 export async function runCron(req, res, mode) {
   const secret = process.env.CRON_SECRET;
@@ -116,7 +124,7 @@ export async function runCron(req, res, mode) {
         const todo = todays.filter(markable);
         const late = tasks.filter(t => markable(t) && t.due && (t.repeat || 'never') === 'never' && !t.done && t.due < key).length;
         const safe = p => p.catch(e => { console.warn('digest', uid, e); return []; }); // one part failing doesn't hold back the rest
-        const [cash, days] = await Promise.all([safe(moneyOf(db, uid, prefs, today)), safe(specialsOf(db, uid, today))]);
+        const [cash, days, mail] = await Promise.all([safe(moneyOf(db, uid, prefs, today)), safe(specialsOf(db, uid, today)), safe(lettersOf(db, uid, key))]);
         if (todo.length || late || cash.length) {
           const names = todo.slice(0, 3).map(t => t.name).join(', ') + (todo.length > 3 ? ` +${todo.length - 3} more` : '');
           const line = [todo.length ? `${todo.length} due today: ${names}` : '', late ? `${late} overdue` : ''].filter(Boolean).join(' · ');
@@ -125,6 +133,7 @@ export async function runCron(req, res, mode) {
           digests++;
         }
         for (const e of days) { await pushTo(db, uid, { title: e.title, body: e.body, tag: 'day-' + e.k, url: e.url }); dates++; }
+        for (const e of mail) { await pushTo(db, uid, { title: e.title, body: e.body, tag: e.k, url: e.url }); dates++; }
         patch.digest = key;
       }
       if (Object.keys(patch).length) await metaRef.set(patch, { mergeFields: Object.keys(patch) }); // whole fields, so removed reminders leave meta.rem
