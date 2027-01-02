@@ -244,10 +244,13 @@ export function initFinance(api) {
     const canMembers = mgr || others.some(m => assignable(s.role, f.roles?.[m]).length || canKick(s.role, f.roles?.[m]));
     const nextLine = (d, amt, sub) => (d ? `<dd class="fin-date">${fmt(d, { weekday: 'short', ...SHORT, ...(d.getFullYear() !== T.today.getFullYear() ? { year: 'numeric' } : {}) })}</dd><dd class="fin-sub">${amt} ${sub}</dd>` : '<dd class="fin-date">No more payment days</dd>');
     const yours = s.owe <= 0 ? '<dd class="fin-date">Fully paid ✓</dd><dd class="fin-sub">Paid in advance</dd>' : s.next ? nextLine(s.next, money(s.per, c), 'per payment') : `<dd class="fin-date">${money(s.owe, c)} left to pay</dd>`;
-    const stats = grp
-      ? `<dl class="fin-stats"><div><dt>Group goal</dt><dd class="fin-v">${money(f.quota, c)}</dd></div><div><dt>Group saved</dt><dd class="fin-v">${money(s.total, c)}</dd></div><div><dt>Group's next</dt>${nextLine(s.gOwe > 0 ? s.all[0] : null, money(s.gPer, c), `${f.freq.toLowerCase()} for everyone`)}</div></dl>`
-        + `<div class="fin-mid">${ring(s.pct, 132, `${s.pct}% of the group goal saved`)}<button type="button" class="btn" data-fadd><svg aria-hidden="true"><use href="#i-plus"/></svg>Add contribution</button></div>`
-        + `<dl class="fin-stats"><div><dt>Your share</dt><dd class="fin-v">${money(s.share, c)}</dd></div><div><dt>You've put in</dt><dd class="fin-v">${money(s.mine, c)}</dd></div><div><dt>Your next payment</dt>${yours}</div></dl>`
+    // A group goal is two cards: what everyone saved, and your own part of it
+    const nxt = (t, d, sub) => `<p class="fin-nx"><small>${t}</small><b>${d ? fmt(d, { weekday: 'short', ...SHORT, ...(d.getFullYear() !== T.today.getFullYear() ? { year: 'numeric' } : {}) }) : 'No more payment days'}</b>${sub ? `<span>${sub}</span>` : ''}</p>`;
+    const amts = (x, of, t) => `<div class="fin-of"><b>${money(x, c)}</b><span>of ${money(of, c)}</span><small>${t}</small></div>`;
+    const duo = grp && `<div class="fin-duo"><section class="fin-card" aria-labelledby="finGrp"><h4 id="finGrp">👥 Group goal<small>${s.n} people</small></h4><div class="fin-pr">${ring(s.pct, 92, `${s.pct}% of the group goal saved`)}${amts(s.total, f.quota, 'saved by everyone')}</div>${s.gOwe > 0 ? nxt('Next payment day', s.all[0], s.all[0] && `${money(s.gPer, c)} ${f.freq.toLowerCase()} from everyone together`) : '<p class="fin-nx"><b>Goal reached 🎉</b></p>'}</section>`
+      + `<section class="fin-card you" aria-labelledby="finYou"><h4 id="finYou"><span>${avS(who(u), 'mini')}Your share</span><small>${s.mpct}%</small></h4>${amts(s.mine, s.share, 'put in by you')}<span class="fin-bar" role="img" aria-label="${s.mpct}% of your share paid"><i style="width:${Math.min(100, s.mpct)}%"></i></span>`
+      + `${s.owe <= 0 ? '<p class="fin-nx"><b>Fully paid ✓</b></p>' : s.next ? nxt('Your next payment', s.next, `${money(s.per, c)} per payment`) : `<p class="fin-nx"><b>${money(s.owe, c)} left to pay</b></p>`}<button type="button" class="btn wide" data-fadd><svg aria-hidden="true"><use href="#i-plus"/></svg>Add contribution</button></section></div>`;
+    const stats = grp ? ''
       : `<dl class="fin-stats"><div><dt>Goal</dt><dd class="fin-v">${money(f.quota, c)}</dd></div><div><dt>Saved</dt><dd class="fin-v">${money(s.total, c)}</dd></div><div><dt>Left to save</dt><dd class="fin-v">${money(s.owe, c)}</dd></div></dl>`
         + `<div class="fin-mid">${ring(s.pct, 132, `${s.pct}% saved`)}<button type="button" class="btn" data-fadd><svg aria-hidden="true"><use href="#i-plus"/></svg>Add money</button></div>`
         + `<dl class="fin-stats"><div><dt>Next payment</dt>${yours}</div><div><dt>Payment days left</dt><dd class="fin-v">${s.owe > 0 ? s.upc.length : 0}</dd></div><div><dt>How often</dt><dd class="fin-v">${f.freq}</dd></div></dl>`;
@@ -257,7 +260,7 @@ export function initFinance(api) {
     const code = grp || mgr ? `<div class="fin-code"><small>Group code</small><button type="button" class="plain" data-fcopy="${esc(f.code)}" aria-label="Copy the group code ${esc(f.code.split('').join(' '))}">${esc(f.code)}<svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>` : '';
     return `<button type="button" class="plain fin-back" data-fback><svg aria-hidden="true"><use href="#i-chev"/></svg>${esc(from === null ? 'All savings goals' : BACK[from])}</button>
       <div class="fin-title"><div><h3>${esc(f.name)}</h3><span class="fin-pill">🎯 Goal date: ${fmt(parse(f.target), LONG)} · ${left(s.days)}</span>${grp ? `<span class="fin-pill">You're ${s.role === 'Owner' ? 'the' : /^[AEIOU]/.test(s.role) ? 'an' : 'a'} ${s.role}</span>` : ''}</div>${code}</div>
-      <section class="fin-card fin-sum${grp ? '' : ' solo'}" aria-label="Progress">${stats}</section>
+      ${duo || `<section class="fin-card fin-sum solo" aria-label="Progress">${stats}</section>`}
       ${pays.html(f)}
       <div class="fin-lower">
         <section class="fin-card"><h4>Recent contributions</h4>${recent ? `<ul class="fin-rows">${recent}</ul>` : `<p class="fin-none">Nothing yet. ${grp ? 'Be the first!' : 'Add your first one.'}</p>`}

@@ -3840,3 +3840,16 @@ body:has(.bnav.mini) #addBtn{display:block}
 .py-pic img{background:#fff;padding:6px;border-radius:12px}.py-pic #pyPrev{flex-basis:100%}.py-pic #pyPrev:empty{display:none}
 .py-big{background:#fff;border-radius:18px;padding:14px;display:grid;place-items:center}.py-big img{display:block;max-width:100%;max-height:min(58vh,520px);object-fit:contain}
 .py-h{margin:0;text-align:center;font-size:1.1em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.py-h:empty{display:none}
+
+/* A group savings goal: the group's card and yours, side by side on wide screens */
+.fin-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;align-items:stretch}
+.fin-duo .fin-card{display:flex;flex-direction:column;gap:14px}.fin-duo h4{margin:0}
+.fin-duo h4>span{display:inline-flex;align-items:center;gap:10px}
+.fin-duo .you{box-shadow:inset 0 0 0 2px color-mix(in srgb,#3EA866 75%,var(--ink)),0 4px 0 var(--ledge),0 8px 18px rgba(0,0,0,.1)}
+.fin-pr{display:flex;align-items:center;gap:18px}
+.fin-of{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+.fin-of b{font-size:1.7em;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fin-of span{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.fin-of small{flex-basis:100%;opacity:.8}
+.fin-nx{margin:auto 0 0;padding-top:12px;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent);display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;line-height:1.35}
+.fin-nx small{flex-basis:100%;opacity:.8}.fin-nx b{font-weight:600}.fin-nx span{opacity:.9}
+.fin-duo .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}

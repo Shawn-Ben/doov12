@@ -1,6 +1,6 @@
 // Bukas service worker: versioned app shell (page + scripts served together from one cache), push notifications.
 // Bump VERSION on EVERY deploy: that is what ships the new page and scripts to installed apps.
-const VERSION = 'doo-v97';
+const VERSION = 'doo-v98';
 const SHELL = ['./', 'styles.css', 'boot.js', 'splash.js', 'app.js', 'store.js', 'auth.js', 'social.js', 'util.js', 'sidebar.js', 'clocks.js', 'chime.js', 'plan.js', 'people.js', 'counters.js', 'quick.js', 'ics.js', 'push.js', 'tour.js', 'folders.js', 'grades.js', 'gradecalc.js', 'love.js', 'widgets.js', 'booth.js', 'boothlook.js', 'letters.js', 'crop.js', 'today.js', 'frhome.js', 'studyload.js', 'loads.js', 'update.js', 'finance.js', 'finhome.js', 'pays.js', 'triphome.js', 'dues.js', 'remind.js', 'reminders.js', 'drag.js', 'minical.js', 'types.js', 'trips.js', 'settle.js', 'inbox.js', 'search.js', 'colors.js', 'scenes.js', 'starry.js', 'wilds.js', 'pic.js', 'look.js',
   'firebase-config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/starry-night.webp'];
 
