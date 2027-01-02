@@ -747,6 +747,37 @@
   </form>
 </dialog>
 
+<dialog class="dlg small2" id="pyDlg" aria-labelledby="pyT">
+  <form class="dlg-body" id="pyForm" autocomplete="off" novalidate>
+    <div class="dlg-top"><h2 id="pyT">Add payment method</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <p class="fin-dsub" id="pySub"></p>
+    <div id="pyUseW" hidden><span class="lbl" id="pyUseL">Use one from your other goals</span><div class="chips sm" id="pyUse" role="group" aria-labelledby="pyUseL"></div></div>
+    <div class="seg" id="pyKind" role="group" aria-label="Kind"><button type="button" data-v="gcash">GCash</button><button type="button" data-v="bank">Bank</button><button type="button" data-v="other">Other</button></div>
+    <div id="pyNameW" hidden><label class="lbl" for="pyName" id="pyNameL">Bank</label><input class="f" id="pyName" maxlength="40"></div>
+    <label class="lbl" for="pyNo" id="pyNoL">GCash number</label>
+    <input class="f" id="pyNo" maxlength="60" spellcheck="false" autocapitalize="off">
+    <label class="lbl" for="pyHolder">Account name <small>(optional)</small></label>
+    <input class="f" id="pyHolder" maxlength="60" placeholder="The name it's under">
+    <span class="lbl">QR code <small>(optional)</small></span>
+    <div class="lv-photo py-pic"><div id="pyPrev"></div><input type="file" id="pyIn" accept="image/*" hidden>
+      <button type="button" class="btn sm" id="pyPick"><svg aria-hidden="true"><use href="#i-qr"/></svg><span id="pyPickT">Add QR picture</span></button><button type="button" class="btn sm" id="pyCrop" hidden>Crop</button><button type="button" class="btn sm" id="pyQrX" hidden>Remove</button></div>
+    <label class="lbl" for="pyNote">Short description <small>(optional)</small></label>
+    <input class="f" id="pyNote" maxlength="140" placeholder="e.g. Send a screenshot after paying">
+    <p class="err" role="alert" id="pyErr"></p>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="pyDel" hidden>Remove</button><button class="btn" type="submit" id="pyOk">Add</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg small2" id="pyQrDlg" aria-labelledby="pyQrT">
+  <div class="dlg-body">
+    <div class="dlg-top"><h2 id="pyQrT">QR code</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>
+    <div class="py-big"><img id="pyQrImg" alt=""></div>
+    <p class="py-h" id="pyQrH"></p>
+    <p class="hint" id="pyQrN"></p>
+    <div class="dlg-actions"><button type="button" class="btn" data-close>Close</button><button type="button" class="btn" id="pyQrSave">Save picture</button></div>
+  </div>
+</dialog>
+
 <dialog class="dlg small2" id="fnJoinDlg" aria-labelledby="fnJoinT">
   <form class="dlg-body" id="fnJoinForm" autocomplete="off" novalidate>
     <div class="dlg-top"><h2 id="fnJoinT">Enter group code</h2><button type="button" class="ic x" data-close aria-label="Close">&times;</button></div>

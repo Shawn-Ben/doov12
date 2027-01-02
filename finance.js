@@ -2,11 +2,13 @@
 // and bills & subscriptions (personal, or shared with friends: split evenly or one payer).
 //   funds live in funds/{id} (see social.js); a fund's quota is split evenly between its members.
 //   Budget entries live in users/{uid}/money (or this device without sync); settings in prefs.fin { cur, fc, lim{cat: amount} }.
+//   A goal's payment methods (GCash, bank, QR) are in pays.js.
 //   The first screen is made of widgets (finhome.js); each opens one of the full pages here.
 import { social } from './social.js';
 import { store } from './store.js';
 import { r2, up2, money, payDates, fundOwe, CYC, BK, billDates, pk, isPaid, billShare } from './dues.js';
 import { initFinHome } from './finhome.js';
+import { initPays } from './pays.js';
 import { $, $$, esc, newId, ymd, parse, fmt, addD, addM, diff, T, avS, ask, MONTHS, LONG, SHORT } from './util.js';
 
 const ROLES = ['Owner', 'Admin', 'Treasurer', 'Member'];
@@ -256,6 +258,7 @@ export function initFinance(api) {
     return `<button type="button" class="plain fin-back" data-fback><svg aria-hidden="true"><use href="#i-chev"/></svg>${esc(from === null ? 'All savings goals' : BACK[from])}</button>
       <div class="fin-title"><div><h3>${esc(f.name)}</h3><span class="fin-pill">🎯 Goal date: ${fmt(parse(f.target), LONG)} · ${left(s.days)}</span>${grp ? `<span class="fin-pill">You're ${s.role === 'Owner' ? 'the' : /^[AEIOU]/.test(s.role) ? 'an' : 'a'} ${s.role}</span>` : ''}</div>${code}</div>
       <section class="fin-card fin-sum${grp ? '' : ' solo'}" aria-label="Progress">${stats}</section>
+      ${pays.html(f)}
       <div class="fin-lower">
         <section class="fin-card"><h4>Recent contributions</h4>${recent ? `<ul class="fin-rows">${recent}</ul>` : `<p class="fin-none">Nothing yet. ${grp ? 'Be the first!' : 'Add your first one.'}</p>`}
           ${s.cs.length ? `<button type="button" class="btn sm wide" data-fhist>All ${s.cs.length} contribution${s.cs.length === 1 ? '' : 's'}</button>` : ''}</section>
@@ -266,6 +269,8 @@ export function initFinance(api) {
       <div class="fin-acts">${mgr ? '<button type="button" class="btn sm" data-fedit><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit plan</button>' : ''}
         <button type="button" class="btn sm danger" data-fleave>${s.role === 'Owner' ? 'Delete goal' : 'Leave goal'}</button></div>`;
   }
+
+  const pays = initPays(api, { me, funds, fundById, nm, boss: f => canRecord(f.roles?.[me()]) });
 
   // ---------- Create / edit a fund ----------
   const fdlg = $('#fnFundDlg');
@@ -924,7 +929,7 @@ export function initFinance(api) {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset, f = open && fundById(open);
     if (!tab && home.click(b, d)) return;
-    if (await billClick(b, d)) return;
+    if (await billClick(b, d) || pays.click(d, f)) return;
     if (d.fpage) go(d.fpage, d.at);
     else if ('fhome' in d) go('');
     else if (d.fgo) openFrom(d.fgo);

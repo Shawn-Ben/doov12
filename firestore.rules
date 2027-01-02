@@ -356,6 +356,21 @@ service cloud.firestore {
           && ((resource.data.uid == me() && resource.data.by == me())
             || fundOf(id).roles.get(me(), '') in ['Owner', 'Admin', 'Treasurer']);
       }
+
+      // Payment methods: everyone in it sees them and adds their own; the Owner, Admins and the Treasurer can change or remove anyone's
+      match /pays/{pid} {
+        function payBoss() { return fundOf(id).roles.get(me(), '') in ['Owner', 'Admin', 'Treasurer']; }
+        function okPay(d) {
+          return d.keys().hasOnly(['kind', 'name', 'no', 'holder', 'qr', 'note', 'by', 'at', 'updated']) && d.kind in ['gcash', 'bank', 'other']
+            && d.name is string && d.name.size() <= 40 && d.no is string && d.no.size() <= 60 && d.holder is string && d.holder.size() <= 60
+            && d.note is string && d.note.size() <= 140 && d.qr is string && d.qr.size() < 300000 && d.at is number && d.updated is number;
+        }
+        allow read: if signedIn() && me() in fundOf(id).members;
+        allow create: if signedIn() && me() in fundOf(id).members && request.resource.data.by == me() && okPay(request.resource.data);
+        allow update: if signedIn() && me() in fundOf(id).members && (resource.data.by == me() || payBoss())
+          && request.resource.data.by == resource.data.by && okPay(request.resource.data);
+        allow delete: if signedIn() && me() in fundOf(id).members && (resource.data.by == me() || payBoss());
+      }
     }
     // Group codes: look one up to join (no listing). name is shown before you join.
     match /fundCodes/{code} {

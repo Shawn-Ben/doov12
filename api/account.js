@@ -33,6 +33,7 @@ export async function erase(db, uid) {
   });
   await each(await all('funds'), async (d, x, left) => {
     if (!left.length) { await db.recursiveDelete(d.ref); if (x.code) await db.doc(`fundCodes/${x.code}`).delete(); return; }
+    await each((await d.ref.collection('pays').where('by', '==', uid).get()).docs, p => p.ref.delete()); // their payment methods
     const roles = { ...x.roles }, was = roles[uid]; delete roles[uid];
     if (was === 'Owner') roles[left.find(m => roles[m] === 'Admin') || left.find(m => roles[m] === 'Treasurer') || left[0]] = 'Owner';
     return d.ref.update({ members: out, roles, updated: Date.now() });

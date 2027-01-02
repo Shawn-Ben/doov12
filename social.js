@@ -21,6 +21,7 @@
 //   love/{pairId}/letters/{id}  by, text, open: what's inside an open-later letter; your partner can read it only from then on (letters.js)
 //   funds/{id}                  name, quota, cur, freq, start, target, code, members[], roles{uid: role}, invited[], banned[], rt, jc, at, updated
 //   funds/{id}/contribs/{cid}   uid (whose), by (who logged it), amt, date, note, at
+//   funds/{id}/pays/{pid}       kind, name, no, holder, qr, note, by, at, updated: where to send the money (pays.js)
 //   fundCodes/{code}            fund, name   (look up a group code to join)
 //   users/{uid}/money/{id}      kind (in|out), amt, cat, note, date, fc (fundId/cid when it came from a fund), bl (billId/date for a paid bill)
 //   bills/{id}                  name, amt, cur, cycle, kind (bill|sub), start, mode (split|payer), payer, owner, members[], invited[],
@@ -37,7 +38,7 @@ const watched = new Set(); // friends whose tasks are loaded for calendar compar
 const blank = () => ({
   friends: new Map(), notes: new Map(), profiles: new Map(), inbound: new Map(), ftasks: new Map(), shared: [], nudges: [], me: null,
   acts: new Map(), sessions: [], blocked: new Set(), counters: [], ctrReady: false, folders: [], love: [],
-  funds: [], finv: [], fcon: new Map(), fundsReady: false, money: [], moneyReady: false, bills: [], binv: [], billsReady: false,
+  funds: [], finv: [], fcon: new Map(), fpay: new Map(), fundsReady: false, money: [], moneyReady: false, bills: [], binv: [], billsReady: false,
   trips: [], tinv: [], tplans: new Map(), tripsReady: false,
 });
 const emit = () => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; subs.forEach(f => f(st)); }); };
@@ -51,7 +52,7 @@ const listen = (key, target, next) => {
 // A trip or fund I just made shows up here before the server has it, so its plans / contributions can be refused at first: try again
 const tries = new Map();
 const again = key => {
-  const n = tries.get(key) || 0, on = st; if (!/^(tp|fc):/.test(key) || n >= 4) return;
+  const n = tries.get(key) || 0, on = st; if (!/^(tp|fc|py):/.test(key) || n >= 4) return;
   tries.set(key, n + 1); setTimeout(() => { if (st === on) sync(); }, 400 * 2 ** n);
 };
 const drop = key => { L.get(key)?.(); L.delete(key); };
@@ -61,6 +62,7 @@ const onDrop = key => {
   if (key.startsWith('c:')) { CARD.delete(fid); build(fid); emit(); }
   if (key.startsWith('a:') && fid !== me) { st?.acts.delete(fid); emit(); }
   if (key.startsWith('fc:')) { st?.fcon.delete(fid); emit(); }
+  if (key.startsWith('py:')) { st?.fpay.delete(fid); emit(); }
   if (key.startsWith('tp:')) { st?.tplans.delete(fid); emit(); }
 };
 const cats = c => (Array.isArray(c) ? c : ['*']);
@@ -102,6 +104,8 @@ function sync() {
   for (const f of st.funds) {
     const key = 'fc:' + f.id; keep.add(key);
     listen(key, F.query(col('funds', f.id, 'contribs'), F.limit(1000)), s => { st.fcon.set(f.id, s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => b.at - a.at)); sync(); });
+    const pay = 'py:' + f.id; keep.add(pay);
+    listen(pay, F.query(col('funds', f.id, 'pays'), F.limit(50)), s => { st.fpay.set(f.id, s.docs.map(d => ({ ...d.data(), id: d.id }))); emit(); });
   }
   people.forEach(m => { if (m !== me) { keep.add('p:' + m); prof(m); } });
   for (const [fid, f] of st.friends) {
@@ -318,9 +322,12 @@ export const social = {
   declineFund: id => F.updateDoc(ref('funds', id), { invited: F.arrayRemove(me), updated: Date.now() }),
   inviteFund: (id, fid, on) => F.updateDoc(ref('funds', id), { invited: on ? F.arrayUnion(fid) : F.arrayRemove(fid), rt: fid, updated: Date.now() }),
   setFundRole: (f, uid, role) => F.updateDoc(ref('funds', f.id), { ['roles.' + uid]: role, ...(role === 'Owner' ? { ['roles.' + me]: 'Admin' } : {}), rt: uid, updated: Date.now() }),
-  kickFund: (id, uid) => F.updateDoc(ref('funds', id), { members: F.arrayRemove(uid), ['roles.' + uid]: F.deleteField(), banned: F.arrayUnion(uid), rt: uid, updated: Date.now() }),
-  leaveFund: id => F.updateDoc(ref('funds', id), { members: F.arrayRemove(me), ['roles.' + me]: F.deleteField(), updated: Date.now() }),
+  // Someone who leaves takes their payment methods along
+  dropPays: async (id, uid) => { for (const p of st?.fpay.get(id) || []) if (p.by === uid) await F.deleteDoc(ref('funds', id, 'pays', p.id)).catch(warn); },
+  kickFund: async (id, uid) => (await social.dropPays(id, uid), F.updateDoc(ref('funds', id), { members: F.arrayRemove(uid), ['roles.' + uid]: F.deleteField(), banned: F.arrayUnion(uid), rt: uid, updated: Date.now() })),
+  leaveFund: async id => (await social.dropPays(id, me), F.updateDoc(ref('funds', id), { members: F.arrayRemove(me), ['roles.' + me]: F.deleteField(), updated: Date.now() })),
   async deleteFund(f) {
+    for (const p of st?.fpay.get(f.id) || []) await F.deleteDoc(ref('funds', f.id, 'pays', p.id)).catch(warn);
     const s = await F.getDocs(col('funds', f.id, 'contribs'));
     for (let i = 0; i < s.docs.length; i += 400) { const b = F.writeBatch(db); s.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
     const b = F.writeBatch(db);
@@ -329,6 +336,8 @@ export const social = {
   },
   addContrib: (fid, c) => { const { id, ...rest } = c; return F.setDoc(ref('funds', fid, 'contribs', id), rest); },
   delContrib: (fid, cid) => F.deleteDoc(ref('funds', fid, 'contribs', cid)),
+  putPay: async (fid, id, x) => { await F.setDoc(ref('funds', fid, 'pays', id), x); tries.delete('py:' + fid); sync(); }, // sync: starts listening if the rules were only just published
+  delPay: (fid, id) => F.deleteDoc(ref('funds', fid, 'pays', id)),
   // Finance: bills & subscriptions
   createBill: b => { const { id, ...rest } = b; return F.setDoc(ref('bills', id), { ...rest, owner: me, payer: me, members: [me], invited: [], paid: {}, at: Date.now(), updated: Date.now() }); },
   planBill: (id, patch) => F.updateDoc(ref('bills', id), { ...patch, updated: Date.now() }),
